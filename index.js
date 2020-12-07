@@ -22,3 +22,7 @@ client.login(process.env.TOKEN)
 //git push -u origin main
 
 //git status
+
+// git add .
+// git commit  -m ""
+// git push origin master

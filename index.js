@@ -25,4 +25,4 @@ client.login(process.env.TOKEN)
 
 // git add .
 // git commit  -m ""
-// git push origin master
+// git push -u origin main

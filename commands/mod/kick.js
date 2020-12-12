@@ -2,6 +2,8 @@ const { MessageEmbed } = require("discord.js");
 const { stripIndents } = require("common-tags");
 
 module.exports = {
+    category: 'Mod',
+    description: 'Kick a user',
     requiredPermissions: ['ADMINISTRATOR'],
     callback: (message, args, text, client) => {
         const logChannel = message.guild.channels.cache.find(c => c.name === "🧾│bot-log") || message.channel;

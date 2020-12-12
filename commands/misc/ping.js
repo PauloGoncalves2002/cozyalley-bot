@@ -1,4 +1,6 @@
 module.exports = {
+    category: 'Misc',
+    description: 'Measure the delay of the bot',
     callback: (message, arguments, text, client) => {
         message.reply('Calculating ping...').then((resultMessage) => {
             const ping = resultMessage.createdTimestamp - message.createdTimestamp

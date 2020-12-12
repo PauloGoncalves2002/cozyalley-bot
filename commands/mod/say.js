@@ -1,4 +1,6 @@
 module.exports = {
+    category: 'Mod',
+    description: 'Says something as the bot',
     requiredPermissions: ['ADMINISTRATOR'],
     callback: (message, args, text, client) => {
         if (args.length == 0)

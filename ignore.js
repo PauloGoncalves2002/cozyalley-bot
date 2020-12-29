@@ -208,3 +208,18 @@ module.exports = (client) => {
         })
     })
 }
+
+
+/*
+
+pega todas as salas comecadas por call
+if (alguma ta vazia)
+{deletar e reorganirar = true}
+if (empty call nao tiver vazia)
+{mudar nome e reorganizar = true}
+if (reorganizar == true)
+{reorganizar calls e  roles de calls}
+if (n houver empty call)
+{criar empty call}
+
+*/

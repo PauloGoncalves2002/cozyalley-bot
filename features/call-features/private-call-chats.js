@@ -9,11 +9,11 @@ module.exports = (client) => {
 
         async function callJoin() {
 
-            let callChat = newState.guild.channels.cache.find(c => c.topic === newState.channelID)
+            let callChat = guild.channels.cache.find(c => c.topic === newState.channelID)
 
             //if there is no call chat, create one
             if (!callChat) {
-                guild.channels.create(callChatName, {
+                await guild.channels.create(callChatName, {
                     type:'text',
                     parent: '782340549733515316',
                     topic: newState.channelID,
@@ -27,7 +27,7 @@ module.exports = (client) => {
                 })
             }
 
-            callChat = newState.guild.channels.cache.find(c => c.topic === newState.channelID)
+            callChat = guild.channels.cache.find(c => c.topic === newState.channelID)
 
             //add new user to call chat
             callChat.edit({
@@ -40,7 +40,7 @@ module.exports = (client) => {
 
         async function callExit() {
 
-            let callChat = oldState.guild.channels.cache.find(c => c.topic === oldState.channelID)
+            let callChat = guild.channels.cache.find(c => c.topic === oldState.channelID)
 
             //if there is no user on the call, delete call chat
             if (!oldState.channel || oldState.channel.members.size === 0) {

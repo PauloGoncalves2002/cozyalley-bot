@@ -52,7 +52,7 @@ module.exports = (client) => {
             }
             //if emptyCall is not empty change their name and create new one
             if (channel.members.size != 0) {
-                channel.setName(`${callNameStart} ${(channel.position = 0) ? 1 : channel.position}`)
+                channel.setName(`${callNameStart} ${(channel.position == 0) ? 1 : channel.position}`)
                 guild.channels.create(emptyCallName, {
                     type:'voice',
                     parent: '782340549733515316',
@@ -68,7 +68,7 @@ module.exports = (client) => {
         if (updateOrder == true) {
             //update the numbers of the channels
             activeChannels.forEach((channel) => {
-                channel.setName(`${callNameStart} ${(channel.position = 0) ? 1 : channel.position}`)
+                channel.setName(`${callNameStart} ${(channel.position == 0) ? 1 : channel.position}`)
             })
         }
 
@@ -79,17 +79,3 @@ module.exports = (client) => {
         })
     })
 }
-
-/*
-
-pega todas as salas comecadas por call
-if (alguma ta vazia)
-{deletar e reorganirar = true}
-if (empty call nao tiver vazia)
-{mudar nome e reorganizar = true}
-if (reorganizar == true)
-{reorganizar calls e  roles de calls}
-if (n houver empty call)
-{criar empty call}
-
-*/

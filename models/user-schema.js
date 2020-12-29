@@ -1,13 +1,13 @@
 const mongoose = require('mongoose')
 
-const reqString = {
-    type: String,
-    required: true,
-}
-
 const userSchema = mongoose.Schema({
-    _id: reqString, //discordId
-    useInvitedId: reqString,
+    discordId: { //discordId
+        type: String,
+        required: true,
+    },
+    useInvitedId: {
+        type: String,
+    },
     gender: {
         type: String,
     },
@@ -25,10 +25,48 @@ const userSchema = mongoose.Schema({
     },
     firstJoin: {
         type: Date,
+        required: true,
     },
-    otherPlataforms: {
-        type: Array,
-    },
+    otherPlataforms: [{
+        plataformName: {
+            type: String,
+            },
+        plataformId: {
+            type: String,
+        },
+        userUrl: {
+            type: String,
+        }
+    }],
+    warns: [{
+        warnedBy: {
+            type: String,
+            },
+        reasson: {
+            type: String,
+        },
+        xp: {
+            type: String,
+        },
+        timestamp: {
+            type: Date,
+        }
+    }],
+    awards: [{
+        awardedBy: {
+            type: String,
+            },
+        reasson: {
+            type: String,
+        },
+        xp: {
+            type: String,
+        },
+        timestamp: {
+            type: Date,
+        }
+    }],
+    
 })
 
 module.exports = mongoose.model('users', userSchema)

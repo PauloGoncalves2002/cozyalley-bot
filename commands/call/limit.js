@@ -8,12 +8,12 @@ module.exports = {
         
         //if user is not in call return
         if (voiceChannel === null) {
-            return message.reply(" you need to be on a voice call to use this comand.")
+            return message.reply(" you need to be on a voice call to use this command.")
         }
 
         //if user has no args
         if (!args[0]) {
-            return message.reply(" you need to specify what's the new user limit.")
+            return message.reply(" you need to specify the new user limit.")
         }
 
         //if user sets limit to 1
@@ -33,7 +33,7 @@ module.exports = {
 
         //if user sets the same limit
         if (args[0] == voiceChannel.userLimit) {
-            return message.reply(" thats already the user's limit.")
+            return message.reply(" that's already the user's limit.")
         }
 
         //if user sets the limit to auto
@@ -42,7 +42,7 @@ module.exports = {
                 return message.reply(" you can't set the limit to 1.")
             }
             voiceChannel.setUserLimit(voiceChannel.members.size);
-            return message.channel.send(`${message.member} has set ${message.member.voice.channel} user's limit to auto (${voiceChannel.members.size} at the time).`);
+            return message.channel.send(`${message.member} has set ${message.member.voice.channel} user's limit to auto (${voiceChannel.members.size} users at the time).`);
         }
 
         voiceChannel.setUserLimit(args[0]);

@@ -11,8 +11,6 @@ module.exports = {
             return message.reply(" you need to be on a voice call to use this command.")
         }
 
-        //ola simei!
-
         let channelName = voiceChannel.name.trim().split(/ +/g)
 
         //if user has no args

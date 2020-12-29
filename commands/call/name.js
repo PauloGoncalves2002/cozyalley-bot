@@ -8,7 +8,7 @@ module.exports = {
         
         //if user is not in call return
         if (voiceChannel === null) {
-            return message.reply(" you need to be on a voice call to use this comand.")
+            return message.reply(" you need to be on a voice call to use this command.")
         }
 
         let channelName = voiceChannel.name.trim().split(/ +/g)

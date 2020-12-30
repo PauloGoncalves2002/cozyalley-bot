@@ -1,11 +1,17 @@
 const mongoose = require('mongoose')
 
 const userSchema = mongoose.Schema({
-    discordId: { //discordId
+    discordId: {
         type: String,
         required: true,
     },
-    useInvitedId: {
+    invitedById: {
+        type: String,
+    },
+    isPlus: {
+        type: Boolean,
+    },
+    rank: {
         type: String,
     },
     gender: {
@@ -15,9 +21,6 @@ const userSchema = mongoose.Schema({
         type: String,
     },
     description: {
-        type: String,
-    },
-    rank: {
         type: String,
     },
     birthday: {

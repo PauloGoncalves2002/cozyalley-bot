@@ -8,6 +8,23 @@ module.exports = (client, instance) => {
     
     if (userDB) return
 
-
+    await member.guild.channels.create("📝│welcome-survey", {
+        type:'text',
+        parent: '782340551483588611',
+        topic: member.user.id,
+        permissionOverwrites: [{
+            id: '782340543350308894', //@everyone
+            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+        }, {
+            id: member.user.id, //@newMember
+            allow: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+        }, {
+            id: '782340543526862915', //@mod
+            allow: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+        }],
+    })
+    
+    let uniqueChat = member.guild.channels.cache.find(c => c.topic === member.user.id)
+    uniqueChat.send("Welcome to CozyAlley <@" + member.user.id + "> ")
     })
   }

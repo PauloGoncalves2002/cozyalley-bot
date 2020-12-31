@@ -4,7 +4,7 @@ const awardSchema = require('../../models/award-schema.js')
 
 module.exports = {
     category: 'Mod',
-    description: 'Award a user',
+    description: 'Award a user', 
     requiredPermissions: ['ADMINISTRATOR'],
     callback: (message, args, text, client) => {
 
@@ -17,12 +17,12 @@ module.exports = {
 
         // No xp
         if (!args[1]) {
-            return message.reply("Please mention the xp that will be summed.")
+            return message.reply("Please specify the XP to be added.")
         }
 
         // No reason
         if (!args[2]) {
-            return message.reply("Please mention the reason for the award.")
+            return message.reply("Please specify the reason for the award.")
         }
 
         const toAward = message.mentions.members.first() || message.guild.members.get(args[0]);
@@ -41,7 +41,7 @@ module.exports = {
         const award = {
             discordId: toAward.id,
             awardedBy: message.member.id,
-            reasson: args.slice(2).join(" "),
+            reason: args.slice(2).join(" "),
             xp: args[1],
             timestamp: Date(),
           }
@@ -55,7 +55,7 @@ module.exports = {
             .setTimestamp()
             .setDescription(stripIndents `**> User awarded:** ${toAward} (${toAward.id})
             **> awarded by:** ${message.member} (${message.member.id})
-            **> XP quantaty:** ${args[1]}
+            **> XP amount:** ${args[1]}
             **> Why:** ${args.slice(2).join(" ")}`);
 
         logChannel.send(embed);

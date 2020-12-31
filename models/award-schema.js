@@ -8,7 +8,7 @@ let reqString = {
 const awardSchema = mongoose.Schema({
     discordId: reqString,
     awardedBy: String,
-    reasson: String,
+    reason: String,
     xp: Number,
     timestamp: Date,
 })

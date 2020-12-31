@@ -8,7 +8,7 @@ let reqString = {
 const warnSchema = mongoose.Schema({
     discordId: reqString,
     warnedBy: String,
-    reasson: String,
+    reason: String,
     xp: Number,
     timestamp: Date,
 })

@@ -18,6 +18,27 @@ module.exports = (client) => {
                     parent: '782340549733515316',
                     topic: newState.channelID,
                     permissionOverwrites: [{
+                        id: '782340543526862914', //@diamond
+                        deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                    }, {
+                        id: '782340543526862913', //@ruby
+                        deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                    }, {
+                        id: '782340543526862912', //@esmerald
+                        deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                    }, {
+                        id: '782340543526862911', //@gold
+                        deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                    }, {
+                        id: '782340543526862910', //@silver
+                        deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                    }, {
+                        id: '782340543526862909', //@bronze
+                        deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                    }, {
+                        id: '791285917952245760', //@copper
+                        deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                    }, {
                         id: '782340543350308894', //@everyone
                         deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
                     }, {

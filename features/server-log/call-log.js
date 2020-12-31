@@ -2,7 +2,7 @@ module.exports = (client, instance) => {
     client.on('voiceStateUpdate', (oldMember, newMember) => {
 
         const { MessageEmbed } = require("discord.js");
-        const channel = newMember.guild.channels.cache.find(c => c.name === "🧾│call-log")
+        const channel = message.guild.channels.cache.get('782340550141280313')
 
         async function callJoin() {
             const callJoinEmbed = new MessageEmbed()

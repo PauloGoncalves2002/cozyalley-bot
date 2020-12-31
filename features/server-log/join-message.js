@@ -4,7 +4,7 @@ module.exports = (client) => {
 
     client.on("guildMemberAdd", (member) => {
 
-        const channel = member.guild.channels.cache.find(c => c.name === "👍│good-guys")
+        const channel = message.guild.channels.cache.get('782340549268209676')
 
         const joinEmbed = new MessageEmbed()
             .setTitle(`A user has joined CozyAlley`)

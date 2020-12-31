@@ -25,6 +25,17 @@ module.exports = (client, instance) => {
     })
     
     let uniqueChat = member.guild.channels.cache.find(c => c.topic === member.user.id)
-    uniqueChat.send("Welcome to CozyAlley <@" + member.user.id + "> ")
+    await uniqueChat.send("```Type 'EN' to set your main language to English.```")
+    await uniqueChat.send("```Escreve 'PT' para defenir a teu idioma principal para Portugues```")
+
     })
+
+    client.on('message', (message) => {
+
+    })
+
+    client.on("guildMemberRemove", (member) => {
+
+    })
+
   }

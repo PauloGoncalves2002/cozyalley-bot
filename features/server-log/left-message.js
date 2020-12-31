@@ -4,7 +4,7 @@ module.exports = (client) => {
 
     client.on("guildMemberRemove", (member) => {
 
-        const channel = message.guild.channels.cache.get('782340549268209677')
+        const channel = member.guild.channels.cache.get('782340549268209677')
 
         const exitEmbed = new MessageEmbed()
             .setTitle(`A user has left CozyAlley`)

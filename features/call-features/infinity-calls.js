@@ -71,11 +71,5 @@ module.exports = (client) => {
                 channel.setName(`${callNameStart} ${(channel.position == 0) ? 1 : channel.position}`)
             })
         }
-
-        //debug
-        console.log(`activeChannels.size = ${activeChannels.size}`)
-        activeChannels.forEach((channel) => {
-            console.log(`channel.rawPosition = ${channel.position}`)
-        })
     })
 }

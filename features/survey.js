@@ -1,4 +1,5 @@
 const userSchema = require('../models/user-schema.js')
+const getInviter = require('../functions.js')
 
 module.exports = (client, instance) => {
     client.on("guildMemberAdd", async (member) => {
@@ -11,7 +12,7 @@ module.exports = (client, instance) => {
 
         const user = {
             discordId: member.user.id,
-            invitedById: null,
+            invitedById: getInviter(client, member),
             surveyProgress: 0,
         }
     

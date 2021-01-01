@@ -10,18 +10,9 @@ module.exports = (client, instance) => {
         if (userDB) return
 
         const user = {
-            discordId: reqString,
-            invitedById: String,
-            invites: Number,
-            isPlus: Boolean,
-            rank: String,
-            gender: String,
-            local: String,
-            description: String,
-            birthday: Date,
-            firstJoin: Date,
-            primaryLanguage: String,
-            surveyProgress: Number,
+            discordId: member.user.id,
+            invitedById: null,
+            surveyProgress: 0,
         }
     
         await new userSchema(user).save()
@@ -44,7 +35,7 @@ module.exports = (client, instance) => {
 
         let uniqueChat = member.guild.channels.cache.find(c => c.topic === member.user.id)
         await uniqueChat.send("```Type 'EN' to set your main language to English.```")
-        await uniqueChat.send("```Escreve 'PT' para defenir a teu idioma principal para Portugues```")
+        await uniqueChat.send("```Escreve 'PT' para definir a teu idioma principal para Português```")
 
     })
 

@@ -24,16 +24,6 @@ module.exports = (client, instance) => {
             surveyProgress: Number,
         }
     
-<<<<<<< Updated upstream
-    let uniqueChat = member.guild.channels.cache.find(c => c.topic === member.user.id)
-    await uniqueChat.send("```Type 'EN' to set your main language to English.```")
-    await uniqueChat.send("```Escreve 'PT' para definir o teu idioma principal para Português```")
-
-    })
-
-    client.on('message', async (message) => {
-        //
-=======
         await new userSchema(user).save()
 
         await member.guild.channels.create("📝│welcome-survey", {
@@ -66,7 +56,6 @@ module.exports = (client, instance) => {
         if (message.channel.parent != '782340551483588611') return
         if (message.channel.topic != message.author.id) return
         
->>>>>>> Stashed changes
     })
 
     client.on("guildMemberRemove", (member) => {

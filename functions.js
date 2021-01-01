@@ -39,7 +39,8 @@ module.exports = {
         for (const inviter in invitesAfter) {
           if (invitesBefore[inviter] === invitesAfter[inviter] - 1) {
             invites[guild.id] = invitesAfter
-            return inviter
+            let result = member.guild.members.cache.find(c => c.tag === inviter)
+            return result
           }
         }
         

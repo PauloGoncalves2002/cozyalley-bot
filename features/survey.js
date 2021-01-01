@@ -1,4 +1,5 @@
 const userSchema = require('../models/user-schema.js')
+const { getInviter } = require('../functions.js')
 
 module.exports = (client, instance) => {
     client.on("guildMemberAdd", async (member) => {
@@ -9,12 +10,18 @@ module.exports = (client, instance) => {
     
         if (userDB) return 
 
+        let inviter = await getInviter(client, member)
+
         const user = {
             discordId: member.user.id,
+            invitedById: inviter.user.id,
             surveyProgress: 0,
             firstJoin: Date(),
-            //invitedById on invite-log.js(not working)
+            
         }
+
+        //to do 
+        //add invite uses to db of inviter
     
         await new userSchema(user).save()
 

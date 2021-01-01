@@ -17,9 +17,9 @@ module.exports = {
               invites.forEach((invite) => {
                 const { uses, inviter } = invite
                 const { username, discriminator } = inviter
-      
+
                 const name = `${username}#${discriminator}`
-      
+                
                 inviteCounter[name] = (inviteCounter[name] || 0) + uses
               })
       
@@ -32,17 +32,24 @@ module.exports = {
           invites[guild.id] = await getInviteCounts(guild)
         })
 
-        const { guild, id } = member
-        const invitesBefore = invites[guild.id]
-        const invitesAfter = await getInviteCounts(guild)
-      
-        for (const inviter in invitesAfter) {
-          if (invitesBefore[inviter] === invitesAfter[inviter] - 1) {
-            invites[guild.id] = invitesAfter
-            let result = member.guild.members.cache.find(c => c.tag === inviter)
-            return result
+        //Função do meio
+        module.exports = {
+        getInvitesInside: async function getInvitesInside(client, member){
+          const { guild, id } = member
+          const invitesBefore = invites[guild.id]
+          const invitesAfter = await getInviteCounts(guild)
+        
+          for (const inviter in invitesAfter) {
+            if (invitesBefore[inviter] === invitesAfter[inviter] - 1) {
+              invites[guild.id] = invitesAfter
+              let result = member.guild.members.cache.find(c => c.tag === inviter)
+              return result
+            }
           }
         }
+      }
+
+
         
     }
 }

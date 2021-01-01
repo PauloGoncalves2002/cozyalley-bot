@@ -11,9 +11,8 @@ module.exports = (client) => {
         let userDB = await userSchema.findOne({
             discordId: member.user.id
             })
-        
         let inviter = await getInviter(client, member)
-
+        
         const joinEmbed = new MessageEmbed()
             .setTitle(userDB ? `A user has returned to CozyAlley` : `A user has joined CozyAlley`)
             .setTimestamp()

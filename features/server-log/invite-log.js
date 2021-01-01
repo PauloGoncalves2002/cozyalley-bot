@@ -1,3 +1,6 @@
+const userSchema = require('../../models/user-schema.js')
+const { sleep } = require('../../functions.js')
+
 module.exports = (client) => {
     const invites = {} // { guildId: { memberId: count } }
   
@@ -41,7 +44,25 @@ module.exports = (client) => {
           channel.send(
             `${member.user.tag} (${id}) was invited by ${inviter} (${count} invites)`
           )
+
+          await sleep(3000)
+          const errChannel = member.guild.channels.cache.get('782340550342344705')
   
+          let userDB = await userSchema.findOne({
+            discordId: member.user.id
+            })
+        
+            if (!userDB) return errChannel.send(`invite.log [${Date()}] line 55 => userDB not found`)
+    
+            await userSchema.updateOne(
+              {
+                discordId: member.user.id,
+              },
+              {
+                invitedById: inviter,
+              }
+            )
+
           invites[guild.id] = invitesAfter
           return
         }

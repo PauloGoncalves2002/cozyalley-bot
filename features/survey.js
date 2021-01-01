@@ -1,5 +1,4 @@
 const userSchema = require('../models/user-schema.js')
-const getInviter = require('../functions.js')
 
 module.exports = (client, instance) => {
     client.on("guildMemberAdd", async (member) => {
@@ -12,8 +11,9 @@ module.exports = (client, instance) => {
 
         const user = {
             discordId: member.user.id,
-            invitedById: getInviter(client, member),
             surveyProgress: 0,
+            firstJoin: Date(),
+            //invitedById on invite-log.js(not working)
         }
     
         await new userSchema(user).save()
@@ -35,18 +35,23 @@ module.exports = (client, instance) => {
         })
 
         let uniqueChat = member.guild.channels.cache.find(c => c.topic === member.user.id)
+        await uniqueChat.send(`<@${member.user.id}>`)
         await uniqueChat.send("```Type 'EN' to set your main language to English.```")
         await uniqueChat.send("```Escreve 'PT' para definir a teu idioma principal para Português```")
 
     })
 
-    client.on('message', (message) => { 
+    client.on('message', async (message) => { 
 
-        if (message.author.bot == true) return;
-        if (!message.guild) return;
-        if (message.content == '') return;
-        if (message.channel.parent != '782340551483588611') return
+        const errChannel = message.guild.channels.cache.get('782340550342344705')
+
         if (message.channel.topic != message.author.id) return
+
+        let userDB = await userSchema.findOne({
+            discordId: member.user.id
+            })
+        
+        if (userDB) return errChannel.send(`survey.js [${Date()}] line 57 => userDB not found`)
         
     })
 

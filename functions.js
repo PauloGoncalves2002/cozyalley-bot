@@ -4,7 +4,7 @@ module.exports = {
             resolve => setTimeout(resolve, ms)
         );
     },
-    getInviter: function getInviter(client, member){
+    getInviter: async function getInviter(client, member) {
         const invites = {} // { guildId: { memberId: count } }
   
         const getInviteCounts = async (guild) => {
@@ -35,7 +35,7 @@ module.exports = {
         const invitesBefore = invites[guild.id]
         const invitesAfter = await getInviteCounts(guild)
       
-        for (const inviter in invithahantesAfter) {
+        for (const inviter in invitesAfter) {
           if (invitesBefore[inviter] === invitesAfter[inviter] - 1) {
             const count = invitesAfter[inviter]
       

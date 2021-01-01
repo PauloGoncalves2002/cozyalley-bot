@@ -33,7 +33,7 @@ module.exports = (client) => {
       console.log('BEFORE:', invitesBefore)
       console.log('AFTER:', invitesAfter)
   
-      for (const inviter in invithahantesAfter) {
+      for (const inviter in invitesAfter) {
         if (invitesBefore[inviter] === invitesAfter[inviter] - 1) {
           const channelId = '782340550141280314'
           const channel = guild.channels.cache.get(channelId)

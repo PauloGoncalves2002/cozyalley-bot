@@ -8,7 +8,7 @@ module.exports = (client, instance) => {
         discordId: member.user.id
         })
     
-        if (userDB) return
+        if (userDB) return 
 
         const user = {
             discordId: member.user.id,
@@ -40,7 +40,7 @@ module.exports = (client, instance) => {
 
     })
 
-    client.on('message', (message) => {
+    client.on('message', (message) => { 
 
         if (message.author.bot == true) return;
         if (!message.guild) return;

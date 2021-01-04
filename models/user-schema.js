@@ -8,7 +8,6 @@ let reqString = {
 const userSchema = mongoose.Schema({
     discordId: reqString,
     invitedById: String,
-    invites: Number,
     isPlus: Boolean,
     rank: String,
     gender: String,

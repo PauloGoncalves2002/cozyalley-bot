@@ -61,7 +61,61 @@ module.exports = (client, instance) => {
 
         switch (userDB.primaryLanguage) {
             case 'pt':
-
+                switch(userDB.surveyProgress){
+                    case '1': 
+                        switch (message.content.toLowerCase()){
+                            case 'f':
+                                await userSchema.updateOne(
+                                    {
+                                      discordId: message.author.id,
+                                    },
+                                    {
+                                        gender: 'f',
+                                        surveyProgress: 2,
+                                    }
+                                )
+                                await message.channel.send(`Género definido como feminino!`)
+                                await message.channel.send(`** De onde és ? **`)
+                                await message.channel.send('```Escreve <País, Cidade> ou <País>```')
+                                await message.channel.send('```Ex: Portugal, Lisboa```') 
+                                await message.channel.send('```Escreve "S" para saltar a pergunta```')       
+                            break        
+                            case 'm':
+                                await userSchema.updateOne(
+                                    {
+                                      discordId: message.author.id,
+                                    },
+                                    {
+                                        gender: 'm',
+                                        surveyProgress: 2,
+                                    }
+                                )
+                                await message.channel.send(`Género definido como masculino!`)
+                                await message.channel.send(`** De onde és ? **`)
+                                await message.channel.send('```Escreve <País, Cidade> ou <País>```')
+                                await message.channel.send('```Ex: Portugal, Lisboa```') 
+                                await message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                            break   
+                            case 's':
+                                await userSchema.updateOne(
+                                    {
+                                      discordId: message.author.id,
+                                    },
+                                    {
+                                        surveyProgress: 2,
+                                    }
+                                )
+                                await message.channel.send(`Género não definido...`)
+                                await message.channel.send(`** De onde és ? **`)
+                                await message.channel.send('```Escreve <País, Cidade> ou <País>```')
+                                await message.channel.send('```Ex: Portugal, Lisboa```') 
+                                await message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                            break
+                            default:   
+                        }
+                    break 
+                }
+                
                 break
             case 'en':
 
@@ -78,11 +132,11 @@ module.exports = (client, instance) => {
                                 surveyProgress: 1,
                             }
                         )
-                        await message.channel.send(`Português defenido como idioma principal!`)
-                        await message.channel.send(`**Qual é o teu genero ?**`)
-                        await message.channel.send('```Escreve "M" para masculino \nEscreve "F" para femenino```')
+                        await message.channel.send(`Português definido como idioma principal!`)
+                        await message.channel.send(`**Qual é o teu género ?**`)
+                        await message.channel.send('```Escreve "M" para masculino \nEscreve "F" para feminino```')
                         await message.channel.send('```Escreve "S" para skipar```')
-                
+
                         break
                     case 'en':
                         await userSchema.updateOne(
@@ -94,7 +148,7 @@ module.exports = (client, instance) => {
                                 surveyProgress: 1,
                             }
                         )
-                        message.channel.send(`English seted as main language!`)
+                        message.channel.send(`English has been set as your main language!`)
                         await message.channel.send(`**What's your gender ?**`)
                         await message.channel.send('```Type "M" for male \nType "F" for female```')
                         await message.channel.send('```Type "S" to skip```')

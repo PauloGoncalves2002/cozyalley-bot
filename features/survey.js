@@ -60,10 +60,10 @@ module.exports = (client, instance) => {
         if (!userDB) return errChannel.send(`survey.js [${Date()}] line 57 => userDB not found`)
 
         switch (userDB.primaryLanguage) {
-            case 'PT':
+            case 'pt':
 
                 break
-            case 'EN':
+            case 'en':
 
                 break
             default: //no languange set on db
@@ -95,18 +95,18 @@ module.exports = (client, instance) => {
                             }
                         )
                         message.channel.send(`English seted as main language!`)
-                        break
-                    default:
-                        await message.channel.send(`${message.content} is not a suported language!`)
                         await message.channel.send(`**What's your gender ?**`)
                         await message.channel.send('```Type "M" for male \nType "F" for female```')
                         await message.channel.send('```Type "S" to skip```')
+                        break
+                    default:
+                        await message.channel.send(`${message.content} is not a suported language!`)
                 }
             }
         })
         
     
-    client.on("guildMemberRemove", (member) => {
+    client.on("guildMemberRemove", async (member) => {
 
         let uniqueChat = member.guild.channels.cache.find(c => c.topic === member.user.id)
 

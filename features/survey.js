@@ -1,5 +1,6 @@
 const userSchema = require('../models/user-schema.js')
 const { getInviter } = require('../features/getInviter.js')
+const { sleep, isValidDate } = require('../functions.js')
 
 module.exports = (client, instance) => {
     client.on("guildMemberAdd", async (member) => {
@@ -62,7 +63,7 @@ module.exports = (client, instance) => {
         switch (userDB.primaryLanguage) {
             case 'pt':
                 switch(userDB.surveyProgress){
-                    case '1': 
+                    case 1: 
                         switch (message.content.toLowerCase()){
                             case 'f':
                                 await userSchema.updateOne(
@@ -75,11 +76,12 @@ module.exports = (client, instance) => {
                                     }
                                 )
                                 await message.channel.send(`Género definido como feminino!`)
+                                await sleep(1000)
                                 await message.channel.send(`** De onde és ? **`)
                                 await message.channel.send('```Escreve <País, Cidade> ou <País>```')
-                                await message.channel.send('```Ex: Portugal, Lisboa```') 
-                                await message.channel.send('```Escreve "S" para saltar a pergunta```')       
-                            break        
+                                await message.channel.send('Ex: "Portugal, Lisboa"') 
+                                return message.channel.send('```Escreve "S" para saltar a pergunta```')       
+                                    
                             case 'm':
                                 await userSchema.updateOne(
                                     {
@@ -91,11 +93,12 @@ module.exports = (client, instance) => {
                                     }
                                 )
                                 await message.channel.send(`Género definido como masculino!`)
+                                await sleep(1000)
                                 await message.channel.send(`** De onde és ? **`)
                                 await message.channel.send('```Escreve <País, Cidade> ou <País>```')
-                                await message.channel.send('```Ex: Portugal, Lisboa```') 
-                                await message.channel.send('```Escreve "S" para saltar a pergunta```')    
-                            break   
+                                await message.channel.send('Ex: "Portugal, Lisboa"') 
+                                return message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                               
                             case 's':
                                 await userSchema.updateOne(
                                     {
@@ -105,15 +108,158 @@ module.exports = (client, instance) => {
                                         surveyProgress: 2,
                                     }
                                 )
-                                await message.channel.send(`Género não definido...`)
+                                await message.channel.send(`Pergunta saltada ...`)
+                                await sleep(1000)
                                 await message.channel.send(`** De onde és ? **`)
                                 await message.channel.send('```Escreve <País, Cidade> ou <País>```')
-                                await message.channel.send('```Ex: Portugal, Lisboa```') 
-                                await message.channel.send('```Escreve "S" para saltar a pergunta```')    
-                            break
-                            default:   
+                                await message.channel.send('Ex: "Portugal, Lisboa"') 
+                                return message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                            
+                            default:  
+                                return message.channel.send(`"${message.content}" não se encontra nas opções disponiveis!`) 
+
+                    }
+                    
+                    case 2: 
+                    switch (message.content.toLowerCase()){
+                        case 's':
+                            await userSchema.updateOne(
+                                {
+                                  discordId: message.author.id,
+                                },
+                                {
+                                    surveyProgress: 3,
+                                }
+                            )
+                            await message.channel.send(`Pergunta saltada ...`)
+                            await sleep(1000)
+                            await message.channel.send(`** Quando nasceste ? **`)
+                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mmddaaaa> ou <mmddaaaa>```')
+                            await message.channel.send('Ex: "12 30 2000"') 
+                            return message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                        
+                        default:
+
+                            await userSchema.updateOne(
+                                {
+                                  discordId: message.author.id,
+                                },
+                                {
+                                    local: message.content,
+                                    surveyProgress: 3,
+                                }
+                            )
+                            await message.channel.send(`Localização definida como "${message.content}"!`)
+                            await sleep(1000)
+                            await message.channel.send(`** Quando nasceste ? **`)
+                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mmddaaaa> ou <mmddaaaa>```')
+                            await message.channel.send('Ex: "12 30 2000"') 
+                            return message.channel.send('```Escreve "S" para saltar a pergunta```')
+                        
+                    }
+
+                    case 3: 
+                    switch (message.content.toLowerCase()){
+                        case 's':
+                            await userSchema.updateOne(
+                                {
+                                  discordId: message.author.id,
+                                },
+                                {
+                                    surveyProgress: 4,
+                                }
+                            )
+                            await message.channel.send(`Pergunta saltada ...`)
+                            await sleep(1000)
+                            await message.channel.send(`** Faz um pequeno texto em que te descrevas, tenta mostrar o que tens de diferente dos outros **`)
+                            return message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                        
+                        default:
+
+                            //if (!isValidDate(message.content)) return message.channel.send(`"${message.content}" não é uma data valida!`) 
+
+                            await userSchema.updateOne(
+                                {
+                                  discordId: message.author.id,
+                                },
+                                {
+                                    birthday: message.content,
+                                    surveyProgress: 4,
+                                }
+                            )
+                            await message.channel.send(`Data de nascimento defenida como "${new Date(userDB.birthday).toLocaleDateString("en-GB")}"!`)
+                            await sleep(1000)
+                            await message.channel.send(`** Faz um pequeno texto em que te descrevas, tenta mostrar o que tens de diferente dos outros **`)
+                            return message.channel.send('```Escreve "S" para saltar a pergunta```')
+
+                    }
+
+                    case 4: 
+                    switch (message.content.toLowerCase()){
+                        case 's':
+                            await userSchema.updateOne(
+                                {
+                                  discordId: message.author.id,
+                                },
+                                {
+                                    surveyProgress: 5,
+                                }
+                            )
+                            await message.channel.send(`Pergunta saltada ...`)
+                            await sleep(1000)
+                            await message.channel.send(`** Pronto, esta tudo! Bem vind${userDB.gender == 'f' ? 'a' : 'o'} ao CozyAlley! **`)
+                            return message.channel.send('```Escreve qualquer coisa para acabar```')    
+                        
+                        default:
+
+                            await userSchema.updateOne(
+                                {
+                                  discordId: message.author.id,
+                                },
+                                {
+                                    description: message.content,
+                                    surveyProgress: 5,
+                                }
+                            )
+                            await message.channel.send(`Descricao defenida!`)
+                            await sleep(1000)
+                            await message.channel.send(`** Pronto, esta tudo! Bem vind${userDB.gender == 'f' ? 'a' : 'o'} ao CozyAlley! **`)
+                            return message.channel.send('```Escreve qualquer coisa para acabar```')
+
+                    }
+
+                    case 5:
+                        if (message.content.toLowerCase() == 'qualquer coisa') {
+                            await message.channel.send(` hahaha muito engraçado `)
+                            await sleep(1500)
+                            await message.channel.send(` Mods, olhem-me este `)
+                            await sleep(2000)
+                            await message.channel.send(` escreveu literalmente "qualquer coisa" `)
+                            await sleep(5000)
                         }
-                    break 
+
+                        await userSchema.updateOne(
+                            {
+                              discordId: message.author.id,
+                            },
+                            {
+                                rank: 'copper',
+                            }
+                        )
+
+                        message.member.roles.add('791285917952245760').catch(console.error);
+
+                        message.channel.edit({
+                            permissionOverwrites: [{
+                                id: message.author.id,
+                                deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                                topic: 'completed',
+                            }],
+                        })
+
+                        message.channel.setName(`${message.author.id}-${new Date().toLocaleDateString("en-GB")}`);
+                        message.channel.setParent(`782340550921289794`);
+
                 }
                 
                 break
@@ -133,6 +279,7 @@ module.exports = (client, instance) => {
                             }
                         )
                         await message.channel.send(`Português definido como idioma principal!`)
+                        await sleep(1000)
                         await message.channel.send(`**Qual é o teu género ?**`)
                         await message.channel.send('```Escreve "M" para masculino \nEscreve "F" para feminino```')
                         await message.channel.send('```Escreve "S" para skipar```')
@@ -149,12 +296,13 @@ module.exports = (client, instance) => {
                             }
                         )
                         message.channel.send(`English has been set as your main language!`)
+                        await sleep(1000)
                         await message.channel.send(`**What's your gender ?**`)
                         await message.channel.send('```Type "M" for male \nType "F" for female```')
                         await message.channel.send('```Type "S" to skip```')
                         break
                     default:
-                        await message.channel.send(`${message.content} is not a suported language!`)
+                        await message.channel.send(`"${message.content}" is not a suported language!`)
                 }
             }
         })

@@ -3,6 +3,7 @@ const { getInviter } = require('../features/getInviter.js')
 const { sleep, isValidDate } = require('../functions.js')
 
 module.exports = (client, instance) => {
+    
     client.on("guildMemberAdd", async (member) => {
 
         let userDB = await userSchema.findOne({
@@ -134,8 +135,8 @@ module.exports = (client, instance) => {
                             await message.channel.send(`Pergunta saltada ...`)
                             await sleep(1000)
                             await message.channel.send(`** Quando nasceste ? **`)
-                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mmddaaaa> ou <mmddaaaa>```')
-                            await message.channel.send('Ex: "12 30 2000"') 
+                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm dd aaaa> ou <mmddaaaa> ou <mm/dd/aaaa>```')
+                            await message.channel.send('Ex: "12-30-2000"')
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')    
                         
                         default:
@@ -152,8 +153,8 @@ module.exports = (client, instance) => {
                             await message.channel.send(`Localização definida como "${message.content}"!`)
                             await sleep(1000)
                             await message.channel.send(`** Quando nasceste ? **`)
-                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mmddaaaa> ou <mmddaaaa>```')
-                            await message.channel.send('Ex: "12 30 2000"') 
+                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm dd aaaa> ou <mmddaaaa> ou <mm/dd/aaaa>```')
+                            await message.channel.send('Ex: "12-30-2000"') 
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')
                         
                     }
@@ -176,7 +177,7 @@ module.exports = (client, instance) => {
                         
                         default:
 
-                            //if (!isValidDate(message.content)) return message.channel.send(`"${message.content}" não é uma data valida!`) 
+                            if (new Date(message.content).toLocaleDateString("en-GB") == "Invalid Date") return message.channel.send(`"${message.content}" não é uma data valida!`) 
 
                             await userSchema.updateOne(
                                 {
@@ -187,7 +188,7 @@ module.exports = (client, instance) => {
                                     surveyProgress: 4,
                                 }
                             )
-                            await message.channel.send(`Data de nascimento defenida como "${new Date(userDB.birthday).toLocaleDateString("en-GB")}"!`)
+                            await message.channel.send(`Data de nascimento defenida como "${new Date(message.content).toLocaleDateString("en-GB")}"!`)
                             await sleep(1000)
                             await message.channel.send(`** Faz um pequeno texto em que te descrevas, tenta mostrar o que tens de diferente dos outros **`)
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')
@@ -250,14 +251,14 @@ module.exports = (client, instance) => {
                         message.member.roles.add('791285917952245760').catch(console.error);
 
                         message.channel.edit({
+                            topic: 'completed',
                             permissionOverwrites: [{
                                 id: message.author.id,
                                 deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                                topic: 'completed',
                             }],
                         })
 
-                        message.channel.setName(`${message.author.id}-${new Date().toLocaleDateString("en-GB")}`);
+                        await message.channel.setName(`${message.author.id}-${Date()}`);
                         message.channel.setParent(`782340550921289794`);
 
                 }

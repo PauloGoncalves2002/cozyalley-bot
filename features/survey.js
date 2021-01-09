@@ -1,6 +1,6 @@
 const userSchema = require('../models/user-schema.js')
 const { getInviter } = require('../features/getInviter.js')
-const { sleep, isValidDate } = require('../functions.js')
+const { sleep } = require('../functions.js')
 
 module.exports = (client, instance) => {
     
@@ -230,13 +230,13 @@ module.exports = (client, instance) => {
                     }
 
                     case 5:
-                        if (message.content.toLowerCase() == 'qualquer coisa') {
+                        if (message.content.toLowerCase() == 'qualquer coisa' || message.content.toLowerCase() == 'qualquer coisa para acabar') {
                             await message.channel.send(` hahaha muito engraçado `)
                             await sleep(1500)
                             await message.channel.send(` Mods, olhem-me este `)
                             await sleep(2000)
-                            await message.channel.send(` escreveu literalmente "qualquer coisa" `)
-                            await sleep(5000)
+                            await message.channel.send(` escreveu literalmente "${message.content}" `)
+                            await sleep(3000)
                         }
 
                         await userSchema.updateOne(
@@ -318,6 +318,8 @@ module.exports = (client, instance) => {
         let userDB = await userSchema.findOne({
             discordId: member.user.id
             })
+
+        
 
     })
 }

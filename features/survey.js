@@ -10,7 +10,9 @@ module.exports = (client) => {
         discordId: member.user.id
         })
 
-        if (userDB.surveyProgress > 4) return synkRank(member, userDB)
+        if (userDB) {
+            if (userDB.surveyProgress > 4) return synkRank(member, userDB)
+        }
 
         let inviter = await getInviter(member)
 
@@ -317,7 +319,7 @@ module.exports = (client) => {
                                 return message.channel.send('```Type "S" to skip the question```')
                             
                             default:  
-                                return message.channel.send(`"${message.content}" isn't availible as an option!`) 
+                                return message.channel.send(`"${message.content}" isn't available as an option!`) 
 
                     }
                     

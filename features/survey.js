@@ -42,7 +42,7 @@ module.exports = (client) => {
         let uniqueChat = member.guild.channels.cache.find(c => c.topic === member.user.id)
         await uniqueChat.send(`<@${member.user.id}>`)
         await uniqueChat.send("```Type 'EN' to set your main language to English```")
-        await uniqueChat.send("```Escreve 'PT' para definir a teu idioma principal para Português```")
+        await uniqueChat.send("```Escreve 'PT' para definir o teu idioma principal para Português```")
 
     })
 
@@ -114,7 +114,7 @@ module.exports = (client) => {
                                 return message.channel.send('```Escreve "S" para saltar a pergunta```')    
                             
                             default:  
-                                return message.channel.send(`"${message.content}" não se encontra nas opções disponiveis!`) 
+                                return message.channel.send(`"${message.content}" não se encontra nas opções disponíveis!`) 
 
                     }
                     
@@ -132,7 +132,7 @@ module.exports = (client) => {
                             await message.channel.send(`Pergunta saltada ...`)
                             await sleep(1000)
                             await message.channel.send(`** Quando nasceste ? **`)
-                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm dd aaaa> ou <mmddaaaa> ou <mm/dd/aaaa>```')
+                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm/dd/aaaa>```')
                             await message.channel.send('Ex: "12-30-2000"')
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')    
                         
@@ -150,7 +150,7 @@ module.exports = (client) => {
                             await message.channel.send(`Localização definida como "${message.content}"!`)
                             await sleep(1000)
                             await message.channel.send(`** Quando nasceste ? **`)
-                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm dd aaaa> ou <mmddaaaa> ou <mm/dd/aaaa>```')
+                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm/dd/aaaa>```')
                             await message.channel.send('Ex: "12-30-2000"') 
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')
                         
@@ -174,7 +174,7 @@ module.exports = (client) => {
                         
                         default:
 
-                            if (new Date(message.content).toLocaleDateString("en-GB") == "Invalid Date") return message.channel.send(`"${message.content}" não é uma data valida!`) 
+                            if (new Date(message.content).toLocaleDateString("en-GB") == "Invalid Date") return message.channel.send(`"${message.content}" não é uma data válida!`) 
 
                             await userSchema.updateOne(
                                 {
@@ -185,7 +185,7 @@ module.exports = (client) => {
                                     surveyProgress: 4,
                                 }
                             )
-                            await message.channel.send(`Data de nascimento defenida como "${new Date(message.content).toLocaleDateString("en-GB")}"!`)
+                            await message.channel.send(`Data de nascimento definida como "${new Date(message.content).toLocaleDateString("en-GB")}"!`)
                             await sleep(1000)
                             await message.channel.send(`** Faz um pequeno texto em que te descrevas, tenta mostrar o que tens de diferente dos outros **`)
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')
@@ -205,7 +205,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Pergunta saltada ...`)
                             await sleep(1000)
-                            await message.channel.send(`** Pronto, esta tudo! Bem vind${userDB.gender == 'f' ? 'a' : 'o'} ao CozyAlley! **`)
+                            await message.channel.send(`** Pronto, está tudo! Bem vind${userDB.gender == 'f' ? 'a' : 'o'} ao CozyAlley! **`)
                             return message.channel.send('```Escreve qualquer coisa para acabar```')    
                         
                         default:
@@ -219,9 +219,9 @@ module.exports = (client) => {
                                     surveyProgress: 5,
                                 }
                             )
-                            await message.channel.send(`Descricao defenida!`)
+                            await message.channel.send(`Descrição definida!`)
                             await sleep(1000)
-                            await message.channel.send(`** Pronto, esta tudo! Bem vind${userDB.gender == 'f' ? 'a' : 'o'} ao CozyAlley! **`)
+                            await message.channel.send(`** Pronto, está tudo! Bem vind${userDB.gender == 'f' ? 'a' : 'o'} ao CozyAlley! **`)
                             return message.channel.send('```Escreve qualquer coisa para acabar```')
 
                     }
@@ -261,7 +261,7 @@ module.exports = (client) => {
                 }
                 
                 break
-            case 'en': //simeeeeeeeeeeei traduz isto q da trabalho!!
+            case 'en': //simeeeeeeeeeeei traduz isto q dá trabalho!!
 
                 switch(userDB.surveyProgress){
                     case 1: 
@@ -276,12 +276,12 @@ module.exports = (client) => {
                                         surveyProgress: 2,
                                     }
                                 )
-                                await message.channel.send(`Género definido como feminino!`)
+                                await message.channel.send(`Your gender has been set as female!`)
                                 await sleep(1000)
-                                await message.channel.send(`** De onde és ? **`)
-                                await message.channel.send('```Escreve <País, Cidade> ou <País>```')
-                                await message.channel.send('Ex: "Portugal, Lisboa"') 
-                                return message.channel.send('```Escreve "S" para saltar a pergunta```')       
+                                await message.channel.send(`** Where are your from ? **`)
+                                await message.channel.send('```Type <Country, City> or <Country>```')
+                                await message.channel.send('Ex: "England, London"') 
+                                return message.channel.send('```Type "S" to skip the question```')       
                                     
                             case 'm':
                                 await userSchema.updateOne(
@@ -293,12 +293,12 @@ module.exports = (client) => {
                                         surveyProgress: 2,
                                     }
                                 )
-                                await message.channel.send(`Género definido como masculino!`)
+                                await message.channel.send(`Your gender has been set as male!`)
                                 await sleep(1000)
-                                await message.channel.send(`** De onde és ? **`)
-                                await message.channel.send('```Escreve <País, Cidade> ou <País>```')
-                                await message.channel.send('Ex: "Portugal, Lisboa"') 
-                                return message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                                await message.channel.send(`** Where are your from ? **`)
+                                await message.channel.send('```Type <Country, City> or <Country>```')
+                                await message.channel.send('Ex: "England, London"') 
+                                return message.channel.send('```Type "S" to skip the question```')
                                
                             case 's':
                                 await userSchema.updateOne(
@@ -309,15 +309,15 @@ module.exports = (client) => {
                                         surveyProgress: 2,
                                     }
                                 )
-                                await message.channel.send(`Pergunta saltada ...`)
+                                await message.channel.send(`Question Skipped...`)
                                 await sleep(1000)
-                                await message.channel.send(`** De onde és ? **`)
-                                await message.channel.send('```Escreve <País, Cidade> ou <País>```')
-                                await message.channel.send('Ex: "Portugal, Lisboa"') 
-                                return message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                                await message.channel.send(`** Where are your from ? **`)
+                                await message.channel.send('```Type <Country, City> or <Country>```')
+                                await message.channel.send('Ex: "England, London"') 
+                                return message.channel.send('```Type "S" to skip the question```')
                             
                             default:  
-                                return message.channel.send(`"${message.content}" não se encontra nas opções disponiveis!`) 
+                                return message.channel.send(`"${message.content}" isn't availible as an option!`) 
 
                     }
                     
@@ -332,12 +332,12 @@ module.exports = (client) => {
                                     surveyProgress: 3,
                                 }
                             )
-                            await message.channel.send(`Pergunta saltada ...`)
+                            await message.channel.send(`Question skipped ...`)
                             await sleep(1000)
-                            await message.channel.send(`** Quando nasceste ? **`)
-                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm dd aaaa> ou <mmddaaaa> ou <mm/dd/aaaa>```')
+                            await message.channel.send(`** What's your birthday ? **`)
+                            await message.channel.send('```Type <mm-dd-yyyy> or <mm/dd/yyyy>```')
                             await message.channel.send('Ex: "12-30-2000"')
-                            return message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                            return message.channel.send('```Type "S" to skip the question```')    
                         
                         default:
 
@@ -350,12 +350,12 @@ module.exports = (client) => {
                                     surveyProgress: 3,
                                 }
                             )
-                            await message.channel.send(`Localização definida como "${message.content}"!`)
+                            await message.channel.send(`Your location has been set as "${message.content}"!`)
                             await sleep(1000)
-                            await message.channel.send(`** Quando nasceste ? **`)
-                            await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm dd aaaa> ou <mmddaaaa> ou <mm/dd/aaaa>```')
-                            await message.channel.send('Ex: "12-30-2000"') 
-                            return message.channel.send('```Escreve "S" para saltar a pergunta```')
+                            await message.channel.send(`** What's your birthday ? **`)
+                            await message.channel.send('```Type <mm-dd-yyyy> or <mm/dd/yyyy>```')
+                            await message.channel.send('Ex: "12-30-2000"')
+                            return message.channel.send('```Type "S" to skip the question```')    
                         
                     }
 
@@ -370,14 +370,14 @@ module.exports = (client) => {
                                     surveyProgress: 4,
                                 }
                             )
-                            await message.channel.send(`Pergunta saltada ...`)
+                            await message.channel.send(`Question Skipped...`)
                             await sleep(1000)
-                            await message.channel.send(`** Faz um pequeno texto em que te descrevas, tenta mostrar o que tens de diferente dos outros **`)
-                            return message.channel.send('```Escreve "S" para saltar a pergunta```')    
+                            await message.channel.send(`** Write a small text talking about yourself, try to show what makes you different from the others **`)
+                            return message.channel.send('```Type "S" to skip the question```')
                         
                         default:
 
-                            if (new Date(message.content).toLocaleDateString("en-GB") == "Invalid Date") return message.channel.send(`"${message.content}" não é uma data valida!`) 
+                            if (new Date(message.content).toLocaleDateString("en-GB") == "Invalid Date") return message.channel.send(`"${message.content}" isn't a valid date!`) 
 
                             await userSchema.updateOne(
                                 {
@@ -388,10 +388,10 @@ module.exports = (client) => {
                                     surveyProgress: 4,
                                 }
                             )
-                            await message.channel.send(`Data de nascimento defenida como "${new Date(message.content).toLocaleDateString("en-GB")}"!`)
+                            await message.channel.send(`Your birthday has been set as "${new Date(message.content).toLocaleDateString("en-GB")}"!`)
                             await sleep(1000)
-                            await message.channel.send(`** Faz um pequeno texto em que te descrevas, tenta mostrar o que tens de diferente dos outros **`)
-                            return message.channel.send('```Escreve "S" para saltar a pergunta```')
+                            await message.channel.send(`** Write a small text talking about yourself, try to show what makes you different from the others **`)
+                            return message.channel.send('```Type "S" to skip the question```')
 
                     }
 
@@ -406,10 +406,10 @@ module.exports = (client) => {
                                     surveyProgress: 5,
                                 }
                             )
-                            await message.channel.send(`Pergunta saltada ...`)
+                            await message.channel.send(`Question Skipped ...`)
                             await sleep(1000)
-                            await message.channel.send(`** Pronto, esta tudo! Bem vind${userDB.gender == 'f' ? 'a' : 'o'} ao CozyAlley! **`)
-                            return message.channel.send('```Escreve qualquer coisa para acabar```')    
+                            await message.channel.send(`** Alright, that's everything! Welcome to CozyAlley! **`)
+                            return message.channel.send('```Write anything to finish```')    
                         
                         default:
 
@@ -422,20 +422,20 @@ module.exports = (client) => {
                                     surveyProgress: 5,
                                 }
                             )
-                            await message.channel.send(`Descricao defenida!`)
+                            await message.channel.send(`Your description has been set!`)
                             await sleep(1000)
-                            await message.channel.send(`** Pronto, esta tudo! Bem vind${userDB.gender == 'f' ? 'a' : 'o'} ao CozyAlley! **`)
-                            return message.channel.send('```Escreve qualquer coisa para acabar```')
+                            await message.channel.send(`** Alright, that's everything! Welcome to CozyAlley! **`)
+                            return message.channel.send('```Write anything to finish```')  
 
                     }
 
                     case 5:
-                        if (message.content.toLowerCase() == 'qualquer coisa' || message.content.toLowerCase() == 'qualquer coisa para acabar') {
-                            await message.channel.send(` hahaha muito engraçado `)
+                        if (message.content.toLowerCase() == 'anything' || message.content.toLowerCase() == 'anything to finish') {
+                            await message.channel.send(` Lmao, so funny `)
                             await sleep(1500)
-                            await message.channel.send(` Mods, olhem-me este `)
+                            await message.channel.send(` Mods, look at this dude`)
                             await sleep(2000)
-                            await message.channel.send(` escreveu literalmente "${message.content}" `)
+                            await message.channel.send(` He literally wrote "${message.content}" `)
                             await sleep(3000)
                         }
 
@@ -500,7 +500,7 @@ module.exports = (client) => {
                         await message.channel.send('```Type "S" to skip```')
                         break
                     default:
-                        await message.channel.send(`"${message.content}" is not a suported language!`)
+                        await message.channel.send(`"${message.content}" isn't a suported language...`)
                 }
             }
         })

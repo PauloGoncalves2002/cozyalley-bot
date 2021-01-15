@@ -1,9 +1,6 @@
 module.exports = (client) => {
     client.on('voiceStateUpdate', (oldState, newState) => {
 
-        //set callChatName
-        const callChatName = '💬│call-chat'
-
         //get guild
         const { guild } = oldState
 
@@ -13,7 +10,7 @@ module.exports = (client) => {
 
             //if there is no call chat, create one
             if (!callChat) {
-                await guild.channels.create(callChatName, {
+                await guild.channels.create(`💬│${newState.member.nickname ? newState.member.nickname : newState.member.displayName} call chat`, {
                     type:'text',
                     parent: '782340549733515316',
                     topic: newState.channelID,

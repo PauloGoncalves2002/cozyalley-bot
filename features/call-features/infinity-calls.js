@@ -1,5 +1,5 @@
-const callNameStart = '🔊│Call'
-const emptyCallName = '🔊│Empty Call'
+const callNameStart = '🔊│'
+const emptyCallName = '🔉│Empty Call'
 
 const getActiveCalls = (guild) => {
     return guild.channels.cache.filter((channel) => {
@@ -28,19 +28,13 @@ module.exports = (client) => {
         var activeChannels = getActiveCalls(guild)
         var emptyCall = getEmptyCall(guild)
 
-        var updateOrder = false 
 
         //if any activeChannel is empty delete it
         activeChannels.forEach((channel) => {
             if (channel.members.size === 0) {
                 channel.delete()
-                updateOrder = true
             }
         })
-
-        //refresh arrays of channels
-        activeChannels = getActiveCalls(guild)
-        emptyCall = getEmptyCall(guild)
 
         emptyCall.forEach((channel) => {
             //if there is none emptyCall create one
@@ -52,24 +46,12 @@ module.exports = (client) => {
             }
             //if emptyCall is not empty change their name and create new one
             if (channel.members.size != 0) {
-                channel.setName(`${callNameStart} ${(channel.position == 0) ? 1 : channel.position}`)
+                channel.setName(`${callNameStart} ${newState.member.nickname ? newState.member.nickname : newState.member.displayName}'s call`)
                 guild.channels.create(emptyCallName, {
                     type:'voice',
                     parent: '782340549733515316',
                 })
-                updateOrder = true
             }
         })
-        
-        //refresh arrays of channels
-        activeChannels = getActiveCalls(guild)
-        emptyCall = getEmptyCall(guild)
-
-        if (updateOrder == true) {
-            //update the numbers of the channels
-            activeChannels.forEach((channel) => {
-                channel.setName(`${callNameStart} ${(channel.position == 0) ? 1 : channel.position}`)
-            })
-        }
     })
 }

@@ -10,6 +10,18 @@ module.exports = (client) => {
 
             //if there is no call chat, create one
             if (!callChat) {
+
+                //create call role
+                await guild.roles.create({
+                    data: {
+                      name: newState.channelID,
+                    }
+                })
+
+                let callRoleId = await guild.roles.cache.find(role => role.name == newState.channelID)
+                callRoleId = callRoleId.id
+
+                //create call chat
                 await guild.channels.create(`💬│${newState.member.nickname ? newState.member.nickname : newState.member.displayName} call chat`, {
                     type:'text',
                     parent: '782340549733515316',
@@ -39,6 +51,9 @@ module.exports = (client) => {
                         id: '782340543350308894', //@everyone
                         deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
                     }, {
+                        id: callRoleId, //@callRoleId
+                        allow: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+                    }, {
                         id: '782340543526862915', //@mod
                         allow: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
                     }],
@@ -46,30 +61,26 @@ module.exports = (client) => {
             }
 
             callChat = guild.channels.cache.find(c => c.topic === newState.channelID)
+            let callRoleId = await guild.roles.cache.find(role => role.name == newState.channelID)
+            callRoleId = callRoleId.id
 
-            //add new user to call chat
-            callChat.edit({
-                permissionOverwrites: [{
-                    id: newState.id,
-                    allow: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                }],
-            })
+            //add role to new user
+            newState.member.roles.add(callRoleId)
         }
 
         async function callExit() {
+
+            let callRoleId = await guild.roles.cache.find(role => role.name == oldState.channelID)
+            callRoleId = callRoleId.id
 
             let callChat = guild.channels.cache.find(c => c.topic === oldState.channelID)
 
             //if there is no user on the call, delete call chat
             if (!oldState.channel || oldState.channel.members.size === 0) {
                 callChat.delete()
+                guild.roles.cache.find(role => role.name == oldState.channelID).delete()
             } else {    //else, remove user from call chat
-                callChat.edit({
-                    permissionOverwrites: [{
-                        id: oldState.id,
-                        deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                    }],
-                })
+                oldState.member.roles.remove(callRoleId)
             }
         }
 

@@ -1,3 +1,5 @@
+const { sleep } = require('../../functions.js')
+
 module.exports = (client) => {
     client.on('voiceStateUpdate', (oldState, newState) => {
 
@@ -77,6 +79,7 @@ module.exports = (client) => {
 
             //if there is no user on the call, delete call chat
             if (!oldState.channel || oldState.channel.members.size === 0) {
+                sleep(500)
                 callChat.delete()
                 guild.roles.cache.find(role => role.name == oldState.channelID).delete()
             } else {    //else, remove user from call chat

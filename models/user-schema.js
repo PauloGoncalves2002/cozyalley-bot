@@ -8,9 +8,9 @@ let reqString = {
 const userSchema = mongoose.Schema({
     discordId: reqString,
     invitedById: String,
-    isPlus: Number,
-    rank: String,
-    lastDRank: Date,
+    accFrom: String,
+    plus: Number,
+    rank: Number,
     gender: String,
     local: String,
     description: String,
@@ -18,8 +18,6 @@ const userSchema = mongoose.Schema({
     firstJoin: Date,
     primaryLanguage: String,
     surveyProgress: Number,
-    lastDaily: Date,
-    accFrom: String,
     linktree: String
 })
 

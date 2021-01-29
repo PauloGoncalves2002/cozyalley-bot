@@ -26,49 +26,49 @@ module.exports = {
         let roleId
 
         switch (userDB.rank) {
-            case 'copper':
+            case 1:
 
                 roleId = roleIds[0]
                 roleIds.splice(0, 1);
                 synkRank2(member, roleIds, roleId)
                 
                 break;
-            case 'bronze' :
+            case 2 :
 
                 roleId = roleIds[1]
                 roleIds.splice(1, 1);
                 synkRank2(member, roleIds, roleId)
 
                 break;
-            case 'silver':
+            case 3:
 
                 roleId = roleIds[2]
                 roleIds.splice(2, 1);
                 synkRank2(member, roleIds, roleId)
 
                 break;
-            case 'gold' :
+            case 4 :
 
                 roleId = roleIds[3]
                 roleIds.splice(3, 1);
                 synkRank2(member, roleIds, roleId)
 
                 break;
-            case 'emerald' :
+            case 5 :
 
                 roleId = roleIds[4]
                 roleIds.splice(4, 1);
                 synkRank2(member, roleIds, roleId)
 
                 break;
-            case 'ruby':
+            case 6:
 
                 roleId = roleIds[5]
                 roleIds.splice(5, 1);
                 synkRank2(member, roleIds, roleId)
 
                 break;
-            case 'diamond' :
+            case 7 :
 
                 roleId = roleIds[6]
                 roleIds.splice(6, 1);

@@ -446,7 +446,7 @@ module.exports = (client) => {
                               discordId: message.author.id,
                             },
                             {
-                                rank: 'copper',
+                                rank: 1,
                             }
                         )
 

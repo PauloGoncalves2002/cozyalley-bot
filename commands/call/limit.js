@@ -46,7 +46,7 @@ module.exports = {
         }
 
         voiceChannel.setUserLimit(args[0]);
-        message.channel.send(`${message.member} has set ${message.member.voice.channel} user's limit to ${args[0]}.`);
+        message.channel.send(`${message.member} has set the user's limit of the call to ${args[0]}.`);
 
     }
 }

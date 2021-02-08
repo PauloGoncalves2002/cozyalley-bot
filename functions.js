@@ -107,7 +107,10 @@ module.exports = {
         if (Date() - userDb.firstJoin < 604800000) xp = xp*5
 
         //no DRank boost
-        if (userXp.lastDRank)
+        if (userXp.lastDRank) {
+            if (userDb.rank > 2) return
+            xp = xp*((Date() - userXp.lastDRank)/288000000) + xp
+        }
 
     },
 }

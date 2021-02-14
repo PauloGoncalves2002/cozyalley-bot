@@ -43,11 +43,15 @@ const userXpSchema = mongoose.Schema({
     politicsXp: Number,
     politicsN: Number,
     politicsLast: Date,
+    promotionXp:Number,
+    promotionN:Number,
+    promotionLast:Date,
     callChatXp: Number,
     callChatN: Number,
     callChatLast: Date,
     othersXp: Number,
     othersN: Number,
+    othersLast: Date,
     callXp: Number,                     //call xp
     callM: Number,
 })

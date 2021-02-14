@@ -81,36 +81,4 @@ module.exports = {
 
     },
     
-    getMessageXp: async function getMessageXp(message) {
-
-        //userDb
-        const userSchema = require('./models/user-schema')
-
-        let userDb = await userSchema.findOne({
-            discordId: message.author.id
-            })
-
-        if (!userDb) return console.log ('ERROR on getMessageXp - userDb does not exist')
-        
-        //userXp
-        const userXpSchema = require('./models/userXp-schema')
-
-        let userXp = await userXpSchema.findOne({
-            discordId: message.author.id
-            })
-        
-        if (!userXp) return console.log ('ERROR on getMessageXp - userXp does not exist')
-        
-        var xp = 1
-
-        //new user boost
-        if (Date() - userDb.firstJoin < 604800000) xp = xp*5
-
-        //no DRank boost
-        if (userXp.lastDRank) {
-            if (userDb.rank > 2) return
-            xp = xp*((Date() - userXp.lastDRank)/288000000) + xp
-        }
-
-    },
 }

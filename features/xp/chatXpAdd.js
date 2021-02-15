@@ -66,9 +66,6 @@ module.exports = (client) => {
             xp = xp*((Date() - userXp.lastDRank)/288000000) + xp
         }
 
-        //lastMessage boost
-        if (lastMessage && (0.01*(0.00005*(Math.abs(Date.now() - lastMessage)) + 10)) < 1) xp = xp*(0.01*(0.00005*(Math.abs(Date.now() - lastMessage)) + 10))
-
         //add N, Xp, Last and lastMessage boost
         switch (message.channel.id) {
             case '782340549495619614':

@@ -38,23 +38,25 @@ module.exports = (client) => {
             };
         }
 
-        async function getOtherUsers(unfilteredOtherUsers) {
+        async function getOtherUsers(unfilteredOtherUsers, filter) {
 
-            let otherUsers 
+            var otherUsers = new Array()
 
             //other users in call
-            unfilteredOtherUsers.forEach(async member => {
+            await unfilteredOtherUsers.forEach(async member => { 
 
-                let {userDb} = await getDbs(userId);
+                let {userDb} = await getDbs(member.user.id);
 
-                //if bot or secundary acc return
-                if (member.user.bot || await userDb.accFrom) return
-            
-                //add to trueMems
-                otherUsers.push(mem.user.id)
+                if (filter == true) {
+                    //if bot or secundary acc return
+                    if (member.user.bot || await userDb.accFrom) return
+                }
                 
+                //add to otherUsers
+                otherUsers.push(member.user.id)
+            
             });
-
+            
             return otherUsers
 
         }
@@ -63,9 +65,9 @@ module.exports = (client) => {
 
             let {userXp, userDb} = await getDbs(userId);
 
-            let ms  = Math.abs(Date.now() - userXp.inCallSince)
+            let ms  = Date.now() - userXp.inCallSince < 86400000 ? Date.now() - userXp.inCallSince : 0
             let xp = ms/12000
-
+            console.log(ms)
             //new user boost
             if (Math.abs(Date.now() - userDb.firstJoin) < 604800000) xp = xp*5
 
@@ -74,27 +76,33 @@ module.exports = (client) => {
                 if (userDb.rank > 2) return
                 xp = xp*(Math.abs(Date.now() - userXp.lastDRank)/288000000) + xp
             }
-
+            
             //number of users boost
-            switch (otherUsers.length) {
-                case 0 || null:
-                    xp = xp*0.1
-                    break;
-                case 1:
-                    xp = xp*1
-                    break;
-                case 2:
-                    xp = xp*1.25
-                    break;
-                case 3:
-                    xp = xp*1.50
-                    break;
-                case 4:
-                    xp = xp*1.40
-                    break;
-                default:
-                    xp = xp*1.30
-                ;
+            if (!otherUsers) {
+                xp = xp*0.1
+            } else {
+                switch (otherUsers.length) {
+                    case 0:
+                        xp = xp*0.1
+                        break;
+                    case 1:
+                        xp = xp*0.1
+                        break;
+                    case 2:
+                        xp = xp*1
+                        break;
+                    case 3:
+                        xp = xp*1.25
+                        break;
+                    case 4:
+                        xp = xp*1.35
+                        break;
+                    case 5:
+                        xp = xp*1.50
+                        break;
+                    default:
+                        xp = xp*1.35
+                }
             }
 
             //add xp, ms and inCallSince
@@ -103,9 +111,9 @@ module.exports = (client) => {
                   discordId: userId,
                 },
                 {
-                    callXp: xp,
-                    callM: ms,
-                    inCallSince: left ? null : Date()
+                    callXp: userXp.callXp ? userXp.callXp + xp : xp,
+                    callM: userXp.callM ? userXp.callM + ms : ms,
+                    inCallSince: left == true ? null : Date()
                 }
             )
 
@@ -113,45 +121,70 @@ module.exports = (client) => {
 
         async function callJoin() {
 
-            //if bot or create call return
-            if (newState.member.bot || newState.channelID == 805808994551726131) return
+            //if  create call return
+            if (newState.channelID == 805808994551726131) return
 
-            let {userXp, userDb} = await getDbs(newState.member.id)
+            //set userID
+            let userID = newState.member.id
 
             //set inCallSince
             await userXpSchema.findOneAndUpdate(
                 {
-                  discordId: newState.member.id,
-                },
-                {
+                    discordId: userID,
+                }, {
+                    discordId: userID,
                     inCallSince: Date()
+                }, {
+                    upsert: true
                 }
             )
 
+            //get otherUsers and otherUsers2
             let otherUsers = await getOtherUsers(newState.channel.members)
-
-            otherUsers.forEach( async user => {
-                await updateUser(user, otherUsers)
-            });
+            let otherUsers2 = await getOtherUsers(newState.channel.members, true)
+            
+            //remove user from otherUsers
+            const index = otherUsers.indexOf(userID);
+            if (index > -1) {
+                otherUsers = otherUsers.splice(index, 1);
+            }
+            
+            //update otherUsers
+            if (otherUsers) {
+                otherUsers.forEach( async user => {
+                    await updateUser(user, otherUsers2)
+                });
+            }
             
         }
 
         async function callExit() {
 
-            //if bot or create call return
-            if (newState.member.bot || newState.channelID == 805808994551726131) return
+            //if create call return
+            if (oldState.channelID == 805808994551726131) return
 
-            //get otherUsers
+            //set userID
+            let userID = oldState.member.id
+
+            //get otherUsers and otherUsers2
             let otherUsers = await getOtherUsers(oldState.channel.members)
+            let otherUsers2 = await getOtherUsers(oldState.channel.members, true)
+            
+            //remove user from otherUsers
+            const index = otherUsers.indexOf(userID);
+            if (index > -1) {
+                otherUsers = otherUsers.splice(index, 1);
+            }
 
             //update user
-            updateUser(oldState.member.id, otherUsers, true)
+            updateUser(oldState.member.id, otherUsers2, true)
 
             //update otherUsers
-            otherUsers.forEach( async user => {
-                await updateUser(user, otherUsers)
-            });
-
+            if (otherUsers) {
+                otherUsers.forEach( async user => {
+                    await updateUser(user, otherUsers2)
+                });
+            }
         }
 
         async function callChange() {

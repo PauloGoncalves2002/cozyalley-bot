@@ -263,7 +263,7 @@ module.exports = (client) => {
                 }
                 
                 break
-            case 'en': //simeeeeeeeeeeei traduz isto q dá trabalho!!
+            case 'en':
 
                 switch(userDB.surveyProgress){
                     case 1: 

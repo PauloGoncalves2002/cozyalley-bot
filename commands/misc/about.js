@@ -1,8 +1,6 @@
 const { MessageEmbed } = require("discord.js");
 const { stripIndents } = require("common-tags");
-const { getMember, getAge, formatDate, getXp, numberWithSpaces, millisToMinutes } = require("../../functions.js");
-//const { getCallTime, getMsgCount, getUserInfo, getRank, getWarn } = require("../../database.js");
-//const msToHms = require('ms-to-hms')
+const { getMember, getAge, numberWithSpaces, msToTime } = require("../../functions.js");
 
 const userXpSchema = require('../../models/userXp-schema.js')
 const userSchema = require('../../models/user-schema')
@@ -16,7 +14,7 @@ module.exports = {
     callback: async (message, args, text, client) => {
         
         //get member
-        const member = getMember(message, args.join(" "));
+        const member = getMember(message, args[0]);
 
         //if member.bot return
         if (member.user.bot) return message.reply(" you can't do that with bots ...")
@@ -69,12 +67,14 @@ module.exports = {
             var userAge = getAge(userbirthday)
         }
 
+        let totalChatN = Math.abs(userXp.mainChatN+userXp.botChatN+userXp.findAGroupN+userXp.callChatN+userXp.othersN+userXp.funnyN+userXp.musicN+userXp.gamesN+userXp.techN+userXp.promotionN+userXp.animeN+userXp.moviesN+userXp.sportsN+userXp.politicsN)
+        if (totalChatN.isNaN) totalChatN = 0
+        let totalChatXp = Math.abs(userXp.mainChatXp+userXp.botChatXp+userXp.findAGroupXp+userXp.callChatXp+userXp.othersXp+userXp.funnyXp+userXp.musicXp+userXp.gamesXp+userXp.techXp+userXp.promotionXp+userXp.animeXp+userXp.moviesXp+userXp.sportsXp+userXp.politicsXp)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////// embed
-
 
         const embed1 = new MessageEmbed()
             .setColor(member.displayHexColor === '#000000' ? '#ffffff' : member.displayHexColor)
-            .setTitle(member.displayName)
+            .setTitle(`${member.displayName} - Info`)
             .setThumbnail(member.user.avatarURL())
             .addField(`Gender:`, userGender, true)
             .addField(`Age:`, `${userAge} (${new Date(userbirthday).toLocaleDateString("en-GB")})`, true)
@@ -83,8 +83,32 @@ module.exports = {
             .addField(`Member since:`, new Date(userDb.firstJoin).toLocaleDateString("en-GB"), true)
             .addField(userDb.accFrom ? 'Account from:' : 'Invited by:', userDb.accFrom ? client.users.cache.get(userDb.accFrom).tag : (userDb.invitedById ? client.users.cache.get(userDb.invitedById).tag : "My self"), true)
             .addField(`About me:`, userDb.description, false)
-/*
+
         const embed2 = new MessageEmbed()
+            .setColor(member.displayHexColor === '#000000' ? '#ffffff' : member.displayHexColor)
+            .setTitle(`${member.displayName} - Stats`)
+            .addField('Main chats:', stripIndents `
+        **> Main-chat:** ${numberWithSpaces(userXp.mainChatN ? userXp.mainChatN : 0)} (${numberWithSpaces(userXp.mainChatXp ? Math.round(userXp.mainChatXp) : 0)} xp)
+        **> Bots-chat:** ${numberWithSpaces(userXp.botChatN ? userXp.botChatN : 0)} (${numberWithSpaces(userXp.botChatXp ? Math.round(userXp.botChatXp) : 0)} xp)
+        **> Find-a-group:** ${numberWithSpaces(userXp.findAGroupN ? userXp.findAGroupN : 0)} (${numberWithSpaces(userXp.findAGroupXp ? Math.round(userXp.findAGroupXp) : 0)} xp)
+        **> Call-chat:** ${numberWithSpaces(userXp.callChatN ? userXp.callChatN : 0)} (${numberWithSpaces(userXp.callChatXp ? Math.round(userXp.callChatXp) : 0)} xp)
+        **> Others:** ${numberWithSpaces(userXp.othersN ? userXp.othersN : 0)} (${numberWithSpaces(userXp.othersXp ? Math.round(userXp.othersXp) : 0)} xp)`, true)
+            .addField('Thematic chats:', stripIndents `
+        **> Funny:** ${numberWithSpaces(userXp.funnyN ? userXp.funnyN : 0)} (${numberWithSpaces(userXp.funnyXp ? Math.round(userXp.funnyXp) : 0)} xp)
+        **> Music:** ${numberWithSpaces(userXp.musicN ? userXp.musicN : 0)} (${numberWithSpaces(userXp.musicXp ? Math.round(userXp.musicXp) : 0)} xp)
+        **> Games:** ${numberWithSpaces(userXp.gamesN ? userXp.gamesN : 0)} (${numberWithSpaces(userXp.gamesXp ? Math.round(userXp.gamesXp) : 0)} xp)
+        **> Technology:** ${numberWithSpaces(userXp.techN ? userXp.techN : 0)} (${numberWithSpaces(userXp.techXp ? Math.round(userXp.techXp) : 0)} xp)
+        **> Self-promotion:** ${numberWithSpaces(userXp.promotionN ? userXp.promotionN : 0)} (${numberWithSpaces(userXp.promotionXp ? Math.round(userXp.promotionXp) : 0)} xp)`, true)
+            .addField('.', stripIndents `
+        **> Anime-and-japan:** ${numberWithSpaces(userXp.animeN ? userXp.animeN : 0)} (${numberWithSpaces(userXp.animeXp ? Math.round(userXp.animeXp) : 0)} xp)
+        **> Movies-and-series:** ${numberWithSpaces(userXp.moviesN ? userXp.moviesN : 0)} (${numberWithSpaces(userXp.moviesXp ? Math.round(userXp.moviesXp) : 0)} xp)
+        **> Sports-and-esports:** ${numberWithSpaces(userXp.sportsN ? userXp.sportsN : 0)} (${numberWithSpaces(userXp.sportsXp ? Math.round(userXp.sportsXp) : 0)} xp)
+        **> Politics-and-philosophy:** ${numberWithSpaces(userXp.politicsN ? userXp.politicsN : 0)} (${numberWithSpaces(userXp.politicsXp ? Math.round(userXp.politicsXp) : 0)} xp)
+        **> TOTAL:** ${totalChatN} (${totalChatXp} xp)`, true)
+            .addField('Time in call:', `${userXp.callM ? msToTime(userXp.callM) : 0} (${numberWithSpaces(userXp.callXp ? Math.round(userXp.callXp) : 0)} xp)`, false)
+
+/*  
+        const embed3 = new MessageEmbed()
             .setColor(member.displayHexColor === '#000000' ? '#ffffff' : member.displayHexColor)
             .addField('Informações sobre o usuario (GamerTuga):', stripIndents `
         **> Rank:** ${userRank}
@@ -94,29 +118,10 @@ module.exports = {
         **> ID:** ${member.user.id}
         **> Tag:** ${member.user.tag}
         **> Criado em:** ${formatDate(member.user.createdAt)}`, true)
-
-        const embed3 = new MessageEmbed()
-            .setColor(member.displayHexColor === '#000000' ? '#ffffff' : member.displayHexColor)
-            .setTitle("Statisticas")
-            .addField('Numero de mensagens:', stripIndents `
-        **> Geral:** ${userMsgCount.geral} (${numberWithSpaces(userMsgCount.geral * 10)} xp)
-        **> Chat do bot:** ${userMsgCount.chatBot} (${numberWithSpaces(userMsgCount.chatBot * 10 * 0.5)} xp)
-        **> Quem quer jogar:** ${userMsgCount.qqj} (${numberWithSpaces(userMsgCount.qqj * 10 * 2)} xp)
-        **> Chat dos mudos:** ${userMsgCount.chatMudos} (${numberWithSpaces(userMsgCount.chatMudos * 10 * 0.5)} xp)
-        **> Outros:** ${userMsgCount.others} (${numberWithSpaces(userMsgCount.others * 10 * 0.1)} xp)
-        **> Total:** ${userMsgCount.geral + userMsgCount.chatBot + userMsgCount.qqj + userMsgCount.chatMudos + userMsgCount.others} (${numberWithSpaces(userXp[1])} xp)`, true)
-            .addField('Tempo em chamada:', stripIndents `
-        **> Sala 1:** ${msToHms(userCallTime.s1)} (${numberWithSpaces(millisToMinutes(userCallTime.s1) * 5)} xp)
-        **> Sala 2:** ${msToHms(userCallTime.s2)} (${numberWithSpaces(millisToMinutes(userCallTime.s2) * 5)} xp)
-        **> Sala 3:** ${msToHms(userCallTime.s3)} (${numberWithSpaces(millisToMinutes(userCallTime.s3) * 5)} xp)
-        **> Sala 4:** ${msToHms(userCallTime.s4)} (${numberWithSpaces(millisToMinutes(userCallTime.s4) * 5)} xp)
-        **> Sala 5:** ${msToHms(userCallTime.s5)} (${numberWithSpaces(millisToMinutes(userCallTime.s5) * 5)} xp)
-        **> Radio:** ${msToHms(userCallTime.radio)} (${numberWithSpaces(millisToMinutes(userCallTime.radio) * 5 * 0.1)} xp)
-        **> Afk:** ${msToHms(userCallTime.afk)}  (${numberWithSpaces(Math.floor(millisToMinutes(userCallTime.afk) * 5 * 0.01))} xp)
-        **> Total:** ${msToHms(userCallTime.s1 + userCallTime.s2 + userCallTime.s3 + userCallTime.s4 + userCallTime.s5 + userCallTime.radio + userCallTime.others)} (${numberWithSpaces(userXp[0])} xp)`, true)
 */
+
         await message.channel.send(embed1)
-        //await message.channel.send(embed2)
+        await message.channel.send(embed2)
         //await message.channel.send(embed3)
     
     }

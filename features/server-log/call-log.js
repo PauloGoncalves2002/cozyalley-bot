@@ -2,12 +2,12 @@ module.exports = (client, instance) => {
     client.on('voiceStateUpdate', (oldMember, newMember) => {
 
         const { MessageEmbed } = require("discord.js");
-        const channel = newMember.guild.channels.cache.find(c => c.name === "🧾│call-log")
+        const channel = newMember.guild.channels.cache.get('782340550141280313')
 
         async function callJoin() {
             const callJoinEmbed = new MessageEmbed()
                 .addField("Who:", `${newMember.member} (${newMember.id})`)
-                .addField("Where:", newMember.channel)
+                .addField("Where:", newMember.channel.name)
                 .addField("When:", Date())
                 .addField("What:", "Joined the channel")
             channel.send(callJoinEmbed);
@@ -16,7 +16,7 @@ module.exports = (client, instance) => {
         async function callExit() {
             const callExitnEmbed = new MessageEmbed()
                 .addField("Who:", `${oldMember.member} (${oldMember.id})`)
-                .addField("Where:", oldMember.channel)
+                .addField("Where:", oldMember.channel.name)
                 .addField("When:", Date())
                 .addField("What:", "Left the channel")
             channel.send(callExitnEmbed);
@@ -25,8 +25,8 @@ module.exports = (client, instance) => {
         async function callChange() {
             const callChangeEmbed = new MessageEmbed()
                 .addField("Who:", `${newMember.member} (${newMember.id})`)
-                .addField("Where(old):", oldMember.channel)
-                .addField("Where(new):", newMember.channel)
+                .addField("Where(old):", oldMember.channel.name)
+                .addField("Where(new):", newMember.channel.name)
                 .addField("When:", Date())
                 .addField("What:", "Changed channel")
             channel.send(callChangeEmbed);

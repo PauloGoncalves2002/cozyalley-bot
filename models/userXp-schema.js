@@ -1,0 +1,59 @@
+const mongoose = require('mongoose')
+
+let reqString = {
+    type: String,
+    required: true,
+}
+
+const userXpSchema = mongoose.Schema({
+    discordId: reqString,               //discordID
+    lastDaily: Date,                    //imp stuff
+    lastDRank: Date,
+    inCallSince: Date,
+    mainChatXp: Number,                 //chat xp
+    mainChatN: Number,
+    mainChatLast: Date,
+    botChatXp: Number,
+    botChatN: Number,
+    botChatLast: Date,
+    findAGroupXp: Number,
+    findAGroupN: Number,
+    findAGroupLast: Date,
+    funnyXp: Number,
+    funnyN: Number,
+    funnyLast: Date,
+    musicXp: Number,
+    musicN: Number,
+    musicLast: Date,
+    gamesXp: Number,
+    gamesN: Number,
+    gamesLast: Date,
+    techXp: Number,
+    techN: Number,
+    techLast: Date,
+    animeXp: Number,
+    animeN: Number,
+    animeLast: Date,
+    moviesXp: Number,
+    moviesN: Number,
+    moviesLast: Date,
+    sportsXp: Number,
+    sportsN: Number,
+    sportsLast: Date,
+    politicsXp: Number,
+    politicsN: Number,
+    politicsLast: Date,
+    promotionXp:Number,
+    promotionN:Number,
+    promotionLast:Date,
+    callChatXp: Number,
+    callChatN: Number,
+    callChatLast: Date,
+    othersXp: Number,
+    othersN: Number,
+    othersLast: Date,
+    callXp: Number,                     //call xp
+    callM: Number,
+})
+
+module.exports = mongoose.model('userXps', userXpSchema)

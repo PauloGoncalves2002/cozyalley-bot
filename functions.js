@@ -1,7 +1,240 @@
 module.exports = {
+
     sleep: function sleep(ms) {
         return new Promise(
             resolve => setTimeout(resolve, ms)
         );
+    },
+
+    synkRank: async function synkRank(member, userDB) {
+
+        if (!userDB) return console.log('userDB not found', userDB)
+
+        async function synkRank2(member, rolesArray, roleId) {
+
+            rolesArray.forEach(roleId2 => {
+                if(member.roles.cache.has(roleId2)) {
+                    member.roles.remove(roleId2)
+                }
+            });
+
+            if(!member.roles.cache.has(roleId)) await member.roles.add(roleId)
+            
+        }
+
+        let roleIds = ['791285917952245760', '782340543526862909', '782340543526862910', '782340543526862911', '782340543526862912', '782340543526862913', '782340543526862914']
+        let roleId
+
+        switch (userDB.rank) {
+            case 1:
+
+                roleId = roleIds[0]
+                roleIds.splice(0, 1);
+                synkRank2(member, roleIds, roleId)
+                
+                break;
+            case 2 :
+
+                roleId = roleIds[1]
+                roleIds.splice(1, 1);
+                synkRank2(member, roleIds, roleId)
+
+                break;
+            case 3:
+
+                roleId = roleIds[2]
+                roleIds.splice(2, 1);
+                synkRank2(member, roleIds, roleId)
+
+                break;
+            case 4 :
+
+                roleId = roleIds[3]
+                roleIds.splice(3, 1);
+                synkRank2(member, roleIds, roleId)
+
+                break;
+            case 5 :
+
+                roleId = roleIds[4]
+                roleIds.splice(4, 1);
+                synkRank2(member, roleIds, roleId)
+
+                break;
+            case 6:
+
+                roleId = roleIds[5]
+                roleIds.splice(5, 1);
+                synkRank2(member, roleIds, roleId)
+
+                break;
+            case 7 :
+
+                roleId = roleIds[6]
+                roleIds.splice(6, 1);
+                synkRank2(member, roleIds, roleId)
+
+                break;
+            default:
+                 return console.log('userDB.rank not found', userDB.rank)
+        }
+
+    },
+    
+    getMember: function(message, toFind = '') {
+        toFind = toFind.toLowerCase();
+
+        let target = message.guild.members.cache.get(toFind);
+
+        if (!target && message.mentions.members)
+            target = message.mentions.members.first();
+
+        if (!target && toFind) {
+            target = message.guild.members.find(member => {
+                return member.displayName.toLowerCase().includes(toFind) ||
+                    member.user.tag.toLowerCase().includes(toFind)
+            });
+        }
+
+        if (!target)
+            target = message.member;
+
+        return target;
+    },
+
+    getAge: function (value)  {
+        value = Date.parse(value);
+      
+        if (!value) {
+          console.error("Birthdate is empty.");
+          return undefined;
+        }
+      
+        var today = new Date();
+        var birthDate = new Date(value);
+      
+        if (!birthDate) {
+          console.error("Wrong format of selected birthdate.");
+          return undefined;
+        }
+      
+        var age = today.getFullYear() - birthDate.getFullYear();
+        var m = today.getMonth() - birthDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+          age = age - 1;
+        }
+      
+        if (age < 0) {
+          console.error("Age by birthdate is less than 0");
+          return 0;
+        }
+      
+        return age;
+    },
+
+    numberWithSpaces: function(x) {
+        return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    },
+    
+    msToTime: function (duration) {
+        var milliseconds = parseInt((duration % 1000) / 100),
+          seconds = Math.floor((duration / 1000) % 60),
+          minutes = Math.floor((duration / (1000 * 60)) % 60),
+          hours = Math.floor((duration / (1000 * 60 * 60)) % 24);
+      
+        hours = (hours < 10) ? "0" + hours : hours;
+        minutes = (minutes < 10) ? "0" + minutes : minutes;
+        seconds = (seconds < 10) ? "0" + seconds : seconds;
+      
+        return hours + ":" + minutes + ":" + seconds + "." + milliseconds;
+    },
+
+    getXp: async function(userID, userSchema, userXpSchema, awardSchema, warnSchema) {
+
+        function toN(n) {
+            if (n == undefined) n = 0
+            return n
+        }
+
+        async function getXpPerUser(userID) {
+
+            //get userDB
+            let userDb = await userSchema.findOne({
+                discordId: userID
+            })
+        
+            //get userXp
+            let userXpDB = await userXpSchema.findOne({
+                discordId: userID
+            })
+
+            //get userAwards
+            let awards = await awardSchema.find({
+                discordId: userID
+            })
+
+            let awardsXp = 0
+
+            if (awards) {
+                awards.forEach(award => {
+            
+                    awardsXp = awardsXp + award.xp
+    
+                });
+            }
+
+            //get userWarns
+            let warns = await warnSchema.find({
+                discordId: userID
+            })
+
+            let warnsXp = 0
+
+            if (warns) {
+                awards.forEach(warn => {
+            
+                    warnsXp = warnsXp + warn.xp
+    
+                });
+            }
+            
+            //get chatXp
+            let chatXp = toN(userXpDB.mainChatXp) + toN(userXpDB.botChatXp) + toN(userXpDB.findAGroupXp) + toN(userXpDB.callChatXp) + toN(userXpDB.othersXp) + toN(userXpDB.funnyXp) + toN(userXpDB.musicXp) + toN(userXpDB.gamesXp) + toN(userXpDB.techXp) + toN(userXpDB.promotionXp) + toN(userXpDB.animeXp) + toN(userXpDB.moviesXp) + toN(userXpDB.sportsXp) + toN(userXpDB.politicsXp)
+            
+            //get callXp
+            let callXp = toN(userXpDB.callXp)
+        
+            //get affiliateXp
+            let affiliateXp = 0
+            if (userDb.rank > 2) {
+            
+                let invitedUsers = await userSchema.find({
+                    invitedById: userID
+                })
+
+                invitedUsers.forEach(async user => {
+                
+                    affiliateXp = affiliateXp + await getXpPerUser(user.discordId)*0.1
+
+                });
+
+            }
+
+            //get totalXp
+            let totalXp = chatXp + callXp + awardsXp - warnsXp + affiliateXp
+            
+            return {
+                totalXp: totalXp,
+                chatXp: chatXp,
+                callXp: callXp,
+                awardsXp: awardsXp,
+                warnsXp: warnsXp,
+                affiliateXp: affiliateXp
+            }
+
+        }
+
+        return getXpPerUser(userID)
+
     },
 }

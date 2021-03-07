@@ -8,7 +8,7 @@ module.exports = (client, instance) => {
         if (!message.guild) return;
         if (message.content == '') return;
 
-        const channel = message.guild.channels.cache.find(c => c.name === "🧾│chat-log")
+        const channel = message.guild.channels.cache.get('782340550141280312')
 
         const embed = new MessageEmbed()
             .addField("From:", `${message.author} (${message.author.id})`)

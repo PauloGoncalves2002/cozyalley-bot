@@ -1,9 +1,15 @@
-//main.env
+//main.env ----------------------------------------------------------------------------------------------------------------------
 
 TOKEN=NzgyNTgyMDE0NjQ1NjMzMDU1.X8OSSw.6AayyUpDdK8qXfrhc1-vZm-L4yU
 MONGO_URI=mongodb+srv://CozyAlleyBot:9ykjq8pU4bMWvp6N@cozyalleybot.kwe9e.mongodb.net/CozyAlleyBot?retryWrites=true&w=majority
 
-//dev.env
+prefix: !
+activate dinamic calls
+
+//dev.env -----------------------------------------------------------------------------------------------------------------------
 
 TOKEN=NzkzNTkxMTE2MjI1NDQ1OTE5.X-ufUg.VQaEaTSHcVMGzD4LPKvCm2bhCiY
 MONGO_URI=mongodb+srv://CozyAlleyBot:QciXs3AIYdCCdL2m@cozyalleybot.hab1h.mongodb.net/CozyAlleyBot?retryWrites=true&w=majority
+
+prefix: ?
+desactivate dinamic calls

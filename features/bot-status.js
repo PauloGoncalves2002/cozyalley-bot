@@ -2,7 +2,7 @@ module.exports = (client) => {
     client.user.setPresence({
         status:'online',
         activity: {
-            name: 'everything that is going on',
+            name: 'over the server!',
             type: 'WATCHING'
         }
     })

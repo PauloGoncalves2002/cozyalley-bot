@@ -147,5 +147,94 @@ module.exports = {
         seconds = (seconds < 10) ? "0" + seconds : seconds;
       
         return hours + ":" + minutes + ":" + seconds + "." + milliseconds;
-      }
+    },
+
+    getXp: async function(userID, userSchema, userXpSchema, awardSchema, warnSchema) {
+
+        function toN(n) {
+            if (n == undefined) n = 0
+            return n
+        }
+
+        async function getXpPerUser(userID) {
+
+            //get userDB
+            let userDb = await userSchema.findOne({
+                discordId: userID
+            })
+        
+            //get userXp
+            let userXpDB = await userXpSchema.findOne({
+                discordId: userID
+            })
+
+            //get userAwards
+            let awards = await awardSchema.find({
+                discordId: userID
+            })
+
+            let awardsXp = 0
+
+            if (awards) {
+                awards.forEach(award => {
+            
+                    awardsXp = awardsXp + award.xp
+    
+                });
+            }
+
+            //get userWarns
+            let warns = await warnSchema.find({
+                discordId: userID
+            })
+
+            let warnsXp = 0
+
+            if (warns) {
+                awards.forEach(warn => {
+            
+                    warnsXp = warnsXp + warn.xp
+    
+                });
+            }
+            
+            //get chatXp
+            let chatXp = toN(userXpDB.mainChatXp) + toN(userXpDB.botChatXp) + toN(userXpDB.findAGroupXp) + toN(userXpDB.callChatXp) + toN(userXpDB.othersXp) + toN(userXpDB.funnyXp) + toN(userXpDB.musicXp) + toN(userXpDB.gamesXp) + toN(userXpDB.techXp) + toN(userXpDB.promotionXp) + toN(userXpDB.animeXp) + toN(userXpDB.moviesXp) + toN(userXpDB.sportsXp) + toN(userXpDB.politicsXp)
+            
+            //get callXp
+            let callXp = toN(userXpDB.callXp)
+        
+            //get affiliateXp
+            let affiliateXp = 0
+            if (userDb.rank > 2) {
+            
+                let invitedUsers = await userSchema.find({
+                    invitedById: userID
+                })
+
+                invitedUsers.forEach(async user => {
+                
+                    affiliateXp = affiliateXp + await getXpPerUser(user.discordId)*0.1
+
+                });
+
+            }
+
+            //get totalXp
+            let totalXp = chatXp + callXp + awardsXp - warnsXp + affiliateXp
+            
+            return {
+                totalXp: totalXp,
+                chatXp: chatXp,
+                callXp: callXp,
+                awardsXp: awardsXp,
+                warnsXp: warnsXp,
+                affiliateXp: affiliateXp
+            }
+
+        }
+
+        return getXpPerUser(userID)
+
+    },
 }

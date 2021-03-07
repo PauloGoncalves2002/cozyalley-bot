@@ -514,10 +514,25 @@ module.exports = (client) => {
 
         if (!uniqueChat) return
 
-        let userDB = await userSchema.findOne({
-            discordId: member.user.id
-            })
+        await userSchema.updateOne(
+            {
+              discordId: member.user.id,
+            },
+            {
+                surveyProgress: 0,
+            }
+        )
 
+        uniqueChat.edit({
+            topic: 'uncompleted',
+            permissionOverwrites: [{
+                id: message.author.id,
+                deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
+            }],
+        })
+
+        await uniqueChat.setName(`${message.author.id}-${Date()}`);
+        uniqueChat.setParent(`782340550921289794`);
         
 
     })

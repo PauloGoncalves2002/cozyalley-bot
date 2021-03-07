@@ -1,6 +1,6 @@
 const { MessageEmbed } = require("discord.js");
 const { stripIndents } = require("common-tags");
-const { getMember, getAge, numberWithSpaces, msToTime } = require("../../functions.js");
+const { getMember, getAge, numberWithSpaces, msToTime, getXp } = require("../../functions.js");
 
 const userXpSchema = require('../../models/userXp-schema.js')
 const userSchema = require('../../models/user-schema')
@@ -67,9 +67,16 @@ module.exports = {
             var userAge = getAge(userbirthday)
         }
 
-        let totalChatN = Math.abs(userXp.mainChatN+userXp.botChatN+userXp.findAGroupN+userXp.callChatN+userXp.othersN+userXp.funnyN+userXp.musicN+userXp.gamesN+userXp.techN+userXp.promotionN+userXp.animeN+userXp.moviesN+userXp.sportsN+userXp.politicsN)
-        if (totalChatN.isNaN) totalChatN = 0
-        let totalChatXp = Math.abs(userXp.mainChatXp+userXp.botChatXp+userXp.findAGroupXp+userXp.callChatXp+userXp.othersXp+userXp.funnyXp+userXp.musicXp+userXp.gamesXp+userXp.techXp+userXp.promotionXp+userXp.animeXp+userXp.moviesXp+userXp.sportsXp+userXp.politicsXp)
+        //get xp
+        const { totalXp, chatXp, callXp, awardsXp, warnsXp, affiliateXp } = await getXp(member.id, userSchema, userXpSchema, awardSchema, warnSchema)
+
+        function toN(n) {
+            if (n == undefined) n = 0
+            return n
+        }
+
+        let totalChatN = toN(userXp.mainChatN) + toN(userXp.botChatN) + toN(userXp.findAGroupN) + toN(userXp.callChatN) + toN(userXp.othersN) + toN(userXp.funnyN) + toN(userXp.musicN) + toN(userXp.gamesN) + toN(userXp.techN) + toN(userXp.promotionN) + toN(userXp.animeN) + toN(userXp.moviesN) + toN(userXp.sportsN) + toN(userXp.politicsN)
+        
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////// embed
 
         const embed1 = new MessageEmbed()
@@ -104,25 +111,22 @@ module.exports = {
         **> Movies-and-series:** ${numberWithSpaces(userXp.moviesN ? userXp.moviesN : 0)} (${numberWithSpaces(userXp.moviesXp ? Math.round(userXp.moviesXp) : 0)} xp)
         **> Sports-and-esports:** ${numberWithSpaces(userXp.sportsN ? userXp.sportsN : 0)} (${numberWithSpaces(userXp.sportsXp ? Math.round(userXp.sportsXp) : 0)} xp)
         **> Politics-and-philosophy:** ${numberWithSpaces(userXp.politicsN ? userXp.politicsN : 0)} (${numberWithSpaces(userXp.politicsXp ? Math.round(userXp.politicsXp) : 0)} xp)
-        **> TOTAL:** ${totalChatN} (${totalChatXp} xp)`, true)
+        **> TOTAL:** ${totalChatN} (${Math.round(totalXp)} xp)`, true)
             .addField('Time in call:', `${userXp.callM ? msToTime(userXp.callM) : 0} (${numberWithSpaces(userXp.callXp ? Math.round(userXp.callXp) : 0)} xp)`, false)
 
-/*  
         const embed3 = new MessageEmbed()
-            .setColor(member.displayHexColor === '#000000' ? '#ffffff' : member.displayHexColor)
-            .addField('Informações sobre o usuario (GamerTuga):', stripIndents `
-        **> Rank:** ${userRank}
-        **> Apelido:** ${member.displayName}
-        **> Entrou em:** ${formatDate(member.joinedAt)}`, true)
-            .addField('Informações sobre o usuario (Discord):', stripIndents `
-        **> ID:** ${member.user.id}
-        **> Tag:** ${member.user.tag}
-        **> Criado em:** ${formatDate(member.user.createdAt)}`, true)
-*/
+        .setColor(member.displayHexColor === '#000000' ? '#ffffff' : member.displayHexColor)
+        .setTitle(`${member.displayName} - Xp`)
+        .addField(`ChatXp:`, Math.round(chatXp), true)
+        .addField(`CallXp:`, Math.round(callXp), true)
+        .addField(`AffiliateXp:`, Math.round(affiliateXp), true)
+        .addField(`AwardsXp:`, Math.round(awardsXp), true)
+        .addField(`WarnsXp:`, `-${Math.round(warnsXp)}`, true)
+        .addField(`TOTAL:`, Math.round(totalXp), true)
 
         await message.channel.send(embed1)
         await message.channel.send(embed2)
-        //await message.channel.send(embed3)
+        await message.channel.send(embed3)
     
     }
 }

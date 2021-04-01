@@ -20,7 +20,7 @@ module.exports = (client) => {
             .setTitle(userDB ? `A user has returned to CozyAlley` : `A user has joined CozyAlley`)
             .setTimestamp()
             .setFooter(member.guild.name, member.guild.iconURL)
-            .addField(member.user.tag, userDB ? `In CozyAlley since ${new Date(userDB.firstJoin).toLocaleDateString("en-GB")}` :  `Invited by ${inviter.tag}`, true)
+            .addField(member.user.tag, userDB ? `In CozyAlley since ${new Date(userDB.firstJoin).toLocaleDateString("en-GB")}` :  `Invited by ${inviter.tag ? inviter.tag : "error"}`, true)
             .setColor('#00ff00')
             .setThumbnail(member.user.avatarURL())
 

@@ -45,7 +45,8 @@ module.exports = (client) => {
         await uniqueChat.send(`<@${member.user.id}>`)
         await uniqueChat.send("```Type 'EN' to set your main language to English```")
         await uniqueChat.send("```Escreve 'PT' para definir o teu idioma principal para Português```")
-
+        await uniqueChat.send("```AT THE MOMENT WE ARE HAVING A PROBLEM WITH THE DISCORD MOBILE CLIENT, IF YOU ARE HAVING PROBLEMS IN SENDING A MESSAGE ON AN ANDROID OR IOS DEVICE PLEASE EXPERIMENT USING A BROWSER ON THE PC MODE, THANK YOU FOR PATIENCE```")
+        await uniqueChat.send("```DE MOMENTO ESTAMOS A TER UM PROBLEMA COM O CLIENT DO DISCORD MOBILE, CASO ESTEJA A TER PROBLEMAS EM ENVIAR MENSAGEM NUM DISPOSITIVO ANDROID OU IOS POR FAZOR EXPERIMENTE PELO NAVEGADOR NO MODO PC, AGRADECEMOS PELA PACIENCIA```")
     })
 
     client.on('message', async (message) => { 

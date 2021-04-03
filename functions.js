@@ -214,7 +214,7 @@ module.exports = {
 
                 invitedUsers.forEach(async user => {
                 
-                    affiliateXp = affiliateXp + await getXpPerUser(user.discordId)*0.1
+                    affiliateXp = affiliateXp + 1000 + await getXpPerUser(user.discordId)*0.1
 
                 });
 

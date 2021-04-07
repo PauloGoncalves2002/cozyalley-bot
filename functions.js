@@ -136,17 +136,16 @@ module.exports = {
         return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
     },
     
-    msToTime: function (duration) {
-        var milliseconds = parseInt((duration % 1000) / 100),
-          seconds = Math.floor((duration / 1000) % 60),
-          minutes = Math.floor((duration / (1000 * 60)) % 60),
-          hours = Math.floor((duration / (1000 * 60 * 60)) % 24);
-      
-        hours = (hours < 10) ? "0" + hours : hours;
-        minutes = (minutes < 10) ? "0" + minutes : minutes;
-        seconds = (seconds < 10) ? "0" + seconds : seconds;
-      
-        return hours + ":" + minutes + ":" + seconds + "." + milliseconds;
+    msToTime: function (ms) {
+        if (typeof ms !== 'number' || Number.isNaN(ms)) {
+            throw new TypeError('Expected a number')
+          }
+          var sign = ms < 0 ? '-' : ''
+          var abs = Math.abs(ms)
+          var h = Math.floor(abs / 3600000)
+          var m = ('0' + Math.floor(abs / 60000) % 60).slice(-2)
+          var s = ('0' + Math.floor(abs / 1000) % 60).slice(-2)
+          return sign + h + ':' + m + ':' + s
     },
 
     getXp: async function(userID, userSchema, userXpSchema, awardSchema, warnSchema) {

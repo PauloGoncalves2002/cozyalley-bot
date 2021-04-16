@@ -1,6 +1,7 @@
 module.exports = {
     category: 'Misc',
-    description: 'Give a suggest for the server',
+    description: 'Give a suggestion for the server',
+    aliases: ['suggestion','sugerir','sugestão','sugestao'],
     callback: (message, arguments, text, client) => {
 
         const { MessageEmbed } = require("discord.js");
@@ -28,7 +29,7 @@ module.exports = {
     **> What:** ${arguments.slice(0).join(" ")}`);
 
         channel.send(embed);
-        return message.channel.send("Suggest send")
+        return message.channel.send("Suggestion sent")
             .then(m => m.delete(5000));
     }
 }

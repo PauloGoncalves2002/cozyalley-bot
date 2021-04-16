@@ -85,6 +85,40 @@ module.exports = (client) => {
                 )
 
                 break
+            case '832527123285671966':
+            
+                var lastMessage = await userXp.moneyLast
+                if (lastMessage && (0.01*(0.00005*(Math.abs(Date.now() - lastMessage)) + 10)) < 1) xp = xp*(0.01*(0.00005*(Math.abs(Date.now() - lastMessage)) + 10))
+                
+                await userXpSchema.findOneAndUpdate(
+                    {
+                      discordId: message.author.id,
+                    },
+                    {
+                        moneyXp: userXp.moneyXp ? userXp.moneyXp + xp : xp,
+                        moneyN: userXp.moneyN ? userXp.moneyN + 1 : 1,
+                        moneyLast: Date()
+                    }
+                )
+
+                break
+            case '832527893334720552':
+        
+                var lastMessage = await userXp.carsLast
+                if (lastMessage && (0.01*(0.00005*(Math.abs(Date.now() - lastMessage)) + 10)) < 1) xp = xp*(0.01*(0.00005*(Math.abs(Date.now() - lastMessage)) + 10))
+                
+                await userXpSchema.findOneAndUpdate(
+                    {
+                      discordId: message.author.id,
+                    },
+                    {
+                        carsXp: userXp.carsXp ? userXp.carsXp + xp : xp,
+                        carsN: userXp.carsN ? userXp.carsN + 1 : 1,
+                        carsLast: Date()
+                    }
+                )
+
+                break
             case '782340549495619615':
                 
                 var lastMessage = await userXp.botChatLast

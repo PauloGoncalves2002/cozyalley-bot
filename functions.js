@@ -190,7 +190,7 @@ module.exports = {
             let warnsXp = 0
 
             if (warns) {
-                awards.forEach(warn => {
+                warns.forEach(warn => {
             
                     warnsXp = warnsXp + warn.xp
     

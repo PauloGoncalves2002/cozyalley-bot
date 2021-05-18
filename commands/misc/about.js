@@ -113,7 +113,7 @@ module.exports = {
         **> Finance-and-trading:** ${numberWithSpaces(userXp.moneyN ? userXp.moneyN : 0)} (${numberWithSpaces(userXp.moneyXp ? Math.round(userXp.moneyXp) : 0)} xp)
         **> cars-and-motorsport:** ${numberWithSpaces(userXp.carsN ? userXp.carsN : 0)} (${numberWithSpaces(userXp.carsXp ? Math.round(userXp.carsXp) : 0)} xp)
         **> Politics-and-philosophy:** ${numberWithSpaces(userXp.politicsN ? userXp.politicsN : 0)} (${numberWithSpaces(userXp.politicsXp ? Math.round(userXp.politicsXp) : 0)} xp)
-        **> TOTAL:** ${totalChatN} (${Math.round(totalXp)} xp)`, true)
+        **> TOTAL:** ${totalChatN} (${Math.round(chatXp)} xp)`, true)
             .addField('Time in call:', `${userXp.callM ? msToTime(userXp.callM) : 0} (${numberWithSpaces(userXp.callXp ? Math.round(userXp.callXp) : 0)} xp)`, false)
 
         const embed3 = new MessageEmbed()

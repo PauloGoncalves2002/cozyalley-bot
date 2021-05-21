@@ -198,7 +198,7 @@ module.exports = {
             }
             
             //get chatXp
-            let chatXp = toN(userXpDB.mainChatXp) + toN(userXpDB.botChatXp) + toN(userXpDB.findAGroupXp) + toN(userXpDB.callChatXp) + toN(userXpDB.othersXp) + toN(userXpDB.funnyXp) + toN(userXpDB.musicXp) + toN(userXpDB.gamesXp) + toN(userXpDB.techXp) + toN(userXpDB.promotionXp) + toN(userXpDB.animeXp) + toN(userXpDB.moviesXp) + toN(userXpDB.sportsXp) + toN(userXpDB.politicsXp)
+            let chatXp = toN(userXpDB.mainChatXp) + toN(userXpDB.botChatXp) + toN(userXpDB.findAGroupXp) + toN(userXpDB.callChatXp) + toN(userXpDB.othersXp) + toN(userXpDB.funnyXp) + toN(userXpDB.musicXp) + toN(userXpDB.gamesXp) + toN(userXpDB.techXp) + toN(userXpDB.promotionXp) + toN(userXpDB.animeXp) + toN(userXpDB.moviesXp) + toN(userXpDB.sportsXp) + toN(userXpDB.politicsXp) + toN(userXpDB.interestingXp) + toN(userXpDB.moneyXp) + toN(userXpDB.carsXp)
             
             //get callXp
             let callXp = toN(userXpDB.callXp)

@@ -12,7 +12,7 @@ client.on('ready', () => {
     console.log('Bot Ready')
     new WOKCommands(client, 'commands', 'features')
         .setMongoPath(process.env.MONGO_URI)
-        .setDefaultPrefix('?')
+        .setDefaultPrefix('!')
 })
 
 // DisTube event listeners

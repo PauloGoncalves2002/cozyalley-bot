@@ -5,9 +5,6 @@ module.exports = {
     category: 'Music',
     description: 'Jumps to a track on the queue',
     callback: async (message, args, text, client) => {
-        
-        //no music
-        if (client.distube.getQueue(message) = undefined) return message.reply(`Nothing playing!`)
 
         //find song name
         let queue = client.distube.getQueue(message);

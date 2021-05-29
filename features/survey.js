@@ -43,10 +43,10 @@ module.exports = (client) => {
 
         let uniqueChat = member.guild.channels.cache.find(c => c.topic === member.user.id)
         await uniqueChat.send(`<@${member.user.id}>`)
-        await uniqueChat.send("```Type 'EN' to set your main language to English```")
-        await uniqueChat.send("```Escreve 'PT' para definir o teu idioma principal para Português```")
-        await uniqueChat.send("```AT THE MOMENT WE ARE HAVING A PROBLEM WITH THE DISCORD MOBILE CLIENT, IF YOU ARE HAVING PROBLEMS IN SENDING A MESSAGE ON AN ANDROID OR IOS DEVICE PLEASE EXPERIMENT USING A BROWSER ON THE PC MODE, THANK YOU FOR PATIENCE```")
-        await uniqueChat.send("```DE MOMENTO ESTAMOS A TER UM PROBLEMA COM O CLIENT DO DISCORD MOBILE, CASO ESTEJA A TER PROBLEMAS EM ENVIAR MENSAGEM NUM DISPOSITIVO ANDROID OU IOS POR FAZOR EXPERIMENTE PELO NAVEGADOR NO MODO PC, AGRADECEMOS PELA PACIENCIA```")
+        await uniqueChat.send("```Type 'EN' to set your main language to English (1/5)```")
+        await uniqueChat.send("```Escreve 'PT' para definir o teu idioma principal para Português (1/5)```")
+        //await uniqueChat.send("```AT THE MOMENT WE ARE HAVING A PROBLEM WITH THE DISCORD MOBILE CLIENT, IF YOU ARE HAVING PROBLEMS IN SENDING A MESSAGE ON AN ANDROID OR IOS DEVICE PLEASE EXPERIMENT USING A BROWSER ON THE PC MODE, THANK YOU FOR PATIENCE```")
+        //await uniqueChat.send("```DE MOMENTO ESTAMOS A TER UM PROBLEMA COM O CLIENT DO DISCORD MOBILE, CASO ESTEJA A TER PROBLEMAS EM ENVIAR MENSAGEM NUM DISPOSITIVO ANDROID OU IOS POR FAZOR EXPERIMENTE PELO NAVEGADOR NO MODO PC, AGRADECEMOS PELA PACIENCIA```")
     })
 
     client.on('message', async (message) => { 
@@ -78,7 +78,7 @@ module.exports = (client) => {
                                 )
                                 await message.channel.send(`Género definido como feminino!`)
                                 await sleep(1000)
-                                await message.channel.send(`** De onde és ? **`)
+                                await message.channel.send(`** De onde és? (3/5) **`)
                                 await message.channel.send('```Escreve <País, Cidade> ou <País>```')
                                 await message.channel.send('Ex: "Portugal, Lisboa"') 
                                 return message.channel.send('```Escreve "S" para saltar a pergunta```')       
@@ -95,7 +95,7 @@ module.exports = (client) => {
                                 )
                                 await message.channel.send(`Género definido como masculino!`)
                                 await sleep(1000)
-                                await message.channel.send(`** De onde és ? **`)
+                                await message.channel.send(`** De onde és? (3/5)**`)
                                 await message.channel.send('```Escreve <País, Cidade> ou <País>```')
                                 await message.channel.send('Ex: "Portugal, Lisboa"') 
                                 return message.channel.send('```Escreve "S" para saltar a pergunta```')    
@@ -111,7 +111,7 @@ module.exports = (client) => {
                                 )
                                 await message.channel.send(`Pergunta saltada ...`)
                                 await sleep(1000)
-                                await message.channel.send(`** De onde és ? **`)
+                                await message.channel.send(`** De onde és? (3/5) **`)
                                 await message.channel.send('```Escreve <País, Cidade> ou <País>```')
                                 await message.channel.send('Ex: "Portugal, Lisboa"') 
                                 return message.channel.send('```Escreve "S" para saltar a pergunta```')    
@@ -134,7 +134,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Pergunta saltada ...`)
                             await sleep(1000)
-                            await message.channel.send(`** Quando nasceste ? **`)
+                            await message.channel.send(`** Quando nasceste? *(4/5) **`)
                             await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm/dd/aaaa>```')
                             await message.channel.send('Ex: "12-30-2000"')
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')    
@@ -152,7 +152,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Localização definida como "${message.content}"!`)
                             await sleep(1000)
-                            await message.channel.send(`** Quando nasceste ? **`)
+                            await message.channel.send(`** Quando nasceste? (4/5) **`)
                             await message.channel.send('```Escreve <mm-dd-aaaa> ou <mm/dd/aaaa>```')
                             await message.channel.send('Ex: "12-30-2000"') 
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')
@@ -172,7 +172,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Pergunta saltada ...`)
                             await sleep(1000)
-                            await message.channel.send(`** Faz um pequeno texto em que te descrevas, tenta mostrar o que tens de diferente dos outros **`)
+                            await message.channel.send(`** Faz um breve resumo em que te descrevas, tenta mostrar o que tens de diferente dos outros (5/5)**`)
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')    
                         
                         default:
@@ -190,7 +190,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Data de nascimento definida como "${new Date(message.content).toLocaleDateString("en-GB")}"!`)
                             await sleep(1000)
-                            await message.channel.send(`** Faz um pequeno texto em que te descrevas, tenta mostrar o que tens de diferente dos outros **`)
+                            await message.channel.send(`** Faz um breve resumo em que te descrevas, tenta mostrar o que tens de diferente dos outros (5/5) **`)
                             return message.channel.send('```Escreve "S" para saltar a pergunta```')
 
                     }
@@ -230,7 +230,7 @@ module.exports = (client) => {
                     }
 
                     case 5:
-                        if (message.content.toLowerCase() == 'qualquer coisa' || message.content.toLowerCase() == 'qualquer coisa para acabar') {
+                        if (message.content.toLowerCase() == 'qualquer coisa' || message.content.toLowerCase() == 'qualquer coisa para acabar' || message.content.toLowerCase() == 'qualquer coisa pra acabar') {
                             await message.channel.send(` hahaha muito engraçado `)
                             await sleep(1500)
                             await message.channel.send(` Mods, olhem-me este `)
@@ -281,7 +281,7 @@ module.exports = (client) => {
                                 )
                                 await message.channel.send(`Your gender has been set as female!`)
                                 await sleep(1000)
-                                await message.channel.send(`** Where are your from ? **`)
+                                await message.channel.send(`** Where are your from? (3/5) **`)
                                 await message.channel.send('```Type <Country, City> or <Country>```')
                                 await message.channel.send('Ex: "England, London"') 
                                 return message.channel.send('```Type "S" to skip the question```')       
@@ -298,7 +298,7 @@ module.exports = (client) => {
                                 )
                                 await message.channel.send(`Your gender has been set as male!`)
                                 await sleep(1000)
-                                await message.channel.send(`** Where are your from ? **`)
+                                await message.channel.send(`** Where are your from? (3/5) **`)
                                 await message.channel.send('```Type <Country, City> or <Country>```')
                                 await message.channel.send('Ex: "England, London"') 
                                 return message.channel.send('```Type "S" to skip the question```')
@@ -314,7 +314,7 @@ module.exports = (client) => {
                                 )
                                 await message.channel.send(`Question Skipped...`)
                                 await sleep(1000)
-                                await message.channel.send(`** Where are your from ? **`)
+                                await message.channel.send(`** Where are your from? (3/5) **`)
                                 await message.channel.send('```Type <Country, City> or <Country>```')
                                 await message.channel.send('Ex: "England, London"') 
                                 return message.channel.send('```Type "S" to skip the question```')
@@ -337,7 +337,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Question skipped ...`)
                             await sleep(1000)
-                            await message.channel.send(`** What's your birthday ? **`)
+                            await message.channel.send(`** What's your birthday? (4/5) **`)
                             await message.channel.send('```Type <mm-dd-yyyy> or <mm/dd/yyyy>```')
                             await message.channel.send('Ex: "12-30-2000"')
                             return message.channel.send('```Type "S" to skip the question```')    
@@ -355,7 +355,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Your location has been set as "${message.content}"!`)
                             await sleep(1000)
-                            await message.channel.send(`** What's your birthday ? **`)
+                            await message.channel.send(`** What's your birthday? (4/5) **`)
                             await message.channel.send('```Type <mm-dd-yyyy> or <mm/dd/yyyy>```')
                             await message.channel.send('Ex: "12-30-2000"')
                             return message.channel.send('```Type "S" to skip the question```')    
@@ -375,7 +375,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Question Skipped...`)
                             await sleep(1000)
-                            await message.channel.send(`** Write a small text talking about yourself, try to show what makes you different from the others **`)
+                            await message.channel.send(`** Write a small text talking about yourself, try to show what makes you different from the others (5/5) **`)
                             return message.channel.send('```Type "S" to skip the question```')
                         
                         default:
@@ -393,7 +393,7 @@ module.exports = (client) => {
                             )
                             await message.channel.send(`Your birthday has been set as "${new Date(message.content).toLocaleDateString("en-GB")}"!`)
                             await sleep(1000)
-                            await message.channel.send(`** Write a small text talking about yourself, try to show what makes you different from the others **`)
+                            await message.channel.send(`** Write a small text talking about yourself, try to show what makes you different from the others (5/5) **`)
                             return message.channel.send('```Type "S" to skip the question```')
 
                     }
@@ -481,9 +481,9 @@ module.exports = (client) => {
                         )
                         await message.channel.send(`Português definido como idioma principal!`)
                         await sleep(1000)
-                        await message.channel.send(`**Qual é o teu género ?**`)
+                        await message.channel.send(`**Qual é o teu género? (2/5)**`)
                         await message.channel.send('```Escreve "M" para masculino \nEscreve "F" para feminino```')
-                        await message.channel.send('```Escreve "S" para skipar```')
+                        await message.channel.send('```Escreve "S" para saltar a pergunta```')
 
                         break
                     case 'en':
@@ -498,7 +498,7 @@ module.exports = (client) => {
                         )
                         message.channel.send(`English has been set as your main language!`)
                         await sleep(1000)
-                        await message.channel.send(`**What's your gender ?**`)
+                        await message.channel.send(`**What's your gender? (2/5)**`)
                         await message.channel.send('```Type "M" for male \nType "F" for female```')
                         await message.channel.send('```Type "S" to skip```')
                         break

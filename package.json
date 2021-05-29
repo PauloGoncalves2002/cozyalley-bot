@@ -15,6 +15,8 @@
     "discord.js": "^12.5.1",
     "distube": "^2.8.9",
     "ffmpeg-static": "^4.2.7",
+    "genius-lyrics": "^4.2.9",
+    "lyrics-finder": "^21.7.0",
     "wokcommands": "^1.1.5"
   }
 }

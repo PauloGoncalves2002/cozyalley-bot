@@ -3,7 +3,7 @@ const distube = require('distube')
 module.exports = {
     category: 'Music',
     description: 'Seeks into a timestamp on the audio (in milliseconds)',
-    callback: (message, args, text, client) =>
+    callback: (message, args, text, client) => {
 
         //nan
         function isNumber(n) { return !isNaN(parseFloat(n)) && !isNaN(n - 0) }

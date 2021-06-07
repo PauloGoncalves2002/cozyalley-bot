@@ -71,7 +71,7 @@ client.on('ready', () => {
         // use them:
         
         // The default is !
-        .setDefaultPrefix('?')
+        .setDefaultPrefix('!')
         
         // Used for the color of embeds sent by WOKCommands
         .setColor(0xffb3eb)

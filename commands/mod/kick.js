@@ -5,7 +5,7 @@ module.exports = {
     category: 'Mod',
     description: 'Kick a user',
     requiredPermissions: ['ADMINISTRATOR'],
-    callback: (message, args, text, client) => {
+    callback: ({message, args, text, client}) => {
         const logChannel = message.guild.channels.cache.find(c => c.name === "🧾│bot-log") || message.channel;
 
         if (message.deletable) message.delete();

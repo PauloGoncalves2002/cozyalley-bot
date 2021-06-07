@@ -2,7 +2,7 @@ module.exports = {
     category: 'Misc',
     description: 'Give a suggestion for the server',
     aliases: ['suggestion','sugerir','sugestão','sugestao'],
-    callback: (message, arguments, text, client) => {
+    callback: ({message, arguments, text, client}) => {
 
         const { MessageEmbed } = require("discord.js");
         const { stripIndents } = require("common-tags");

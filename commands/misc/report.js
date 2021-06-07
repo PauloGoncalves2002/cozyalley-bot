@@ -1,7 +1,7 @@
 module.exports = {
     category: 'Misc',
     description: 'Report a user',
-    callback: (message, arguments, text, client) => {
+    callback: ({message, arguments, text, client}) => {
 
         const { MessageEmbed } = require("discord.js");
         const { stripIndents } = require("common-tags");

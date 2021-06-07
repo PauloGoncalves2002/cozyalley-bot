@@ -2,7 +2,7 @@ module.exports = {
     category: 'Call',
     description: 'Sets a user limit on the call',
     aliases: ['setlimit', 'setcalllimit'],
-    callback: (message, args, text, client) => {
+    callback: ({ message, args }) => {
 
         let voiceChannel = message.member.voice.channel
         

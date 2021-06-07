@@ -4,7 +4,7 @@ const lyricsFinder = require('lyrics-finder');
 module.exports = {
     category: 'Music',
     description: 'Jumps to a track on the queue',
-    callback: async (message, args, text, client) => {
+    callback: async ({message, args, text, client}) => {
 
         //find song name
         let queue = client.distube.getQueue(message);

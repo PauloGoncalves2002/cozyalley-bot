@@ -11,7 +11,7 @@ module.exports = {
     category: 'Misc',
     description: 'Shows information about the user',
     aliases: ['sobre'],
-    callback: async (message, args, text, client) => {
+    callback: async ({message, args, text, client}) => {
         
         //get member
         const member = getMember(message, args[0]);

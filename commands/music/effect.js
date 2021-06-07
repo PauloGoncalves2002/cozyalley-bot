@@ -4,7 +4,7 @@ module.exports = {
     category: 'Music',
     description: 'Turns on/off an effect on the audio',
     aliases: [`efeito`],
-    callback: (message, args, text, client) => {
+    callback: ({message, args, text, client}) => {
 
         if (!args[0]) return message.reply(' you need to spicfy the effect! List of effects: ["3d", "bassboost", "echo", "karaoke", "nightcore", "vaporwave"]')
         

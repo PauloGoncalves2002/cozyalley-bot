@@ -2,7 +2,7 @@ module.exports = {
     category: 'Call',
     description: 'Sets a name for the call (no spaces)',
     aliases: ['setname', 'setcallname'],
-    callback: async(message, args, text, client) => {
+    callback: async({ message, args }) => {
 
         let voiceChannel = message.member.voice.channel
         

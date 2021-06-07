@@ -6,7 +6,7 @@ module.exports = {
     category: 'Mod',
     description: 'Award a user', 
     requiredPermissions: ['ADMINISTRATOR'],
-    callback: (message, args, text, client) => {
+    callback: ({message, args, text, client}) => {
 
         const logChannel = message.guild.channels.cache.get('782340550141280315')
 

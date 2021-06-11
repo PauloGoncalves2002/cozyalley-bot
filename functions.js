@@ -198,11 +198,17 @@ module.exports = {
             }
             
             //get chatXp
-            let chatXp = toN(userXpDB.mainChatXp) + toN(userXpDB.botChatXp) + toN(userXpDB.findAGroupXp) + toN(userXpDB.callChatXp) + toN(userXpDB.othersXp) + toN(userXpDB.funnyXp) + toN(userXpDB.musicXp) + toN(userXpDB.gamesXp) + toN(userXpDB.techXp) + toN(userXpDB.promotionXp) + toN(userXpDB.animeXp) + toN(userXpDB.moviesXp) + toN(userXpDB.sportsXp) + toN(userXpDB.politicsXp) + toN(userXpDB.interestingXp) + toN(userXpDB.moneyXp) + toN(userXpDB.carsXp)
+            let chatXp = 0
+            if (userXpDB) {
+                chatXp = toN(userXpDB.mainChatXp) + toN(userXpDB.botChatXp) + toN(userXpDB.findAGroupXp) + toN(userXpDB.callChatXp) + toN(userXpDB.othersXp) + toN(userXpDB.funnyXp) + toN(userXpDB.musicXp) + toN(userXpDB.gamesXp) + toN(userXpDB.techXp) + toN(userXpDB.promotionXp) + toN(userXpDB.animeXp) + toN(userXpDB.moviesXp) + toN(userXpDB.sportsXp) + toN(userXpDB.politicsXp) + toN(userXpDB.interestingXp) + toN(userXpDB.moneyXp) + toN(userXpDB.carsXp)
+            }
             
             //get callXp
-            let callXp = toN(userXpDB.callXp)
-        
+            let callXp = 0
+            if (userXpDB) {
+                callXp = toN(userXpDB.callXp)
+            }
+
             //get affiliateXp
             let affiliateXp = 0
             //if (userDb.rank > 2) { 
@@ -211,9 +217,9 @@ module.exports = {
                 })
 
                 invitedUsers.forEach(async user => {
-                console.log(user.discordId)
-                    affiliateXp = affiliateXp + 1000 + await getXpPerUser(user.discordId)*0.1
-
+                    console.log(user.discordId)
+                    affiliateXp = affiliateXp + 1000 + (await getXpPerUser(user.discordId)).totalXp*0.1
+                    console.log(affiliateXp)
                 });
 
             //}

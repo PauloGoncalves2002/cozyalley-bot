@@ -66,7 +66,7 @@ module.exports = {
             .setTitle('A user has been warned')
             .setTimestamp()
             .setFooter(message.guild.name, message.guild.iconURL)
-            .addField(toWarn.tag, `Awarded by ${message.author.tag}`, false)
+            .addField(`${toWarn.user.username}#${toWarn.user.discriminator}`, `Warned by ${message.author.tag}`, false)
             .addField('XP amount:', args[1], true)
             .addField('Reasson:', args.slice(2).join(" "), true)
             .setColor('#ff9900')

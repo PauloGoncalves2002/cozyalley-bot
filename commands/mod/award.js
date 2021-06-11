@@ -66,7 +66,7 @@ module.exports = {
             .setTitle('A user has been awarded')
             .setTimestamp()
             .setFooter(message.guild.name, message.guild.iconURL)
-            .addField(toAward.tag, `Awarded by ${message.author.tag}`, false)
+            .addField(`${toAward.user.username}#${toAward.user.discriminator}`, `Awarded by ${message.author.tag}`, false)
             .addField('XP amount:', args[1], true)
             .addField('Reasson:', args.slice(2).join(" "), true)
             .setColor('#00f5f5')

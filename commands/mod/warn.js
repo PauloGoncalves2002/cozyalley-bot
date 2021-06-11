@@ -9,6 +9,7 @@ module.exports = {
     callback: ({message, args, text, client}) => {
 
         const logChannel = message.guild.channels.cache.get('782340550141280315')
+        const badNewsChannel = message.guild.channels.cache.get('782340549268209677')
 
         // No args
         if (!args[0]) {
@@ -59,5 +60,20 @@ module.exports = {
             **> Why:** ${args.slice(2).join(" ")}`);
 
         logChannel.send(embed);
+
+        //send public log
+        const embed2 = new MessageEmbed()
+            .setTitle('A user has been warned')
+            .setTimestamp()
+            .setFooter(message.guild.name, message.guild.iconURL)
+            .addField(toWarn.tag, `Awarded by ${message.author.tag}`, false)
+            .addField('XP amount:', args[1], true)
+            .addField('Reasson:', args.slice(2).join(" "), true)
+            .setColor('#ff9900')
+            .setThumbnail(toWarn.user.avatarURL())
+
+        badNewsChannel.send(embed2);
+
+        message.reply("Warn sent successfully!")
     }
 };

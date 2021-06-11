@@ -205,19 +205,18 @@ module.exports = {
         
             //get affiliateXp
             let affiliateXp = 0
-            if (userDb.rank > 2) {
-            
+            //if (userDb.rank > 2) { 
                 let invitedUsers = await userSchema.find({
                     invitedById: userID
                 })
 
                 invitedUsers.forEach(async user => {
-                
+                console.log(user.discordId)
                     affiliateXp = affiliateXp + 1000 + await getXpPerUser(user.discordId)*0.1
 
                 });
 
-            }
+            //}
 
             //get totalXp
             let totalXp = chatXp + callXp + awardsXp - warnsXp + affiliateXp

@@ -9,6 +9,7 @@ module.exports = {
     callback: ({message, args, text, client}) => {
 
         const logChannel = message.guild.channels.cache.get('782340550141280315')
+        const goodNewsChannel = message.guild.channels.cache.get('782340549268209676')
 
         // No args
         if (!args[0]) {
@@ -59,5 +60,20 @@ module.exports = {
             **> Why:** ${args.slice(2).join(" ")}`);
 
         logChannel.send(embed);
+
+        //send public log
+        const embed2 = new MessageEmbed()
+            .setTitle('A user has been awarded')
+            .setTimestamp()
+            .setFooter(message.guild.name, message.guild.iconURL)
+            .addField(toAward.tag, `Awarded by ${message.author.tag}`, false)
+            .addField('XP amount:', args[1], true)
+            .addField('Reasson:', args.slice(2).join(" "), true)
+            .setColor('#00f5f5')
+            .setThumbnail(toAward.user.avatarURL())
+
+        goodNewsChannel.send(embed2);
+
+        message.reply("Award sent successfully!")
     }
 };

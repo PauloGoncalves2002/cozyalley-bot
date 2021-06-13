@@ -68,7 +68,7 @@ module.exports = {
         }
 
         //get xp
-        const { totalXp, chatXp, callXp, awardsXp, warnsXp, affiliateXp } = await getXp(member.id, userSchema, userXpSchema, awardSchema, warnSchema)
+        const { totalXp, chatXp, callXp, awardsXp, warnsXp, affiliateXp, dailyXp, otherAccsXp } = await getXp(member.id, userSchema, userXpSchema, awardSchema, warnSchema)
 
         function toN(n) {
             if (n == undefined) n = 0
@@ -125,6 +125,8 @@ module.exports = {
         .addField(`AffiliateXp:`, Math.round(affiliateXp), true)
         .addField(`AwardsXp:`, Math.round(awardsXp), true)
         .addField(`WarnsXp:`, warnsXp ? `-${Math.round(warnsXp)}` : '0', true)
+        .addField(`OtherAccountsXp:`, Math.round(otherAccsXp), true)
+        .addField(`DailyXp:`, Math.round(dailyXp), true)
         .addField(`TOTAL:`, Math.round(totalXp), true)
 
         await message.channel.send(embed1)

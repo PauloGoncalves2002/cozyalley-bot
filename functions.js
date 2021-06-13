@@ -210,22 +210,41 @@ module.exports = {
             }
 
             //get affiliateXp
-            let affiliateXp = 0
-            //if (userDb.rank > 2) { 
-                let invitedUsers = await userSchema.find({
-                    invitedById: userID
-                })
+            var affiliateXp = 0
 
-                invitedUsers.forEach(async user => {
-                    console.log(user.discordId)
-                    affiliateXp = affiliateXp + 1000 + (await getXpPerUser(user.discordId)).totalXp*0.1
-                    console.log(affiliateXp)
-                });
+            let invitedUsers = await userSchema.find({
+                invitedById: userID
+            })
 
-            //}
+            for (var user of invitedUsers) {
+
+                let userXp = await getXpPerUser(user.discordId)
+                affiliateXp = await affiliateXp + 1000 + userXp.totalXp*0.1
+            
+            }
+
+            //get otheraccsxp
+            var otherAccsXp = 0
+
+            let otherAccs = await userSchema.find({
+                accFrom: userID
+            })
+
+            for (var user of otherAccs) {
+
+                let userXp = await getXpPerUser(user.discordId)
+                otherAccsXp = await otherAccsXp + userXp.totalXp
+            
+            }
+
+            //get dailyXp
+            let dailyXp = 0
+            if (userXpDB) {
+                if(userXpDB.dailyXp != undefined) dailyXp = userXpDB.dailyXp
+            }
 
             //get totalXp
-            let totalXp = chatXp + callXp + awardsXp - warnsXp + affiliateXp
+            let totalXp = chatXp + callXp + awardsXp - warnsXp + affiliateXp + dailyXp + otherAccsXp
             
             return {
                 totalXp: totalXp,
@@ -233,7 +252,9 @@ module.exports = {
                 callXp: callXp,
                 awardsXp: awardsXp,
                 warnsXp: warnsXp,
-                affiliateXp: affiliateXp
+                affiliateXp: affiliateXp,
+                dailyXp: dailyXp,
+                otherAccsXp: otherAccsXp
             }
 
         }

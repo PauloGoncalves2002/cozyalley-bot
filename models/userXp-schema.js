@@ -8,6 +8,7 @@ let reqString = {
 const userXpSchema = mongoose.Schema({
     discordId: reqString,               //discordID
     lastDaily: Date,                    //imp stuff
+    dailyXp: Number, 
     lastDRank: Date,
     inCallSince: Date,
     mainChatXp: Number,                 //chat xp

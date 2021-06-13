@@ -58,7 +58,7 @@ module.exports = (client) => {
         }
 
         //new user boost
-        if (Date() - userDb.firstJoin < 604800000) xp = xp*5
+        if (Math.abs(Date.now() - userDb.firstJoin) < 604800000) xp = xp*5
 
         //no DRank boost
         if (userXp.lastDRank) {

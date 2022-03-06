@@ -1,3 +1,5 @@
+const { sleep } = require('../functions.js')
+
 module.exports = (client) => {
     client.on('voiceStateUpdate', (oldState, newState) => {
 
@@ -16,8 +18,7 @@ module.exports = (client) => {
                     parent: '782340549733515316',
                 }).then(async result => {
 
-                    //moves user to new call
-                    await newState.member.voice.setChannel(guild.channels.cache.get(result.id))
+                    
 
                     //create call role
                     await guild.roles.create({
@@ -26,6 +27,9 @@ module.exports = (client) => {
                         }
                     })
 
+                    //moves user to new call
+                    await newState.member.voice.setChannel(guild.channels.cache.get(result.id))
+                    
                     //get callRoleId
                     let callRoleId = await guild.roles.cache.find(role => role.name == result.id)
                     callRoleId = callRoleId.id
@@ -74,6 +78,8 @@ module.exports = (client) => {
                 })
 
             } else if (newState.channel.parent == 782340549733515316) { //user joined a normal call
+
+                
 
                 //get callRoleId
                 let callRoleId = await guild.roles.cache.find(role => role.name == newState.channelID)

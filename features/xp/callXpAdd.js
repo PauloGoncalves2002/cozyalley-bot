@@ -45,11 +45,14 @@ module.exports = (client) => {
             //other users in call
             await unfilteredOtherUsers.forEach(async member => { 
 
+                //if bot return
+                if (member.user.bot) return
+                    
                 let {userDb} = await getDbs(member.user.id);
 
                 if (filter == true) {
-                    //if bot or secundary acc return
-                    if (member.user.bot || await userDb.accFrom) return
+                    //if secundary acc return
+                    if (await userDb.accFrom) return
                 }
                 
                 //add to otherUsers

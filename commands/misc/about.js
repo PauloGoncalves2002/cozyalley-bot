@@ -88,7 +88,7 @@ module.exports = {
             .addField(`Localization:`, userDb.local, true)
             .addField(`Linktr.ee:`, userDb.linktree ? `[${userDb.linktree}](https://linktr.ee/${userDb.linktree})` : "undefined", true)
             .addField(`Member since:`, new Date(userDb.firstJoin).toLocaleDateString("en-GB"), true)
-            .addField(userDb.accFrom ? 'Account from:' : 'Invited by:', userDb.accFrom ? client.users.cache.get(userDb.accFrom).tag : (userDb.invitedById ? client.users.cache.get(userDb.invitedById).tag : "My self"), true)
+            //.addField(userDb.accFrom ? 'Account from:' : 'Invited by:', userDb.accFrom ? client.users.cache.get(userDb.accFrom).tag : (userDb.invitedById ? client.users.cache.get(userDb.invitedById).tag : "My self"), true)
             .addField(`About me:`, userDb.description, false)
 
         const embed2 = new MessageEmbed()

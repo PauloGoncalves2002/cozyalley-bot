@@ -166,6 +166,9 @@ module.exports = (client) => {
             //if create call return
             if (oldState.channelID == 805808994551726131) return
 
+            //if bot return
+            if (oldState.member.bot) return
+
             //set userID
             let userID = oldState.member.id
 

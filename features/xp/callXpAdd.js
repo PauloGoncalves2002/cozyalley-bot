@@ -67,7 +67,7 @@ module.exports = (client) => {
         async function updateUser(userId, otherUsers, left) {
             
             //if bot return
-            if (client.fetchUser(userId).bot) return
+            //if (client.fetchUser(userId).bot) return
 
             let {userXp, userDb} = await getDbs(userId);
 

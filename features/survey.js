@@ -14,7 +14,7 @@ module.exports = (client) => {
             if (userDB.surveyProgress > 4) return synkRank(member, userDB)
         }
 
-        let inviter = await getInviter(member)
+        let inviter = 'error'//await getInviter(member)
 
         const user = {
             discordId: member.user.id,

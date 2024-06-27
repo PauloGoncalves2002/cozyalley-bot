@@ -13,7 +13,7 @@ module.exports = (client) => {
             discordId: member.user.id
             })
 
-        let inviter = await getInviter(member)
+        let inviter = 'error'//await getInviter(member)
         inviter = client.users.cache.get(inviter)
         
         const joinEmbed = new MessageEmbed()

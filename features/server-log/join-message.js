@@ -1,6 +1,6 @@
 const { MessageEmbed } = require("discord.js");
 const userSchema = require('../../models/user-schema.js')
-const { getInviter } = require('../getInviter.js')
+//const { getInviter } = require('../getInviter.js')
 
 module.exports = (client) => {
 

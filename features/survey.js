@@ -1,5 +1,5 @@
 const userSchema = require('../models/user-schema.js')
-const { getInviter } = require('../features/getInviter.js')
+//const { getInviter } = require('../features/getInviter.js')
 const { sleep, synkRank } = require('../functions.js')
 
 module.exports = (client) => {

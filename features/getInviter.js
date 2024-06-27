@@ -13,6 +13,7 @@ module.exports = (client) => {
             const { username, discriminator } = inviter
           } else {
             const username = "error"
+            const discriminator = "error"
           }
           const name = `${username}#${discriminator}`
 

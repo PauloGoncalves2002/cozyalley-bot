@@ -9,13 +9,17 @@ module.exports = (client) => {
 
         invites.forEach((invite) => {
           const { uses, inviter } = invite
-          if (inviter) {
-            const { username, discriminator } = inviter
-          } else {
-            const username = "error"
-            const discriminator = "error"
-          }
-          const name = `${username}#${discriminator}`
+
+          //idk what this was doing but it stoped working
+
+          //if (inviter) {
+          //  const { username, discriminator } = inviter
+          //  const name = `${username}#${discriminator}`
+          //} else {
+          //  const username = "error"
+          //  const discriminator = "error"
+          //}
+          
 
           inviteCounter[inviter.id] = (inviteCounter[inviter.id] || 0) + uses
         })

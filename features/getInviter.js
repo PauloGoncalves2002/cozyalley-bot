@@ -9,7 +9,7 @@ module.exports = (client) => {
 
         invites.forEach((invite) => {
           const { uses, inviter } = invite
-          if (inviter.username) {
+          if (inviter) {
             const { username, discriminator } = inviter
           } else {
             const username = "error"

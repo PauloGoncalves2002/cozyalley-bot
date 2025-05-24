@@ -1,14 +1,10 @@
+const { SlashCommandBuilder } = require('discord.js');
+
 module.exports = {
-    category: 'Misc',
-    description: 'Measure the delay of the bot',
-    callback: ({ client, message }) => {
-
-    
-        message.reply('Calculating ping...').then((resultMessage) => {
-            const ping = resultMessage.createdTimestamp - message.createdTimestamp
-            resultMessage.edit(`Bot latency: ${ping}, API Latency: ${client.ws.ping}`)
-        })
-    
-
+    data: new SlashCommandBuilder()
+        .setName('ping')
+        .setDescription('Replies with Pong!'),
+    async execute(interaction) {
+        await interaction.reply('Pong!');
     },
-}
+};

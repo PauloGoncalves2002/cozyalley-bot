@@ -1,6 +1,12 @@
 const { sleep } = require('../functions.js')
 
 module.exports = (client) => {
+    // Guard clause to disable the feature if DYNAMIC_CALLS_ENABLED is false
+    if (client.DYNAMIC_CALLS_ENABLED === false) {
+        console.log('Dynamic calls feature is disabled via settings.');
+        return; // Do not proceed with the rest of the feature's logic
+    }
+
     client.on('voiceStateUpdate', (oldState, newState) => {
 
         //get guild

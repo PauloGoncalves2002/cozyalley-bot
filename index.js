@@ -1,15 +1,53 @@
-const DiscordJS = require('discord.js')
-const WOKCommands = require('wokcommands')
-const DisTube = require('distube')
+const DiscordJS = require('discord.js');
+const WOKCommands = require('wokcommands');
+require('dotenv').config(); // Load .env
 
-require('dotenv').config()
+// Read settings.json
+const fs = require('fs'); // fs and path are needed for settings.json
+const path = require('path');
+let settings = { testMode: false, logDays: 0 }; // Default settings
+try {
+    const settingsPath = path.join(__dirname, 'settings.json');
+    if (fs.existsSync(settingsPath)) {
+        const settingsData = fs.readFileSync(settingsPath, 'utf8');
+        settings = JSON.parse(settingsData);
+    } else {
+        console.warn('settings.json not found, using default settings.');
+        // Optionally, create settings.json with defaults here if desired
+        // fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+    }
+} catch (error) {
+    console.error('Error reading settings.json, using default settings:', error);
+}
 
+// Setup Logging
+const setupLogging = require('./features/logging-handler.js');
+setupLogging(settings);
+
+// Select Environment Variables
+const IS_TEST_MODE = settings.testMode;
+
+const TOKEN = IS_TEST_MODE ? process.env.DEV_TOKEN : process.env.MAIN_TOKEN;
+const MONGO_URI = IS_TEST_MODE ? process.env.DEV_MONGO_URI : process.env.MAIN_MONGO_URI;
+// PREFIX logic removed
+
+// DYNAMIC_CALLS_ENABLED logic simplified
+const DYNAMIC_CALLS_ENABLED = !IS_TEST_MODE; // Enabled if not in test mode (i.e., main mode)
+
+// Important: Check if variables are loaded, log error if not
+if (!TOKEN || !MONGO_URI) { // Removed !PREFIX from check
+    console.error('CRITICAL ERROR: Essential environment variables (TOKEN, MONGO_URI) are not defined in your .env file for the current mode.');
+    console.error(`Current Mode: ${IS_TEST_MODE ? 'Development (Test Mode)' : 'Production (Main Mode)'}`);
+    console.error('Please ensure MAIN_TOKEN, MAIN_MONGO_URI and DEV_TOKEN, DEV_MONGO_URI are correctly set in your .env file.');
+    process.exit(1); // Exit if essential variables are missing
+}
+
+// Discord Client Initialization
 const client = new DiscordJS.Client({
     // Use recommended partials for the built-in help menu
     partials: ['MESSAGE', 'REACTION']
-})
-
-client.distube = new DisTube(client, { searchSongs: false, emitNewSongOnly: true })
+});
+client.DYNAMIC_CALLS_ENABLED = DYNAMIC_CALLS_ENABLED; // Set the client property
 
 client.on('ready', () => {
     // The client object is required as the first argument.
@@ -70,8 +108,7 @@ client.on('ready', () => {
         // merged into the above object, but for now you can
         // use them:
         
-        // The default is !
-        .setDefaultPrefix('!')
+        // .setDefaultPrefix(PREFIX) // PREFIX logic removed
         
         // Used for the color of embeds sent by WOKCommands
         .setColor(0xffb3eb)
@@ -79,22 +116,11 @@ client.on('ready', () => {
         // When connecting to a Mongo database.
         // For more infomration view the "DATABASES" section
         // of this documentation.
-        .setMongoPath(process.env.MONGO_URI)
-})
+        .setMongoPath(MONGO_URI) // Use selected MONGO_URI
+    
+    // Initialize Distube
+    require('./features/distube/distube-handler')(client);
+    // dynamic-calls.js will be handled in the next step
+});
 
-// DisTube event listeners
-client.distube
-    .on("playSong", (message, queue, song) => message.channel.send(
-        `Playing \`${song.name}\` - \`${song.formattedDuration}\`\nRequested by: ${song.user}`
-    ))
-    .on("addSong", (message, queue, song) => message.channel.send(
-        `Added ${song.name} - \`${song.formattedDuration}\` to the queue by ${song.user}`
-    ))
-    .on("playList", (message, queue, playlist, song) => message.channel.send(
-        `Play \`${playlist.name}\` playlist (${playlist.songs.length} songs).\nRequested by: ${song.user}\nNow playing \`${song.name}\` - \`${song.formattedDuration}\`\n${status(queue)}`
-    ))
-    .on("addList", (message, queue, playlist) => message.channel.send(
-        `Added \`${playlist.name}\` playlist (${playlist.songs.length} songs) to queue\n${status(queue)}`
-    ))
-
-client.login(process.env.TOKEN)
+client.login(TOKEN); // Use selected TOKEN

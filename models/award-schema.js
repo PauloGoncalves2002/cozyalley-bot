@@ -5,7 +5,7 @@ let reqString = {
     required: true,
 }
 
-const awardSchema = mongoose.Schema({
+const awardSchema = new mongoose.Schema({
     discordId: reqString,
     awardedBy: String,
     reason: String,

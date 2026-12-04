@@ -1,23 +1,16 @@
 module.exports = {
-    category: 'Call',
-    description: 'Sets a name for the call (no spaces)',
+    description: 'Sets a name for the call',
+    usage: '<name>',
     aliases: ['setname', 'setcallname'],
-    callback: async({ message, args }) => {
+    run: async ({ message, text }) => {
+        const voiceChannel = message.member.voice.channel
+        if (!voiceChannel) return message.reply('You need to be on a voice call to use this command.')
+        if (!text) return message.reply("You need to specify the call's new name.")
 
-        let voiceChannel = message.member.voice.channel
-        
-        //if user is not in call return
-        if (voiceChannel === null) return message.reply(" you need to be on a voice call to use this command.")
+        const callChat = message.guild.channels.cache.find((c) => c.topic === voiceChannel.id)
+        await callChat?.setName(`💬│${text}-call-chat`)
+        await voiceChannel.setName(`🔊│ ${text}`)
 
-        //if user has no args
-        if (!args[0]) return message.reply(" you need to specify what's the new call's name.")
-
-        let callChat = message.guild.channels.cache.find(c => c.topic === voiceChannel.id)
-
-        await callChat.setName(`💬│${args.join(" ")}-call-chat`);
-        voiceChannel.setName(`🔊│ ${args.join(" ")}`);
-
-        message.channel.send(`${message.member} has set the name of the call to ${`🔊│ ${args.join(" ")}`}.`);
-
-    }
+        return message.channel.send(`${message.member} has set the name of the call to 🔊│ ${text}.`)
+    },
 }

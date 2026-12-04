@@ -1,134 +1,69 @@
-const { sleep } = require('../functions.js')
+const { ChannelType, Events, PermissionFlagsBits } = require('discord.js')
+const { categories, roles } = require('../config')
+
+// Joining a channel in the "create call" category creates a personal voice call,
+// plus a private text chat that only people in that call (role named after the
+// call ID) can see. Everything is deleted when the last person leaves.
+
+const CHAT_PERMS = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory]
+
+const callRole = (guild, channelId) => guild.roles.cache.find((r) => r.name === channelId)
+
+async function createCall(member) {
+    const { guild } = member
+    const name = member.displayName
+
+    const voice = await guild.channels.create({ name: `🔊│ ${name}'s call`, type: ChannelType.GuildVoice, parent: categories.calls })
+    const role = await guild.roles.create({ name: voice.id })
+
+    await guild.channels.create({
+        name: `💬│${name} call chat`,
+        type: ChannelType.GuildText,
+        parent: categories.calls,
+        topic: voice.id,
+        permissionOverwrites: [
+            ...[roles.everyone, ...roles.ranks].map((id) => ({ id, deny: CHAT_PERMS })),
+            { id: role.id, allow: [...CHAT_PERMS, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.AttachFiles] },
+            { id: roles.mod, allow: CHAT_PERMS },
+        ],
+    })
+
+    await member.voice.setChannel(voice) // triggers a join on the new call, which adds the role
+    console.log(`Dynamic call created for ${member.user.tag}`)
+}
+
+async function joinCall(member, channel) {
+    const role = callRole(member.guild, channel.id)
+    if (role) await member.roles.add(role)
+}
+
+async function leaveCall(member, channel) {
+    const { guild } = member
+    const role = callRole(guild, channel.id)
+
+    if (channel.members.size > 0) {
+        if (role) await member.roles.remove(role)
+        return
+    }
+
+    // Last person left: clean everything up
+    await channel.delete()
+    await guild.channels.cache.find((c) => c.topic === channel.id)?.delete()
+    await role?.delete()
+    console.log(`Dynamic call ${channel.name} deleted`)
+}
 
 module.exports = (client) => {
-    client.on('voiceStateUpdate', (oldState, newState) => {
+    client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
+        if (oldState.channelId === newState.channelId) return
 
-        //get guild
-        const { guild } = oldState
+        try {
+            if (oldState.channel?.parentId === categories.calls) await leaveCall(oldState.member, oldState.channel)
 
-        const callNameStart = '🔊│'
-        const callChatNameStart = '💬│'
-        
-        async function callJoin() {
-            if (newState.channel.parent == 805808801386725387) {  //user joined a create call call
-
-                //create new call
-                await guild.channels.create(`${callNameStart} ${newState.member.nickname ? newState.member.nickname : newState.member.displayName}'s call`, {
-                    type:'voice',
-                    parent: '782340549733515316',
-                }).then(async result => {
-
-                    
-
-                    //create call role
-                    await guild.roles.create({
-                        data: {
-                            name: result.id,
-                        }
-                    })
-
-                    //moves user to new call
-                    await newState.member.voice.setChannel(guild.channels.cache.get(result.id))
-                    
-                    //get callRoleId
-                    let callRoleId = await guild.roles.cache.find(role => role.name == result.id)
-                    callRoleId = callRoleId.id
-
-                    //creates new call chat
-                    await guild.channels.create(`${callChatNameStart}${newState.member.nickname ? newState.member.nickname : newState.member.displayName} call chat`, {
-                        type:'text',
-                        parent: '782340549733515316',
-                        topic: result.id,
-                        permissionOverwrites: [{
-                            id: '782340543526862914', //@diamond
-                            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }, {
-                            id: '782340543526862913', //@ruby
-                            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }, {
-                            id: '782340543526862912', //@esmerald
-                            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }, {
-                            id: '782340543526862911', //@gold
-                            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }, {
-                            id: '782340543526862910', //@silver
-                            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }, {
-                            id: '782340543526862909', //@bronze
-                            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }, {
-                            id: '791285917952245760', //@copper
-                            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }, {
-                            id: '782340543350308894', //@everyone
-                            deny: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }, {
-                            id: callRoleId, //@callRoleId
-                            allow: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY', 'EMBED_LINKS', 'ATTACH_FILES'],
-                        }, {
-                            id: '782340543526862915', //@mod
-                            allow: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'READ_MESSAGE_HISTORY'],
-                        }],
-                    })
-
-                    //add role to new user
-                    newState.member.roles.add(callRoleId)
-
-                })
-
-            } else if (newState.channel.parent == 782340549733515316) { //user joined a normal call
-
-                
-
-                //get callRoleId
-                let callRoleId = await guild.roles.cache.find(role => role.name == newState.channelID)
-                callRoleId = callRoleId.id
-
-                //add role to new user
-                newState.member.roles.add(callRoleId)
-
-            }
+            if (newState.channel?.parentId === categories.createCall) await createCall(newState.member)
+            else if (newState.channel?.parentId === categories.calls) await joinCall(newState.member, newState.channel)
+        } catch (err) {
+            console.error('dynamic-calls:', err)
         }
-
-        async function callExit() {
-
-            if (oldState.channel.parent != 782340549733515316) return
-
-            if (oldState.channel.members.size == 0) {    //last user exited the call
-
-                //delete call
-                await oldState.channel.delete()
-
-                //gets callChat
-                let callChat = await guild.channels.cache.find(c => c.topic === oldState.channelID)
-
-                //delete callChat
-                await callChat.delete()
-
-                //delete callChat role
-                await guild.roles.cache.find(role => role.name == oldState.channelID).delete()
-            
-            } else {        //user has left the call
-
-                //gets callChat role
-                let callRoleId = await guild.roles.cache.find(role => role.name == oldState.channelID)
-                callRoleId = callRoleId.id
-
-                //remove role from user
-                oldState.member.roles.remove(callRoleId)
-
-            }
-        }
-
-        async function callChange() {
-            await callExit()
-            callJoin()
-        }
-
-        if (oldState.channelID === undefined || oldState.channelID === null) return callJoin();
-        if (newState.channelID === null) return callExit();
-        if (oldState.channelID != undefined && newState.channelID != null && oldState.channelID != newState.channelID) return callChange();
-
     })
 }

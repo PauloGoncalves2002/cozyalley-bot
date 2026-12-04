@@ -14,6 +14,16 @@ data/hora no ícone do container → *Logs*, ou com `docker logs -f cozyalley-bo
 O bot corre num container Docker. As credenciais (`TOKEN` e `MONGO_URI`) são
 passadas como variáveis de ambiente e **nunca** ficam dentro da imagem nem do Git.
 
+## 0. Ativar os intents no Discord (obrigatório)
+
+No [Discord Developer Portal](https://discord.com/developers/applications) → a
+tua aplicação → *Bot* → *Privileged Gateway Intents*, liga:
+
+- **Server Members Intent** (entradas/saídas, questionário)
+- **Message Content Intent** (comandos `!`, XP, questionário, log de mensagens)
+
+Sem isto o bot não arranca (erro "Used disallowed intents").
+
 ## 1. Obter a imagem
 
 Sempre que fazes push para `main`/`master`, o GitHub Actions constrói a imagem

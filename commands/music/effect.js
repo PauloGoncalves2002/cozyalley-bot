@@ -1,39 +1,18 @@
-const distube = require('distube')
+const musicCommand = require('../../lib/musicCommand')
 
-module.exports = {
-    category: 'Music',
-    description: 'Turns on/off an effect on the audio',
-    aliases: [`efeito`],
-    callback: ({message, args, text, client}) => {
+const EFFECTS = ['3d', 'bassboost', 'echo', 'karaoke', 'nightcore', 'vaporwave']
 
-        if (!args[0]) return message.reply(' you need to spicfy the effect! List of effects: ["3d", "bassboost", "echo", "karaoke", "nightcore", "vaporwave"]')
-        
-        let filter
+module.exports = musicCommand({
+    description: `Turns an audio effect on/off (${EFFECTS.join(', ')}, or "off")`,
+    usage: '<effect | off>',
+    aliases: ['efeito', 'filter'],
+    run: ({ message, args, queue }) => {
+        const effect = args[0]?.toLowerCase()
+        if (effect === 'off') queue.filters.clear()
+        else if (!EFFECTS.includes(effect)) return message.reply(`That's not an effect! Effects: ${EFFECTS.join(', ')}`)
+        else if (queue.filters.has(effect)) queue.filters.remove(effect)
+        else queue.filters.add(effect)
 
-        switch (args[0]) {
-            case `3d`:
-                filter = client.distube.setFilter(message, '3d');
-                break;
-            case `bassboost`:
-                filter = client.distube.setFilter(message, 'bassboost');
-                break;
-            case `echo`:
-                filter = client.distube.setFilter(message, 'echo');
-                break;
-            case `karaoke`:
-                filter = client.distube.setFilter(message, 'karaoke');
-                break;
-            case `nightcore`:
-                filter = client.distube.setFilter(message, 'nightcore');
-                break;
-            case `vaporwave`:
-                filter = client.distube.setFilter(message, 'vaporwave');
-                break;
-            default:
-                return message.reply(' thats not an effect! List of effects: ["3d", "bassboost", "echo", "karaoke", "nightcore", "vaporwave"]')
-        }
-
-        message.channel.send("Current queue filter: " + (filter || "Off"));
-
-    }
-}
+        return message.channel.send(`Current queue filter: ${queue.filters.names.join(', ') || 'Off'}`)
+    },
+})

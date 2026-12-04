@@ -1,49 +1,34 @@
+const { EmbedBuilder } = require('discord.js')
+const { channels } = require('../../config')
+const { replyTemp } = require('../../lib/utils')
+
 module.exports = {
-    category: 'Misc',
-    description: 'Report a user',
-    callback: ({message, arguments, text, client}) => {
+    description: 'Reports a user to the mods',
+    usage: '<@user> <reason>',
+    run: async ({ message, args }) => {
+        const channel = message.guild.channels.cache.find((c) => c.name === channels.reportsName)
+        if (message.deletable) await message.delete()
 
-        const { MessageEmbed } = require("discord.js");
-        const { stripIndents } = require("common-tags");
-        const channel = message.guild.channels.cache.find(c => c.name === "⛔│reports-and-suggests")
+        const member = message.mentions.members.first()
+        if (!member) return replyTemp(message, 'User not found.')
+        if (member.user.bot) return replyTemp(message, "You can't report bots... lmao")
+        if (!args[1]) return replyTemp(message, 'You need to justify your report.')
+        if (!channel) return replyTemp(message, "I can't find the reports channel, sorry.")
 
-        // If the bot can delete the message, do so
-        if (message.deletable) message.delete();
-
-        // Either a mention or ID
-        let rMember = message.mentions.members.first();
-
-        // No person found
-        if (!rMember)
-            return message.channel.send("User not found")
-                .then(m => m.delete(5000));;
-
-        // The member has BAN_MEMBERS or is a bot
-        if (rMember.user.bot)
-            return message.channel.send("You can't report bots ... lmao")
-                .then(m => m.delete(5000));
-
-        // If there's no argument
-        if (!arguments[1])
-            return message.channel.send("You need to justify your report")
-                .then(m => m.delete(5000));
-
-        // No channel found
-        if (!channel)
-            return message.channel.send("I can't find the reports channel, sorry")
-                .then(m => m.delete(5000));
-
-        const embed = new MessageEmbed()
-            .setColor("#ff0000")
+        const embed = new EmbedBuilder()
+            .setColor('#ff0000')
             .setTimestamp()
-            .setFooter(message.guild.name, message.guild.iconURL)
-            .setDescription(stripIndents `**> Member:** ${rMember} (${rMember.user.id})
-    **> Reported by:** ${message.member}
-    **> Reported in:** ${message.channel}
-    **> Reason:** ${arguments.slice(1).join(" ")}`);
+            .setFooter({ text: message.guild.name, iconURL: message.guild.iconURL() ?? undefined })
+            .setDescription(
+                [
+                    `**> Member:** ${member} (${member.id})`,
+                    `**> Reported by:** ${message.member}`,
+                    `**> Reported in:** ${message.channel}`,
+                    `**> Reason:** ${args.slice(1).join(' ')}`,
+                ].join('\n'),
+            )
 
-        channel.send(embed);
-        return message.channel.send("Report send")
-            .then(m => m.delete(5000));
-    }
+        await channel.send({ embeds: [embed] })
+        return replyTemp(message, 'Report sent.')
+    },
 }

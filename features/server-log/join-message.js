@@ -1,43 +1,36 @@
-const { MessageEmbed } = require("discord.js");
-const userSchema = require('../../models/user-schema.js')
-//const { getInviter } = require('../getInviter.js')
+const { EmbedBuilder, Events } = require('discord.js')
+const User = require('../../models/user-schema')
+const { channels } = require('../../config')
 
 module.exports = (client) => {
+    client.on(Events.GuildMemberAdd, async (member) => {
+        const userDb = await User.findOne({ discordId: member.id })
+        const title = userDb ? 'A user has returned to CozyAlley' : 'A user has joined CozyAlley'
+        const footer = { text: member.guild.name, iconURL: member.guild.iconURL() ?? undefined }
 
-    client.on("guildMemberAdd", async (member) => {
-
-        //good news
-        const channel = member.guild.channels.cache.get('782340549268209676')
-
-        let userDB = await userSchema.findOne({
-            discordId: member.user.id
+        // Public "good news" channel
+        const publicEmbed = new EmbedBuilder()
+            .setTitle(title)
+            .setColor('#00ff00')
+            .setTimestamp()
+            .setFooter(footer)
+            .setThumbnail(member.user.displayAvatarURL())
+            .addFields({
+                name: member.user.tag,
+                value: userDb?.firstJoin
+                    ? `In CozyAlley since ${new Date(userDb.firstJoin).toLocaleDateString('en-GB')}`
+                    : 'Welcome!',
             })
+        await member.guild.channels.cache.get(channels.goodNews)?.send({ embeds: [publicEmbed] })
 
-        let inviter = 'error'//await getInviter(member)
-        inviter = client.users.cache.get(inviter)
-        
-        const joinEmbed = new MessageEmbed()
-            .setTitle(userDB ? `A user has returned to CozyAlley` : `A user has joined CozyAlley`)
-            .setTimestamp()
-            .setFooter(member.guild.name, member.guild.iconURL)
-            .addField(member.user.tag, userDB ? `In CozyAlley since ${new Date(userDB.firstJoin).toLocaleDateString("en-GB")}` :  `Invited by ${inviter ? inviter.tag : "error"}`, true)
+        // Joins & leaves log
+        const logEmbed = new EmbedBuilder()
+            .setTitle(title)
             .setColor('#00ff00')
-            .setThumbnail(member.user.avatarURL())
-
-        channel.send(joinEmbed);
-
-        //joins and leaves log
-        const channel2 = member.guild.channels.cache.get('795687642645790740')
-
-        const joinEmbed2 = new MessageEmbed()
-            .setTitle(userDB ? `A user has returned to CozyAlley` : `A user has joined CozyAlley`)
             .setTimestamp()
-            .setFooter(member.guild.name, member.guild.iconURL)
-            .addField(member.user.tag, member.user.id)
-            .addField(`Invited by ${inviter ? inviter.tag : 'error'}`, inviter ? inviter.id : 'error')
-            .setColor('#00ff00')
-            .setThumbnail(member.user.avatarURL())
-
-        channel2.send(joinEmbed2);
+            .setFooter(footer)
+            .setThumbnail(member.user.displayAvatarURL())
+            .addFields({ name: member.user.tag, value: member.id })
+        await member.guild.channels.cache.get(channels.joinsAndLeavesLog)?.send({ embeds: [logEmbed] })
     })
 }

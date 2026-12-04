@@ -1,10 +1,10 @@
+const { PermissionFlagsBits, Events } = require('discord.js')
+
 module.exports = {
-    category: 'Dev',
-    description: 'Simulates a left on the server',
-    aliases: ['simleft'],
-    requiredPermissions: ['ADMINISTRATOR'],
-    callback: ({message, args, text, client}) => {
-        client.emit('guildMemberRemove', message.member)
-        message.channel.send('Left successfully simulated!')
+    description: 'Simulates a leave on the server',
+    permissions: [PermissionFlagsBits.Administrator],
+    run: async ({ client, message }) => {
+        client.emit(Events.GuildMemberRemove, message.member)
+        return message.channel.send('Leave successfully simulated!')
     },
 }

@@ -1,25 +1,29 @@
-const { MessageEmbed } = require("discord.js");
-const randomPuppy = require("random-puppy");
+const { EmbedBuilder } = require('discord.js')
+const { color, memeSubreddits } = require('../../config')
 
 module.exports = {
-    name: "meme",
-    category: "fun",
-    description: "Sends a randown meme",
-    run: async({client, message, args}) => {
-        // In this array, 
-        // you can put the subreddits you want to grab memes from
-        const subReddits = ["dankmemes", "meme", 'okbuddyretard', 'comedyheaven', 'hmmm', 'shitposting', 'chadposting'];
-        // Grab a random property from the array
-        const random = subReddits[Math.floor(Math.random() * subReddits.length)];
+    description: 'Sends a random meme from Reddit',
+    run: async ({ message }) => {
+        const subreddit = memeSubreddits[Math.floor(Math.random() * memeSubreddits.length)]
 
-        // Get a random image from the subreddit page
-        const img = await randomPuppy(random);
-        const embed = new MessageEmbed()
-            .setColor("0xffb3eb")
-            .setImage(img)
-            .setTitle(`from /r/${random}`)
-            .setURL(`https://reddit.com/r/${random}`);
+        const res = await fetch(`https://www.reddit.com/r/${subreddit}/hot.json?limit=50`, {
+            headers: { 'User-Agent': 'cozyalley-bot/2.0' },
+        })
+        if (!res.ok) return message.reply(`Couldn't get a meme right now (Reddit answered ${res.status}).`)
 
-        message.channel.send(embed);
-    }
+        const posts = (await res.json()).data.children
+            .map((p) => p.data)
+            .filter((p) => !p.over_18 && !p.stickied && /\.(jpe?g|png|gif)$/i.test(p.url))
+        if (!posts.length) return message.reply("Couldn't find a meme, try again.")
+
+        const post = posts[Math.floor(Math.random() * posts.length)]
+        const embed = new EmbedBuilder()
+            .setColor(color)
+            .setTitle(post.title.slice(0, 256))
+            .setURL(`https://reddit.com${post.permalink}`)
+            .setImage(post.url)
+            .setFooter({ text: `from r/${subreddit}` })
+
+        return message.channel.send({ embeds: [embed] })
+    },
 }

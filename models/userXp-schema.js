@@ -5,7 +5,7 @@ let reqString = {
     required: true,
 }
 
-const userXpSchema = mongoose.Schema({
+const userXpSchema = new mongoose.Schema({
     discordId: reqString,               //discordID
     lastDaily: Date,                    //imp stuff
     dailyXp: Number, 

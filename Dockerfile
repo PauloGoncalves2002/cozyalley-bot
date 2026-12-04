@@ -1,11 +1,13 @@
-# discord.js v12 / @discordjs/opus 0.9 do not work reliably on the newest Node,
-# so pin a known-good LTS instead of node:latest.
-FROM node:18-bookworm
+FROM node:22-bookworm
 
 WORKDIR /usr/src/bot
 
-# Install dependencies first (cached layer). Build tools for @discordjs/opus
-# are already present in the full node image.
+# yt-dlp (used for music) needs Python and a JavaScript runtime for YouTube.
+# Node is already here, so tell yt-dlp to use it.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && echo "--js-runtimes node" > /etc/yt-dlp.conf
+
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
@@ -13,6 +15,5 @@ COPY . .
 
 ENV NODE_ENV=production
 
-# Secrets (TOKEN, MONGO_URI) are passed at runtime as environment variables,
-# never baked into the image.
+# Secrets (TOKEN, MONGO_URI) are passed at runtime as environment variables.
 CMD ["node", "index.js"]

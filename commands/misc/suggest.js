@@ -1,35 +1,25 @@
+const { EmbedBuilder } = require('discord.js')
+const { channels } = require('../../config')
+const { replyTemp } = require('../../lib/utils')
+
 module.exports = {
-    category: 'Misc',
-    description: 'Give a suggestion for the server',
-    aliases: ['suggestion','sugerir','sugestão','sugestao'],
-    callback: ({message, arguments, text, client}) => {
+    description: 'Gives a suggestion for the server',
+    usage: '<suggestion>',
+    aliases: ['suggestion', 'sugerir', 'sugestão', 'sugestao'],
+    run: async ({ message, text }) => {
+        const channel = message.guild.channels.cache.find((c) => c.name === channels.reportsName)
+        if (message.deletable) await message.delete()
 
-        const { MessageEmbed } = require("discord.js");
-        const { stripIndents } = require("common-tags");
-        const channel = message.guild.channels.cache.find(c => c.name === "⛔│reports-and-suggests")
+        if (!text) return replyTemp(message, 'Soo... what do you want to suggest?')
+        if (!channel) return replyTemp(message, "I can't find the suggestions channel, sorry.")
 
-        // If the bot can delete the message, do so
-        if (message.deletable) message.delete();
-
-        // If there's no argument
-        if (!arguments[0])
-            return message.channel.send("Soo... what do you want to suggest?")
-                .then(m => m.delete(5000));
-
-        // No channel found
-        if (!channel)
-            return message.channel.send("I can't find the suggests channel, sorry")
-                .then(m => m.delete(5000));
-
-        const embed = new MessageEmbed()
-            .setColor("#00ff00")
+        const embed = new EmbedBuilder()
+            .setColor('#00ff00')
             .setTimestamp()
-            .setFooter(message.guild.name, message.guild.iconURL)
-            .setDescription(stripIndents `**> Suggested by:** ${message.member}
-    **> What:** ${arguments.slice(0).join(" ")}`);
+            .setFooter({ text: message.guild.name, iconURL: message.guild.iconURL() ?? undefined })
+            .setDescription(`**> Suggested by:** ${message.member}\n**> What:** ${text}`)
 
-        channel.send(embed);
-        return message.channel.send("Suggestion sent")
-            .then(m => m.delete(5000));
-    }
+        await channel.send({ embeds: [embed] })
+        return replyTemp(message, 'Suggestion sent.')
+    },
 }

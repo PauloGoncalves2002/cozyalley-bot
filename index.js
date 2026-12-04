@@ -4,6 +4,21 @@ const DisTube = require('distube')
 
 require('dotenv').config()
 
+// Prefix every log line with a timestamp so `docker logs` / the Unraid log
+// viewer show when things happened.
+for (const level of ['log', 'info', 'warn', 'error']) {
+    const original = console[level].bind(console)
+    console[level] = (...args) => original(`[${new Date().toISOString()}] [${level.toUpperCase()}]`, ...args)
+}
+
+process.on('unhandledRejection', (err) => console.error('Unhandled promise rejection:', err))
+process.on('uncaughtException', (err) => {
+    console.error('Uncaught exception, exiting:', err)
+    process.exit(1) // Docker restarts the container
+})
+
+console.log('Starting bot...')
+
 const client = new DiscordJS.Client({
     // Use recommended partials for the built-in help menu
     partials: ['MESSAGE', 'REACTION']
@@ -12,6 +27,8 @@ const client = new DiscordJS.Client({
 client.distube = new DisTube(client, { searchSongs: false, emitNewSongOnly: true })
 
 client.on('ready', () => {
+    console.log(`Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
+
     // The client object is required as the first argument.
     // The second argument is the options object.
     // All properties of this object are optional.
@@ -80,6 +97,23 @@ client.on('ready', () => {
         // For more infomration view the "DATABASES" section
         // of this documentation.
         .setMongoPath(process.env.MONGO_URI)
+        .on('databaseConnected', (connection, state) => console.log(`MongoDB: ${state}`))
+})
+
+// Discord client diagnostics
+client.on('error', (err) => console.error('Discord client error:', err))
+client.on('warn', (info) => console.warn('Discord client warning:', info))
+client.on('shardDisconnect', (event) => console.warn(`Disconnected from Discord (code ${event.code})`))
+client.on('shardReconnecting', () => console.log('Reconnecting to Discord...'))
+client.on('shardResume', () => console.log('Reconnected to Discord'))
+client.on('guildCreate', (guild) => console.log(`Joined server: ${guild.name} (${guild.id})`))
+client.on('guildDelete', (guild) => console.log(`Left server: ${guild.name} (${guild.id})`))
+
+// Log every prefixed command that is used
+client.on('message', (message) => {
+    if (message.author.bot || !message.content.startsWith('!')) return
+    const where = message.guild ? `${message.guild.name} #${message.channel.name}` : 'DM'
+    console.log(`Command from ${message.author.tag} in ${where}: ${message.content.slice(0, 200)}`)
 })
 
 // DisTube event listeners
@@ -93,8 +127,16 @@ client.distube
     .on("playList", (message, queue, playlist, song) => message.channel.send(
         `Play \`${playlist.name}\` playlist (${playlist.songs.length} songs).\nRequested by: ${song.user}\nNow playing \`${song.name}\` - \`${song.formattedDuration}\`\n${status(queue)}`
     ))
+    .on("error", (message, err) => console.error('Music (DisTube) error:', err))
     .on("addList", (message, queue, playlist) => message.channel.send(
         `Added \`${playlist.name}\` playlist (${playlist.songs.length} songs) to queue\n${status(queue)}`
     ))
 
+if (!process.env.TOKEN) console.error('TOKEN environment variable is not set!')
+if (!process.env.MONGO_URI) console.warn('MONGO_URI environment variable is not set - database features will not work')
+
 client.login(process.env.TOKEN)
+    .catch((err) => {
+        console.error('Failed to log in to Discord:', err.message)
+        process.exit(1)
+    })

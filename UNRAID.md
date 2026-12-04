@@ -1,5 +1,16 @@
 # Correr o CozyAlley Bot no Unraid
 
+## Como funciona a atualização automática
+
+1. Fazes push para o branch `main` no GitHub.
+2. O GitHub Actions constrói a imagem nova e publica-a em
+   `ghcr.io/paulogoncalves2002/cozyalley-bot:latest` (~2-3 min).
+3. O **Watchtower**, a correr no Unraid, verifica a cada 5 minutos, descarrega a
+   imagem nova e reinicia o bot.
+
+Os logs do bot (arranque, login, MongoDB, comandos usados, erros) aparecem com
+data/hora no ícone do container → *Logs*, ou com `docker logs -f cozyalley-bot`.
+
 O bot corre num container Docker. As credenciais (`TOKEN` e `MONGO_URI`) são
 passadas como variáveis de ambiente e **nunca** ficam dentro da imagem nem do Git.
 
@@ -65,3 +76,25 @@ cd /mnt/user/appdata/cozyalley-bot && docker build -t cozyalley-bot .
 ```bash
 docker run -d --name cozyalley-bot --restart unless-stopped -e TOKEN=... -e MONGO_URI=... cozyalley-bot
 ```
+
+## 3. Atualização automática com Watchtower
+
+Se usaste o `docker-compose.yml` (opção 2b) o Watchtower já vem incluído.
+
+Se criaste o bot pelo separador Docker (opção 2a):
+
+1. No container `cozyalley-bot` → *Edit* → *Add another Path, Port, Variable,
+   Label or Device* → **Label**: Key `com.centurylinklabs.watchtower.enable`,
+   Value `true`.
+2. Cria o Watchtower no terminal do Unraid:
+
+   ```bash
+   docker run -d --name watchtower --restart unless-stopped -v /var/run/docker.sock:/var/run/docker.sock -e WATCHTOWER_LABEL_ENABLE=true -e WATCHTOWER_POLL_INTERVAL=300 -e WATCHTOWER_CLEANUP=true nickfedor/watchtower:latest
+   ```
+
+**Importante:** o mais simples é tornar o pacote GHCR público (ver passo 1).
+Se o deixares privado, o Watchtower precisa das credenciais do `docker login`,
+e no Unraid o `/root` é apagado a cada reboot.
+
+A opção 2c (build local) **não** se atualiza sozinha: aí terias de fazer
+`git pull` e `docker build` outra vez.

@@ -1,11 +1,9 @@
-const distube = require('distube')
+const musicCommand = require('../../lib/musicCommand')
 
-module.exports = {
-    category: 'Music',
-    description: 'Shuffles teh queue',
-    callback: ({message, args, text, client}) => {
-
-        client.distube.shuffle(message, args[0]);
-
-    }
-}
+module.exports = musicCommand({
+    description: 'Shuffles the queue',
+    run: async ({ message, queue }) => {
+        await queue.shuffle()
+        return message.react('🔀')
+    },
+})

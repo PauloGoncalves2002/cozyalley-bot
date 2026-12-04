@@ -1,9 +1,7 @@
+const { ActivityType, Events } = require('discord.js')
+
 module.exports = (client) => {
-    client.user.setPresence({
-        status:'online',
-        activity: {
-            name: 'cozyalley.net',
-            type: 'WATCHING'
-        }
+    client.once(Events.ClientReady, () => {
+        client.user.setPresence({ status: 'online', activities: [{ name: 'cozyalley.net', type: ActivityType.Watching }] })
     })
 }

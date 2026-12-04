@@ -1,34 +1,28 @@
-const { MessageEmbed } = require("discord.js");
+const { EmbedBuilder, Events } = require('discord.js')
+const { channels } = require('../../config')
 
 module.exports = (client) => {
+    client.on(Events.GuildMemberRemove, async (member) => {
+        const footer = { text: member.guild.name, iconURL: member.guild.iconURL() ?? undefined }
 
-    client.on("guildMemberRemove", (member) => {
-
-        //bad news
-        const channel = member.guild.channels.cache.get('782340549268209677')
-
-        const exitEmbed = new MessageEmbed()
-            .setTitle(`A user has left CozyAlley`)
+        // Public "bad news" channel
+        const publicEmbed = new EmbedBuilder()
+            .setTitle('A user has left CozyAlley')
+            .setColor('#ff0000')
             .setTimestamp()
-            .setFooter(member.guild.name, member.guild.iconURL)
+            .setFooter(footer)
+            .setThumbnail(member.user.displayAvatarURL())
             .setDescription(member.user.tag)
+        await member.guild.channels.cache.get(channels.badNews)?.send({ embeds: [publicEmbed] })
+
+        // Joins & leaves log
+        const logEmbed = new EmbedBuilder()
+            .setTitle('A user has left CozyAlley')
             .setColor('#ff0000')
-            .setThumbnail(member.user.avatarURL())
-
-        channel.send(exitEmbed);
-
-        //joins and leaves log
-        const channel2 = member.guild.channels.cache.get('795687642645790740')
-
-        const exitEmbed2 = new MessageEmbed()
-            .setTitle(`A user has left CozyAlley`)
             .setTimestamp()
-            .setFooter(member.guild.name, member.guild.iconURL)
-            .addField(member.user.tag, member.user.id, true)
-            .setColor('#ff0000')
-            .setThumbnail(member.user.avatarURL())
-
-        channel2.send(exitEmbed2);
-
+            .setFooter(footer)
+            .setThumbnail(member.user.displayAvatarURL())
+            .addFields({ name: member.user.tag, value: member.id })
+        await member.guild.channels.cache.get(channels.joinsAndLeavesLog)?.send({ embeds: [logEmbed] })
     })
 }

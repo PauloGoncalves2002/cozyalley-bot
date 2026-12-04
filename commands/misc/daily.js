@@ -1,48 +1,20 @@
-const { MessageEmbed } = require("discord.js");
+const UserXp = require('../../models/userXp-schema')
+const { getOrCreateUserXp } = require('../../lib/xp')
+const { msToTime } = require('../../lib/utils')
 
-const userXpSchema = require('../../models/userXp-schema.js')
+const ONE_DAY = 86_400_000
+const DAILY_XP = 100
 
 module.exports = {
-    category: 'Misc',
     description: 'Get your daily xp',
     aliases: ['dly', 'daili', 'dayly', 'dayli'],
-    cooldown: '1d',
-    callback: async ({message, args, text, client}) => {
+    run: async ({ message }) => {
+        const userXp = await getOrCreateUserXp(message.author.id)
 
-        //get userXp
-        let userXp = await userXpSchema.findOne({
-            discordId: message.author.id
-        })
-        
-        // if !userXp create one
-        if (!userXp) {
-            const user = {
-                discordId: message.author.id
-            }
-        
-            await new userXpSchema(user).save()
+        const waitMs = userXp.lastDaily ? ONE_DAY - (Date.now() - userXp.lastDaily) : 0
+        if (waitMs > 0) return message.reply(`You already got your daily xp. Come back in ${msToTime(waitMs)}.`)
 
-            userXp = await userXpSchema.findOne({
-                discordId: message.author.id
-            })
-        }
-
-        // if (userXp.lastDaily) {
-        //     if (Math.abs(Date.now() - userDb.firstJoin) < 604800000) return message.reply(`please wait more ${} to use this command again`)
-        // }
-
-        //add xp
-        await userXpSchema.updateOne(
-            {
-              discordId: message.author.id,
-            },
-            {
-                dailyXp: (userXp.dailyXp ? userXp.dailyXp : 0) + 100,
-                lastDaily: Date(),
-            }
-        )
-
-        //send msg
-        message.reply(`added 100 xp!`)
-    }
+        await UserXp.updateOne({ discordId: message.author.id }, { $inc: { dailyXp: DAILY_XP }, lastDaily: new Date() })
+        return message.reply(`Added ${DAILY_XP} xp!`)
+    },
 }

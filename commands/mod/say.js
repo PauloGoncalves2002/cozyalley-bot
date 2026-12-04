@@ -1,15 +1,13 @@
-module.exports = {
-    category: 'Mod',
-    description: 'Says something as the bot',
-    requiredPermissions: ['ADMINISTRATOR'],
-    callback: ({message, args, text, client}) => {
-        if (args.length == 0)
-            return message.reply("Nothing to say?").then(msg => {
-                    msg.delete({ timeout: 5000 })
-                })
-                .catch(console.error);
+const { PermissionFlagsBits } = require('discord.js')
+const { replyTemp } = require('../../lib/utils')
 
-        message.channel.send(args.join(" "));
-        message.delete();
-    }
+module.exports = {
+    description: 'Says something as the bot',
+    usage: '<text>',
+    permissions: [PermissionFlagsBits.Administrator],
+    run: async ({ message, text }) => {
+        if (!text) return replyTemp(message, 'Nothing to say?')
+        await message.channel.send(text)
+        return message.delete().catch(() => {})
+    },
 }

@@ -1,26 +1,14 @@
-const distube = require('distube')
+const musicCommand = require('../../lib/musicCommand')
 
-module.exports = {
-    category: 'Music',
-    description: 'Seeks into a timestamp on the audio (in milliseconds)',
-    callback: ({message, args, text, client}) => {
+module.exports = musicCommand({
+    description: 'Goes to a time in the current song (in seconds)',
+    usage: '<seconds>',
+    run: async ({ message, args, queue }) => {
+        const seconds = Number(args[0])
+        if (!args[0] || Number.isNaN(seconds) || seconds < 0) return message.reply(`"${args[0] ?? ''}" is not a valid number!`)
+        if (seconds > queue.songs[0].duration) return message.reply(`The song does not have ${seconds} seconds!`)
 
-        //nan
-        function isNumber(n) { return !isNaN(parseFloat(n)) && !isNaN(n - 0) }
-        if (!isNumber(args[0])) return message.reply(`"${args[0]}" is not a number!`)
-
-        //time to ms
-        let ms = args[0] * 1000
-
-        //time < music time
-        let queue = client.distube.getQueue(message);
-        let song = queue.songs[0]
-        songTime = song.duration
-
-        if (args[0] > songTime) return message.reply(`The song does not have ${args[0]} seconds!`)
-
-        //seek
-        client.distube.seek(message, ms);
-        message.channel.send(`Skiped to ${args[0]} seconds!`)
-    }
-}
+        await queue.seek(seconds)
+        return message.channel.send(`Skipped to ${seconds} seconds!`)
+    },
+})

@@ -1,20 +1,21 @@
-module.exports = (client, instance) => {
+const { EmbedBuilder, Events } = require('discord.js')
+const { channels } = require('../../config')
 
-    const { MessageEmbed } = require("discord.js");
+module.exports = (client) => {
+    client.on(Events.MessageCreate, (message) => {
+        if (message.author.bot || !message.guild || !message.content) return
 
-    client.on('message', (message) => {
+        const logChannel = message.guild.channels.cache.get(channels.messagesLog)
+        if (!logChannel) return
 
-        if (message.author.bot == true) return;
-        if (!message.guild) return;
-        if (message.content == '') return;
+        const embed = new EmbedBuilder()
+            .addFields(
+                { name: 'From:', value: `${message.author} (${message.author.id})` },
+                { name: 'Where:', value: `${message.channel}` },
+                { name: 'What:', value: message.content.slice(0, 1024) },
+            )
+            .setTimestamp(message.createdAt)
 
-        const channel = message.guild.channels.cache.get('782340550141280312')
-
-        const embed = new MessageEmbed()
-            .addField("From:", `${message.author} (${message.author.id})`)
-            .addField("Where:", message.channel)
-            .addField("When:", message.createdAt)
-            .addField("What:", message.content)
-        channel.send(embed);
+        logChannel.send({ embeds: [embed] }).catch((err) => console.error('messages-log:', err.message))
     })
 }

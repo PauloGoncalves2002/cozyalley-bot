@@ -1,0 +1,25 @@
+services:
+  cozyalley-bot:
+    image: ghcr.io/paulogoncalves2002/cozyalley-bot:latest
+    container_name: cozyalley-bot
+    restart: unless-stopped
+    env_file: .env   # TOKEN=... and MONGO_URI=...
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # Pulls the new image and restarts the bot whenever GitHub publishes one.
+  watchtower:
+    image: nickfedor/watchtower:latest
+    container_name: watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WATCHTOWER_LABEL_ENABLE=true   # only touch containers with the label above
+      - WATCHTOWER_POLL_INTERVAL=300   # check every 5 minutes
+      - WATCHTOWER_CLEANUP=true        # delete old images

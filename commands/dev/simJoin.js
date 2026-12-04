@@ -1,10 +1,10 @@
+const { PermissionFlagsBits, Events } = require('discord.js')
+
 module.exports = {
-    category: 'Dev',
     description: 'Simulates a join on the server',
-    aliases: ['simjoin'],
-    requiredPermissions: ['ADMINISTRATOR'],
-    callback: ({message, args, text, client}) => {
-        client.emit('guildMemberAdd', message.member)
-        message.channel.send('Join successfully simulated!')
+    permissions: [PermissionFlagsBits.Administrator],
+    run: async ({ client, message }) => {
+        client.emit(Events.GuildMemberAdd, message.member)
+        return message.channel.send('Join successfully simulated!')
     },
 }

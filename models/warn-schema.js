@@ -5,7 +5,7 @@ let reqString = {
     required: true,
 }
 
-const warnSchema = mongoose.Schema({
+const warnSchema = new mongoose.Schema({
     discordId: reqString,
     warnedBy: String,
     reason: String,

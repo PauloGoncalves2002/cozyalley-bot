@@ -1,13 +1,19 @@
-FROM node:latest
+FROM node:22-bookworm
 
-# Create the bot's directory
-RUN mkdir -p /usr/src/bot
 WORKDIR /usr/src/bot
 
-COPY package.json /usr/src/bot
-RUN npm install
+# yt-dlp (used for music) needs Python and a JavaScript runtime for YouTube.
+# Node is already here, so tell yt-dlp to use it.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && echo "--js-runtimes node" > /etc/yt-dlp.conf
 
-COPY . /usr/src/bot
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
-# Start the bot.
+COPY . .
+
+ENV NODE_ENV=production
+
+# Secrets (TOKEN, MONGO_URI) are passed at runtime as environment variables.
 CMD ["node", "index.js"]

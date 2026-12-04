@@ -1,11 +1,9 @@
-const distube = require('distube')
+const musicCommand = require('../../lib/musicCommand')
 
-module.exports = {
-    category: 'Music',
-    description: 'Resumes the audio',
-    callback: ({message, args, text, client}) => {
-
-        client.distube.resume(message);
-
-    }
-}
+module.exports = musicCommand({
+    description: 'Resumes the music',
+    run: async ({ message, queue }) => {
+        await queue.resume()
+        return message.react('▶️')
+    },
+})

@@ -1,52 +1,33 @@
 module.exports = {
-    category: 'Call',
     description: 'Sets a user limit on the call',
+    usage: '<number | auto | remove>',
     aliases: ['setlimit', 'setcalllimit'],
-    callback: ({ message, args }) => {
+    run: async ({ message, args }) => {
+        const voiceChannel = message.member.voice.channel
+        if (!voiceChannel) return message.reply('You need to be on a voice call to use this command.')
 
-        let voiceChannel = message.member.voice.channel
-        
-        //if user is not in call return
-        if (voiceChannel === null) {
-            return message.reply(" you need to be on a voice call to use this command.")
+        const arg = args[0]?.toLowerCase()
+        if (!arg) return message.reply('You need to specify the new user limit.')
+
+        if (arg === '0' || arg === 'remove') {
+            if (voiceChannel.userLimit === 0) return message.reply(`${voiceChannel} already doesn't have a user limit.`)
+            await voiceChannel.setUserLimit(0)
+            return message.channel.send(`${message.member} removed ${voiceChannel}'s user limit.`)
         }
 
-        //if user has no args
-        if (!args[0]) {
-            return message.reply(" you need to specify the new user limit.")
+        if (arg === 'auto' || arg === 'automatic') {
+            const size = voiceChannel.members.size
+            if (size === 1) return message.reply("You can't set the limit to 1.")
+            await voiceChannel.setUserLimit(size)
+            return message.channel.send(`${message.member} has set ${voiceChannel}'s user limit to auto (${size} users at the time).`)
         }
 
-        //if user sets limit to 1
-        if (args[0] == 1) {
-            return message.reply(" you can't set the limit to 1.")
-        }
+        const limit = Number.parseInt(arg, 10)
+        if (!Number.isInteger(limit) || limit < 0 || limit > 99) return message.reply('Please use a number between 2 and 99.')
+        if (limit === 1) return message.reply("You can't set the limit to 1.")
+        if (limit === voiceChannel.userLimit) return message.reply("That's already the user limit.")
 
-        //if user sets limit to 0
-        if (args[0] == 0 || args[0] == 'remove') {
-            if (voiceChannel.userLimit == 0) {
-                return message.reply(`${voiceChannel} already doesn't have a user's limit.`)
-            } else {
-                    voiceChannel.setUserLimit(0);
-                    return message.channel.send(`${message.member} removed ${message.member.voice.channel} user's limit.`);
-            }
-        }
-
-        //if user sets the same limit
-        if (args[0] == voiceChannel.userLimit) {
-            return message.reply(" that's already the user's limit.")
-        }
-
-        //if user sets the limit to auto
-        if (args[0] == 'auto' || args[0] == 'automatic') {
-            if (voiceChannel.members.size == 1) {
-                return message.reply(" you can't set the limit to 1.")
-            }
-            voiceChannel.setUserLimit(voiceChannel.members.size);
-            return message.channel.send(`${message.member} has set ${message.member.voice.channel} user's limit to auto (${voiceChannel.members.size} users at the time).`);
-        }
-
-        voiceChannel.setUserLimit(args[0]);
-        message.channel.send(`${message.member} has set the user's limit of the call to ${args[0]}.`);
-
-    }
+        await voiceChannel.setUserLimit(limit)
+        return message.channel.send(`${message.member} has set the user limit of the call to ${limit}.`)
+    },
 }

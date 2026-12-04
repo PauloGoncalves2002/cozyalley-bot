@@ -1,16 +1,20 @@
-//log when someone creates an invite 
-module.exports = (client, instance) => {
-    client.on('inviteCreate', (invite) => {
+const { EmbedBuilder, Events } = require('discord.js')
+const { channels } = require('../../config')
 
-        const { MessageEmbed } = require("discord.js");
-        const channel = invite.guild.channels.cache.get('782340550141280314')
+// Logs when someone creates an invite
+module.exports = (client) => {
+    client.on(Events.InviteCreate, (invite) => {
+        const logChannel = invite.guild?.channels.cache.get(channels.inviteLog)
+        if (!logChannel) return
 
-        const embed = new MessageEmbed()
-            .addField("Who:", `${invite.inviter.username}${invite.inviter.discriminator} (${invite.inviter.id})`)
-            .addField("InviteCode:", invite.code)
-            .addField("When:", Date())
-            .addField("Where:", invite.channel.name)
-        channel.send(embed);
+        const embed = new EmbedBuilder()
+            .addFields(
+                { name: 'Who:', value: invite.inviter ? `${invite.inviter.tag} (${invite.inviter.id})` : 'unknown' },
+                { name: 'Invite code:', value: invite.code },
+                { name: 'Where:', value: invite.channel?.name ?? 'unknown' },
+            )
+            .setTimestamp()
 
-    });
+        logChannel.send({ embeds: [embed] }).catch((err) => console.error('invite-log:', err.message))
+    })
 }

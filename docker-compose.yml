@@ -1,0 +1,8 @@
+services:
+  cozyalley-bot:
+    image: ghcr.io/paulogoncalves2002/cozyalley-bot:latest
+    # Or build locally on the server instead of pulling:
+    # build: .
+    container_name: cozyalley-bot
+    restart: unless-stopped
+    env_file: .env   # TOKEN=... and MONGO_URI=...

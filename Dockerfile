@@ -1,13 +1,18 @@
-FROM node:latest
+# discord.js v12 / @discordjs/opus 0.9 do not work reliably on the newest Node,
+# so pin a known-good LTS instead of node:latest.
+FROM node:18-bookworm
 
-# Create the bot's directory
-RUN mkdir -p /usr/src/bot
 WORKDIR /usr/src/bot
 
-COPY package.json /usr/src/bot
-RUN npm install
+# Install dependencies first (cached layer). Build tools for @discordjs/opus
+# are already present in the full node image.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
-COPY . /usr/src/bot
+COPY . .
 
-# Start the bot.
+ENV NODE_ENV=production
+
+# Secrets (TOKEN, MONGO_URI) are passed at runtime as environment variables,
+# never baked into the image.
 CMD ["node", "index.js"]

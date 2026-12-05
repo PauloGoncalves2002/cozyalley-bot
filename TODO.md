@@ -14,8 +14,8 @@
       definido. Implementar ou remover.
 - [ ] **Linktr.ee** – aparece no `!about` mas não há forma de o definir
       (pergunta no questionário ou comando `!linktree`).
-- [ ] **Canal "Interesting-stuff"** – não tem ID em `config.js` (`xpChannels`),
-      por isso a estatística fica sempre a 0. Adicionar o ID ou remover.
+- [x] **Canal "Interesting-stuff"** – ID adicionado ao `config.js` (as mensagens
+      contavam como "Others"; o histórico antigo não é corrigido).
 - [ ] **Campo `plus`** no `user-schema` – não é usado. Remover ou dar-lhe uso.
 - [ ] **Comando de admin para ver XP** (o antigo `!xp` foi apagado).
 
@@ -44,7 +44,7 @@
 
 ## Verificar com acesso ao servidor/BD
 
-- [ ] Confirmar que todos os IDs em `config.js` ainda existem no Discord.
+- [x] Confirmar que todos os IDs em `config.js` ainda existem no Discord (todos OK).
 - [ ] Ver na BD quantos utilizadores têm `invitedById: 'error'` (dados antigos)
       e limpar.
 - [ ] Ver `docker logs cozyalley-bot` à procura de erros recorrentes.

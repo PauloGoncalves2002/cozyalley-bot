@@ -83,6 +83,7 @@ module.exports = {
         '808363098368639076': { key: 'promotion' },
         '832527123285671966': { key: 'money' },
         '832527893334720552': { key: 'cars' },
+        '845204563338592267': { key: 'interesting' },
     },
     thematicXp: 20,
     callChatXp: 2,

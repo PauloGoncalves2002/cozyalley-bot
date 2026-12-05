@@ -5,3 +5,4 @@ npm-debug.log
 imp-stuff.txt
 .git
 .github
+.env.*

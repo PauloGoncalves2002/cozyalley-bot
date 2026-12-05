@@ -58,7 +58,7 @@ client.on(Events.ShardResume, () => console.log('Reconnected to Discord'))
 client.on(Events.GuildCreate, (guild) => console.log(`Joined server: ${guild.name} (${guild.id})`))
 client.on(Events.GuildDelete, (guild) => console.log(`Left server: ${guild.name} (${guild.id})`))
 
-mongoose.connection.on('connected', () => console.log('MongoDB: connected'))
+mongoose.connection.on('connected', () => console.log(`MongoDB: connected (database "${mongoose.connection.name}")`))
 mongoose.connection.on('disconnected', () => console.warn('MongoDB: disconnected'))
 mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message))
 

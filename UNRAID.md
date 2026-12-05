@@ -103,6 +103,14 @@ variável `BOT_MODE`. Cada um usa o seu próprio `TOKEN` e `MONGO_URI`.
 | Estado | "Watching cozyalley.net" | ausente, "Playing DEV mode" |
 
 Assim o bot de dev pode estar no mesmo servidor sem os membros darem por ele.
+Em dev, os anúncios do `?award`/`?warn` e os logs de `?ban`/`?kick` aparecem no
+canal onde o comando foi usado, nunca nos canais públicos.
+
+**Base de dados do dev:** pode usar o mesmo cluster do principal, mas com outro
+nome de base de dados no fim do `MONGO_URI` (ex.: `.../CozyAlleyBotDev?retryWrites=...`
+em vez de `.../CozyAlleyBot?...`). Não uses a mesma base de dados: comandos como
+`?daily`, `?award` ou `?warn` alterariam os dados reais. Nos logs aparece
+`MongoDB: connected (database "...")` para confirmares qual está a ser usada.
 
 Cada opção pode ser mudada com uma variável, para testar uma funcionalidade no
 dev: `PREFIX`, `ADMINS_ONLY`, `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`

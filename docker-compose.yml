@@ -3,7 +3,26 @@ services:
     image: ghcr.io/paulogoncalves2002/cozyalley-bot:latest
     container_name: cozyalley-bot
     restart: unless-stopped
-    env_file: .env   # TOKEN=... and MONGO_URI=...
+    env_file: .env   # TOKEN=... and MONGO_URI=... of the main bot
+    environment:
+      - BOT_MODE=main
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # Test bot: prefix "?", only answers admins, no survey/dynamic calls/logs/XP.
+  # Remove this service if you don't run a dev bot.
+  cozyalley-bot-dev:
+    image: ghcr.io/paulogoncalves2002/cozyalley-bot:latest
+    container_name: cozyalley-bot-dev
+    restart: unless-stopped
+    env_file: .env.dev   # TOKEN=... and MONGO_URI=... of the dev bot
+    environment:
+      - BOT_MODE=dev
     labels:
       - com.centurylinklabs.watchtower.enable=true
     logging:

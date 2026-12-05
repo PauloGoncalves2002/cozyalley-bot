@@ -1,6 +1,33 @@
 // All server-specific IDs and settings live here, so they can be changed in one place.
+
+// BOT_MODE=main (default) is the real bot. BOT_MODE=dev is a test bot that can live in the
+// same server without bothering anyone: different prefix, only answers administrators and
+// leaves out every feature that posts to channels, creates channels or changes roles.
+const mode = process.env.BOT_MODE === 'dev' ? 'dev' : 'main'
+const isDev = mode === 'dev'
+
+/** Reads a true/false environment variable, falling back to `fallback` when unset. */
+function flag(name, fallback) {
+    const value = process.env[name]?.trim().toLowerCase()
+    if (value === undefined || value === '') return fallback
+    return ['1', 'true', 'yes', 'on'].includes(value)
+}
+
 module.exports = {
-    prefix: '!',
+    mode,
+    isDev,
+    prefix: process.env.PREFIX?.trim() || (isDev ? '?' : '!'),
+    // In dev, only members with Administrator can use commands (ADMINS_ONLY=false to allow everyone).
+    adminsOnly: flag('ADMINS_ONLY', isDev),
+
+    // Feature folders/files in ./features that can be switched off. Each can be
+    // overridden with an environment variable, e.g. DYNAMIC_CALLS=false.
+    features: {
+        'dynamic-calls': flag('DYNAMIC_CALLS', !isDev), // creates/deletes calls, chats and roles
+        survey: flag('SURVEY', !isDev), // welcome survey channels for new members
+        'server-log': flag('SERVER_LOG', !isDev), // join/leave news and message/call/invite logs
+        xp: flag('XP', !isDev), // chat and call XP
+    },
     color: 0xffb3eb,
 
     channels: {
@@ -56,6 +83,7 @@ module.exports = {
         '808363098368639076': { key: 'promotion' },
         '832527123285671966': { key: 'money' },
         '832527893334720552': { key: 'cars' },
+        '845204563338592267': { key: 'interesting' },
     },
     thematicXp: 20,
     callChatXp: 2,

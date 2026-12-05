@@ -87,6 +87,42 @@ cd /mnt/user/appdata/cozyalley-bot && docker build -t cozyalley-bot .
 docker run -d --name cozyalley-bot --restart unless-stopped -e TOKEN=... -e MONGO_URI=... cozyalley-bot
 ```
 
+## 2d. Bot de testes (dev) ao lado do bot principal
+
+O mesmo código corre como bot principal ou como bot de testes, consoante a
+variável `BOT_MODE`. Cada um usa o seu próprio `TOKEN` e `MONGO_URI`.
+
+| | `BOT_MODE=main` (por omissão) | `BOT_MODE=dev` |
+|---|---|---|
+| Prefixo | `!` | `?` |
+| Quem pode usar comandos | todos | só administradores (os outros são ignorados em silêncio) |
+| Chamadas dinâmicas | ligadas | desligadas |
+| Questionário de boas-vindas | ligado | desligado |
+| Logs e mensagens de entrada/saída | ligados | desligados |
+| XP de chat e chamada | ligado | desligado |
+| Estado | "Watching cozyalley.net" | ausente, "Playing DEV mode" |
+
+Assim o bot de dev pode estar no mesmo servidor sem os membros darem por ele.
+Em dev, os anúncios do `?award`/`?warn` e os logs de `?ban`/`?kick` aparecem no
+canal onde o comando foi usado, nunca nos canais públicos.
+
+**Base de dados do dev:** pode usar o mesmo cluster do principal, mas com outro
+nome de base de dados no fim do `MONGO_URI` (ex.: `.../CozyAlleyBotDev?retryWrites=...`
+em vez de `.../CozyAlleyBot?...`). Não uses a mesma base de dados: comandos como
+`?daily`, `?award` ou `?warn` alterariam os dados reais. Nos logs aparece
+`MongoDB: connected (database "...")` para confirmares qual está a ser usada.
+
+Cada opção pode ser mudada com uma variável, para testar uma funcionalidade no
+dev: `PREFIX`, `ADMINS_ONLY`, `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`
+(valores `true`/`false`). Ex.: `SURVEY=true` liga o questionário no dev.
+Cuidado: ligar uma funcionalidade no dev com o principal também ligado faz as
+duas correrem ao mesmo tempo (ex.: dois questionários para o mesmo membro).
+
+- **Compose (2b):** o `docker-compose.yml` já tem o serviço `cozyalley-bot-dev`;
+  cria também um `.env.dev` no stack com o `TOKEN` e `MONGO_URI` do bot de dev.
+- **Separador Docker (2a):** cria um segundo container `cozyalley-bot-dev` com a
+  mesma imagem e as variáveis `TOKEN`, `MONGO_URI` (do dev) e `BOT_MODE` = `dev`.
+
 ## 3. Atualização automática com Watchtower
 
 Se usaste o `docker-compose.yml` (opção 2b) o Watchtower já vem incluído.

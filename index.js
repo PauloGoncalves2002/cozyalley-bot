@@ -5,6 +5,7 @@ const mongoose = require('mongoose')
 const { Client, GatewayIntentBits, Events } = require('discord.js')
 const { loadCommands, loadFeatures } = require('./lib/loader')
 const { createDisTube } = require('./lib/music')
+const config = require('./config')
 
 // Prefix every log line with a timestamp so the container logs show when things happened.
 for (const level of ['log', 'info', 'warn', 'error']) {
@@ -24,7 +25,7 @@ if (!TOKEN) {
     process.exit(1)
 }
 
-console.log('Starting bot...')
+console.log(`Starting bot in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)
 
 const client = new Client({
     intents: [
@@ -40,8 +41,11 @@ const client = new Client({
 client.commands = loadCommands(path.join(__dirname, 'commands'))
 client.distube = createDisTube(client)
 require('./lib/commandHandler')(client)
-const featureCount = loadFeatures(path.join(__dirname, 'features'), client)
-console.log(`Loaded ${new Set(client.commands.values()).size} commands and ${featureCount} features`)
+const features = loadFeatures(path.join(__dirname, 'features'), client, config.features)
+console.log(`Loaded ${new Set(client.commands.values()).size} commands`)
+console.log(`Features on: ${features.enabled.join(', ') || 'none'}`)
+if (features.disabled.length) console.log(`Features off: ${features.disabled.join(', ')}`)
+if (config.adminsOnly) console.log('Commands are restricted to administrators')
 
 client.once(Events.ClientReady, () => {
     console.log(`Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
@@ -54,7 +58,7 @@ client.on(Events.ShardResume, () => console.log('Reconnected to Discord'))
 client.on(Events.GuildCreate, (guild) => console.log(`Joined server: ${guild.name} (${guild.id})`))
 client.on(Events.GuildDelete, (guild) => console.log(`Left server: ${guild.name} (${guild.id})`))
 
-mongoose.connection.on('connected', () => console.log('MongoDB: connected'))
+mongoose.connection.on('connected', () => console.log(`MongoDB: connected (database "${mongoose.connection.name}")`))
 mongoose.connection.on('disconnected', () => console.warn('MongoDB: disconnected'))
 mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message))
 

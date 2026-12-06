@@ -27,6 +27,7 @@ module.exports = {
         survey: flag('SURVEY', !isDev), // welcome survey channels for new members
         'server-log': flag('SERVER_LOG', !isDev), // join/leave news and message/call/invite logs
         xp: flag('XP', !isDev), // chat and call XP
+        'activity-log': flag('ACTIVITY_LOG', true), // writes members, messages, voice etc. to the console logs
     },
     color: 0xffb3eb,
 

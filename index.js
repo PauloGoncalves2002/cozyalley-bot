@@ -32,6 +32,14 @@ process.on('uncaughtException', (err) => {
     exitAfterReporting(1)
 })
 
+// docker stop / Ctrl+C: say so in the logs and save the last lines before exiting
+for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.once(signal, () => {
+        console.log(`Stopping (${signal})...`)
+        exitAfterReporting(0)
+    })
+}
+
 const { TOKEN, MONGO_URI } = process.env
 if (!TOKEN) {
     console.error('TOKEN environment variable is not set!')
@@ -46,6 +54,7 @@ const client = new Client({
         GatewayIntentBits.MessageContent, // privileged: prefix commands, XP, survey, message log
         GatewayIntentBits.GuildVoiceStates,
         GatewayIntentBits.GuildInvites,
+        GatewayIntentBits.GuildModeration, // ban/unban events for the activity log
     ],
 })
 
@@ -61,12 +70,15 @@ client.on(Events.Error, (err) => console.error('Discord client error:', err))
 client.on(Events.Warn, (info) => console.warn('Discord client warning:', info))
 client.on(Events.ShardDisconnect, (event) => console.warn(`Disconnected from Discord (code ${event.code})`))
 client.on(Events.ShardReconnecting, () => console.log('Reconnecting to Discord...'))
-client.on(Events.ShardResume, () => console.log('Reconnected to Discord'))
+client.on(Events.ShardResume, (_, replayed) => console.log(`Reconnected to Discord (${replayed} missed event(s) replayed)`))
+client.on(Events.ShardError, (err) => console.error('Discord connection error:', err))
+client.rest.on('rateLimited', (info) => console.warn(`Discord rate limit: ${info.method} ${info.route}, waiting ${info.timeToReset} ms`))
 client.on(Events.GuildCreate, (guild) => console.log(`Joined server: ${guild.name} (${guild.id})`))
 client.on(Events.GuildDelete, (guild) => console.log(`Left server: ${guild.name} (${guild.id})`))
 
 mongoose.connection.on('connected', () => console.log(`MongoDB: connected (database "${mongoose.connection.name}")`))
 mongoose.connection.on('disconnected', () => console.warn('MongoDB: disconnected'))
+mongoose.connection.on('reconnected', () => console.log('MongoDB: reconnected'))
 mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message))
 
 async function main() {

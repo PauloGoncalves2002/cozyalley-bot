@@ -39,5 +39,6 @@ module.exports = (client) => {
             { $inc: { [`${key}Xp`]: xp, [`${key}N`]: 1 }, $set: { [`${key}Last`]: new Date() } },
             { upsert: true },
         )
+        console.log(`XP: ${message.author.tag} +${xp.toFixed(1)} chat XP (${key})`)
     })
 }

@@ -49,6 +49,7 @@ async function createCall(member) {
 async function joinCall(member, channel) {
     const role = callRole(member.guild, channel.id)
     if (role) await member.roles.add(role)
+    console.log(`Dynamic call: ${member.user.tag} joined ${channel.name}${role ? '' : ' (no call role found)'}`)
 }
 
 async function leaveCall(member, channel) {
@@ -57,6 +58,7 @@ async function leaveCall(member, channel) {
 
     if (channel.members.size > 0) {
         if (role) await member.roles.remove(role)
+        console.log(`Dynamic call: ${member.user.tag} left ${channel.name} (${channel.members.size} still in it)`)
         return
     }
 

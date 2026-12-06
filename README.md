@@ -78,7 +78,8 @@ os comandos que o utilizador pode usar.
   com os *Privileged Gateway Intents* **Server Members Intent** e
   **Message Content Intent** ligados (sem eles o bot não arranca)
 - Uma base de dados **MongoDB** (por exemplo, MongoDB Atlas)
-- Para música: **Python 3** (usado pelo yt-dlp). O `ffmpeg` vem com o `ffmpeg-static`.
+- Para música: **Python 3** (usado pelo yt-dlp) e **ffmpeg** no PATH (ou indicado em
+  `FFMPEG_PATH`). A imagem Docker já traz os dois.
 
 ## Configuração
 

@@ -1,4 +1,7 @@
-require('dotenv').config({ quiet: true })
+// Local runs read a .env file; in Docker the variables come from the container.
+try {
+    process.loadEnvFile()
+} catch {}
 
 const path = require('node:path')
 const mongoose = require('mongoose')

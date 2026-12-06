@@ -1,0 +1,88 @@
+const { EmbedBuilder, Events } = require('discord.js')
+const User = require('../../models/user-schema')
+const XpSnapshot = require('../../models/xpSnapshot-schema')
+const { channels, roles, rankRequirements } = require('../../config')
+const { getXp, syncRank } = require('../../lib/xp')
+const { DAY, startOfDay, targetRank, nextRank } = require('../../lib/ranks')
+
+// Once a day: save every member's XP (the history the "recent XP" requirements need),
+// then move each member to the rank their XP gives them.
+
+const HOUR = 3_600_000
+const KEEP_HISTORY = 400 * DAY // a bit more than the longest period (a year)
+let lastRun = 0
+
+async function updateMember(member, userDb, today) {
+    // Already done today (e.g. the bot restarted in the middle of a run)
+    if (await XpSnapshot.exists({ discordId: member.id, date: today })) return
+
+    const xp = await getXp(member.id)
+    const history = await XpSnapshot.find({ discordId: member.id, date: { $gte: new Date(today - KEEP_HISTORY) } })
+        .sort({ date: 1 })
+        .lean()
+    await XpSnapshot.create({ discordId: member.id, date: today, totalXp: xp.totalXp, chatXp: xp.chatXp, callXp: xp.callXp })
+
+    const current = Math.min(userDb.rank, rankRequirements.length)
+    const rank = nextRank(current, targetRank(xp, history, today), userDb.rankChangedAt)
+    if (rank === userDb.rank) return
+
+    await User.updateOne({ discordId: member.id }, { rank, rankChangedAt: new Date() })
+    await syncRank(member, { rank })
+    // The first time a member is ranked (e.g. the first run for everyone) only goes to the log,
+    // so the public channel isn't flooded
+    await announce(member, current, rank, history.length > 0)
+}
+
+async function announce(member, from, to, isPublic) {
+    const up = to > from
+    const name = rankRequirements[to - 1].name
+    console.log(`Rank: ${member.user.tag} ${rankRequirements[from - 1].name} -> ${name}`)
+
+    const log = new EmbedBuilder()
+        .setColor(up ? '#00ff00' : '#ff9900')
+        .setDescription(`**> User:** ${member} (${member.id})\n**> Rank:** ${rankRequirements[from - 1].name} → ${name}`)
+        .setTimestamp()
+    await member.guild.channels.cache.get(channels.botLog)?.send({ embeds: [log] })
+
+    if (!up || !isPublic) return
+    const embed = new EmbedBuilder()
+        .setTitle('Rank up!')
+        .setColor(member.guild.roles.cache.get(roles.ranks[to - 1])?.color || '#00ff00')
+        .setThumbnail(member.user.displayAvatarURL())
+        .setDescription(`${member} is now **${name}**! 🎉`)
+        .setTimestamp()
+    await member.guild.channels.cache.get(channels.goodNews)?.send({ embeds: [embed] })
+}
+
+async function dailyUpdate(client) {
+    const today = startOfDay()
+    if (lastRun === today.getTime()) return
+    lastRun = today.getTime()
+
+    const guild = client.guilds.cache.get(roles.everyone) // the @everyone role has the server's ID
+    if (!guild) return console.warn('ranks: server not found')
+
+    const members = await guild.members.fetch()
+    const users = await User.find({ rank: { $gte: 1 } })
+    let done = 0
+    let failed = 0
+    for (const userDb of users) {
+        const member = members.get(userDb.discordId)
+        if (!member) continue
+        done++
+        await updateMember(member, userDb, today).catch((err) => {
+            failed++
+            console.error(`ranks: ${member.user.tag}:`, err.message)
+        })
+    }
+    await XpSnapshot.deleteMany({ date: { $lt: new Date(today - KEEP_HISTORY) } })
+    console.log(`Daily rank update done (${done} members${failed ? `, ${failed} failed` : ''})`)
+}
+
+module.exports = (client) => {
+    const run = () => dailyUpdate(client).catch((err) => console.error('ranks:', err))
+    client.once(Events.ClientReady, () => {
+        run()
+        setInterval(run, HOUR) // runs the first time it fires on a new (UTC) day
+    })
+}

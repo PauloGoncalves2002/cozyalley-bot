@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema({
     accFrom: String,
     plus: Number,
     rank: Number,
+    rankChangedAt: Date,
     gender: String,
     local: String,
     description: String,

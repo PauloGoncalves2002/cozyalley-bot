@@ -9,6 +9,7 @@ const { Client, GatewayIntentBits, Events } = require('discord.js')
 const { loadCommands, loadFeatures } = require('./lib/loader')
 const { createDisTube } = require('./lib/music')
 const config = require('./config')
+const { version } = require('./lib/version')
 
 // Prefix every log line with a timestamp so the container logs show when things happened.
 for (const level of ['log', 'info', 'warn', 'error']) {
@@ -28,7 +29,7 @@ if (!TOKEN) {
     process.exit(1)
 }
 
-console.log(`Starting bot in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)
+console.log(`Starting bot v${version.number} (${version.shortCommit}) in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)
 
 const client = new Client({
     intents: [

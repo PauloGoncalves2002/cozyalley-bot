@@ -9,12 +9,18 @@ module.exports = {
     description: 'Get your daily xp',
     aliases: ['dly', 'daili', 'dayly', 'dayli'],
     run: async ({ message }) => {
-        const userXp = await getOrCreateUserXp(message.author.id)
+        const discordId = message.author.id
+        await getOrCreateUserXp(discordId)
 
-        const waitMs = userXp.lastDaily ? ONE_DAY - (Date.now() - userXp.lastDaily) : 0
-        if (waitMs > 0) return message.reply(`You already got your daily xp. Come back in ${msToTime(waitMs)}.`)
+        // Check and update in one operation, so two !daily sent at the same time can't both pass
+        const now = new Date()
+        const claimed = await UserXp.findOneAndUpdate(
+            { discordId, $or: [{ lastDaily: null }, { lastDaily: { $lte: new Date(now - ONE_DAY) } }] },
+            { $inc: { dailyXp: DAILY_XP }, $set: { lastDaily: now } },
+        )
+        if (claimed) return message.reply(`Added ${DAILY_XP} xp!`)
 
-        await UserXp.updateOne({ discordId: message.author.id }, { $inc: { dailyXp: DAILY_XP }, lastDaily: new Date() })
-        return message.reply(`Added ${DAILY_XP} xp!`)
+        const { lastDaily } = await UserXp.findOne({ discordId })
+        return message.reply(`You already got your daily xp. Come back in ${msToTime(Math.max(ONE_DAY - (Date.now() - lastDaily), 0))}.`)
     },
 }

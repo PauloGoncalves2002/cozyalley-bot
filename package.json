@@ -5,7 +5,8 @@
   "description": "Discord bot for the CozyAlley server",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "check": "node scripts/check.js"
   },
   "engines": {
     "node": ">=22"

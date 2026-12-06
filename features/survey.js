@@ -132,8 +132,27 @@ async function handleAnswer(message, userDb) {
     }
 }
 
+const queues = new Map() // member ID -> promise of the answer being handled
+
+async function processAnswer(message) {
+    try {
+        // The channel may have been archived by the previous answer
+        if (message.channel.topic !== message.author.id) return
+        const userDb = await User.findOne({ discordId: message.author.id })
+        if (!userDb) throw new Error(`no database entry for ${message.author.tag}`)
+        await handleAnswer(message, userDb)
+    } catch (err) {
+        console.error('survey:', err)
+        message.guild.channels.cache.get(channels.errors)?.send(`survey.js: ${err.message}`).catch(() => {})
+    }
+}
+
 module.exports = (client) => {
-    client.on(Events.GuildMemberAdd, async (member) => {
+    client.on(Events.GuildMemberAdd, (member) =>
+        startSurvey(member).catch((err) => console.error(`survey: couldn't start for ${member.user.tag}:`, err)),
+    )
+
+    async function startSurvey(member) {
         if (member.user.bot) return
 
         const userDb = await User.findOne({ discordId: member.id })
@@ -162,19 +181,17 @@ module.exports = (client) => {
             code("Type 'EN' to set your main language to English (1/5)"),
             code("Escreve 'PT' para definir o teu idioma principal para Português (1/5)"),
         ])
-    })
+    }
 
     client.on(Events.MessageCreate, async (message) => {
         if (message.author.bot || !message.guild || message.channel.topic !== message.author.id) return
 
-        try {
-            const userDb = await User.findOne({ discordId: message.author.id })
-            if (!userDb) throw new Error(`no database entry for ${message.author.tag}`)
-            await handleAnswer(message, userDb)
-        } catch (err) {
-            console.error('survey:', err)
-            message.guild.channels.cache.get(channels.errors)?.send(`survey.js: ${err.message}`).catch(() => {})
-        }
+        // Answers from the same member are handled one at a time, so quick messages can't skip a question
+        const id = message.author.id
+        const next = (queues.get(id) ?? Promise.resolve()).then(() => processAnswer(message))
+        queues.set(id, next)
+        await next
+        if (queues.get(id) === next) queues.delete(id)
     })
 
     client.on(Events.GuildMemberRemove, async (member) => {

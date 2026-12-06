@@ -40,6 +40,9 @@ module.exports = {
         inviteLog: '782340550141280314',
         errors: '782340550342344705',
         createCall: '805808994551726131',
+        // Where finished welcome surveys are saved as text files. Unset: a mods-only
+        // "📁│survey-backups" channel is found or created by name.
+        surveyBackup: process.env.SURVEY_BACKUP_CHANNEL?.trim() || null,
         reportsName: '⛔│reports-and-suggests',
     },
 
@@ -48,6 +51,7 @@ module.exports = {
         calls: '782340549733515316',
         thematicChats: '782340549495619617',
         survey: '782340551483588611',
+        // Old archive of finished surveys (channels named <userId>-<yyyy-mm-dd>); `!backupsurveys` empties it
         surveyArchive: '782340550921289794',
     },
 

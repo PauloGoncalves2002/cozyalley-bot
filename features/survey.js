@@ -3,6 +3,7 @@ const User = require('../models/user-schema')
 const { categories, channels, roles } = require('../config')
 const { sleep, getAge } = require('../lib/utils')
 const { syncRank } = require('../lib/xp')
+const { archiveSurvey } = require('../lib/survey-backup')
 
 // New members get a private "welcome-survey" channel (its topic is their user ID)
 // and answer 5 questions. `surveyProgress` stores which question they are on.
@@ -82,18 +83,8 @@ async function finish(message, t) {
 
     await User.updateOne({ discordId: message.author.id }, { rank: 1 })
     await message.member.roles.add(roles.ranks[0])
-    await archive(message.channel, message.author.id, 'completed')
+    await archiveSurvey(message.channel, message.author.id, 'completed')
     console.log(`${message.author.tag} completed the welcome survey`)
-}
-
-/** Moves a survey channel to the archive category with the archive's permissions. */
-function archive(channel, userId, topic) {
-    return channel.edit({
-        name: `${userId}-${new Date().toISOString().slice(0, 10)}`,
-        topic,
-        parent: categories.surveyArchive,
-        lockPermissions: true,
-    })
 }
 
 async function handleAnswer(message, userDb) {
@@ -136,8 +127,8 @@ const queues = new Map() // member ID -> promise of the answer being handled
 
 async function processAnswer(message) {
     try {
-        // The channel may have been archived by the previous answer
-        if (message.channel.topic !== message.author.id) return
+        // The channel may have been archived (deleted) by the previous answer
+        if (message.channel.topic !== message.author.id || !message.guild.channels.cache.has(message.channel.id)) return
         const userDb = await User.findOne({ discordId: message.author.id })
         if (!userDb) throw new Error(`no database entry for ${message.author.tag}`)
         await handleAnswer(message, userDb)
@@ -198,7 +189,11 @@ module.exports = (client) => {
         const surveyChannel = member.guild.channels.cache.find((c) => c.topic === member.id)
         if (!surveyChannel) return
 
-        await User.updateOne({ discordId: member.id }, { surveyProgress: 0 })
-        await archive(surveyChannel, member.id, 'uncompleted')
+        try {
+            await User.updateOne({ discordId: member.id }, { surveyProgress: 0 })
+            await archiveSurvey(surveyChannel, member.id, 'uncompleted')
+        } catch (err) {
+            console.error(`survey: couldn't archive the survey of ${member.user.tag}:`, err)
+        }
     })
 }

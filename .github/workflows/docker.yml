@@ -27,6 +27,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, to count commits for the version number
+      - id: version
+        run: |
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "count=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          echo "date=$(git log -1 --format=%cI)" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -37,3 +44,7 @@ jobs:
           context: .
           push: true
           tags: ghcr.io/paulogoncalves2002/cozyalley-bot:latest
+          build-args: |
+            GIT_COMMIT=${{ steps.version.outputs.commit }}
+            GIT_COMMIT_COUNT=${{ steps.version.outputs.count }}
+            GIT_COMMIT_DATE=${{ steps.version.outputs.date }}

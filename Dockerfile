@@ -13,6 +13,12 @@ RUN npm ci --omit=dev
 
 COPY . .
 
+# Commit details for !version, passed by CI (see .github/workflows/docker.yml).
+ARG GIT_COMMIT=""
+ARG GIT_COMMIT_COUNT=""
+ARG GIT_COMMIT_DATE=""
+ENV GIT_COMMIT=$GIT_COMMIT GIT_COMMIT_COUNT=$GIT_COMMIT_COUNT GIT_COMMIT_DATE=$GIT_COMMIT_DATE
+
 ENV NODE_ENV=production
 
 # Secrets (TOKEN, MONGO_URI) are passed at runtime as environment variables.

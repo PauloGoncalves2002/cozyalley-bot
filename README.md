@@ -30,6 +30,7 @@ os comandos que o utilizador pode usar.
 |---|---|
 | `!help` | Lista os comandos (`!ajuda`, `!commands`) |
 | `!ping` | Mede o atraso do bot |
+| `!version` | Mostra a versão do bot (muda a cada commit) e se está atualizado com o último commit do GitHub (`!v`, `!versao`) |
 | `!about [user]` | Mostra informação de um utilizador (`!sobre`) |
 | `!daily` | Recebe 100 XP por dia |
 | `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |

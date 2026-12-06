@@ -9,7 +9,7 @@ const { Client, GatewayIntentBits, Events } = require('discord.js')
 const { loadCommands, loadFeatures } = require('./lib/loader')
 const { createDisTube } = require('./lib/music')
 const config = require('./config')
-const { version } = require('./lib/version')
+const { version, commitsBehind } = require('./lib/version')
 
 // Prefix every log line with a timestamp so the container logs show when things happened.
 for (const level of ['log', 'info', 'warn', 'error']) {
@@ -53,6 +53,11 @@ if (config.adminsOnly) console.log('Commands are restricted to administrators')
 
 client.once(Events.ClientReady, () => {
     console.log(`Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
+    commitsBehind().then((status) => {
+        if (!status) console.warn(`Version v${version.number}: couldn't check GitHub for updates`)
+        else if (status.behind === 0) console.log(`Version v${version.number}: up to date with main`)
+        else console.warn(`Version v${version.number}: ${status.behind} commit(s) behind main (latest ${status.latest.slice(0, 7)})`)
+    })
 })
 client.on(Events.Error, (err) => console.error('Discord client error:', err))
 client.on(Events.Warn, (info) => console.warn('Discord client warning:', info))

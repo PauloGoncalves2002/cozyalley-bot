@@ -34,7 +34,10 @@ module.exports = {
     usage: '[confirm]',
     permissions: [PermissionFlagsBits.Administrator],
     run: async ({ message, args }) => {
-        const inCategory = message.guild.channels.cache.filter((c) => c.parentId === categories.surveyArchive)
+        const archiveCategories = message.guild.channels.cache.filter(
+            (c) => c.type === ChannelType.GuildCategory && (categories.surveyArchives.includes(c.id) || /survey archive/i.test(c.name)),
+        )
+        const inCategory = message.guild.channels.cache.filter((c) => archiveCategories.has(c.parentId))
         // Finished surveys that never made it out of the survey category (surveys in progress have a member ID as topic)
         const leftInSurvey = message.guild.channels.cache.filter(
             (c) => c.parentId === categories.survey && c.type === ChannelType.GuildText && FINISHED.includes(c.topic),
@@ -55,7 +58,8 @@ module.exports = {
                 ? `\n\`${noMember}\` of them don't say which member they belong to in their name; the member will be taken from their first message.`
                 : ''
             return message.reply(
-                (`There are \`${archived.size}\` finished survey channels (\`${archived.size - leftInSurvey.size}\` in <#${categories.surveyArchive}>, ` +
+                (`There are \`${archived.size}\` finished survey channels (\`${archived.size - leftInSurvey.size}\` in ` +
+                    `${archiveCategories.map((c) => `<#${c.id}>`).join(', ') || 'no archive category'}, ` +
                     `\`${leftInSurvey.size}\` left in <#${categories.survey}>). Each one will be saved as a text file in the survey ` +
                     `backup channel and then **deleted**. Type \`${message.content.split(/\s+/)[0]} confirm\` to go ahead.` +
                     noMemberNote +

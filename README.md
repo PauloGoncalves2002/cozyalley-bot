@@ -106,6 +106,7 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `ADMINS_ONLY` | não | `true` para só os administradores poderem usar comandos (por omissão: `true` em dev, `false` em main) |
 | `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
 | `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
+| `ERROR_CHANNEL` | não | ID do canal para onde vão os erros. Por omissão o bot principal usa o canal `errors` do `config.js` e o bot de dev não envia erros. |
 | `WEB_PORT` | não | Porta do painel web (ex.: `3000`). Sem ela o painel fica desligado. |
 | `WEB_PASSWORD` | para o painel | Password do painel. Sem ela o painel não arranca, mesmo com `WEB_PORT`. |
 | `WEB_USER` | não | Utilizador do painel (por omissão `admin`) |

@@ -10,18 +10,26 @@ const { loadCommands, loadFeatures } = require('./lib/loader')
 const config = require('./config')
 const settings = require('./lib/settings')
 const logs = require('./lib/logs')
+const errorReport = require('./lib/errorReport')
 const { version, commitsBehind } = require('./lib/version')
 
 // Prefix every log line with a timestamp so the container logs show when things happened,
 // and keep the lines for the web panel.
 logs.captureConsole()
+// ...and post every error to the errors channel on Discord (see lib/errorReport.js).
+errorReport.start(process.env.TOKEN)
+
+/** Sends the last errors to Discord and saves the log lines, then exits (3 s at most). */
+function exitAfterReporting(code) {
+    setTimeout(() => process.exit(code), 3000).unref()
+    Promise.allSettled([errorReport.flush(), logs.flush()]).finally(() => process.exit(code))
+}
 
 process.on('unhandledRejection', (err) => console.error('Unhandled promise rejection:', err))
 process.on('uncaughtException', (err) => {
     console.error('Uncaught exception, exiting:', err)
-    // Docker restarts the container; save the last log lines first so the panel shows the crash
-    setTimeout(() => process.exit(1), 3000).unref()
-    logs.flush().finally(() => process.exit(1))
+    // Docker restarts the container; report the crash and save the last log lines first
+    exitAfterReporting(1)
 })
 
 const { TOKEN, MONGO_URI } = process.env
@@ -98,6 +106,6 @@ function startWebPanel(features) {
 }
 
 main().catch((err) => {
-    console.error('Failed to start:', err.message)
-    process.exit(1)
+    console.error('Failed to start:', err)
+    exitAfterReporting(1)
 })

@@ -17,6 +17,7 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **Logs do servidor** | Mensagens de entrada/saída e logs de mensagens, chamadas e convites nos canais de log. | `SERVER_LOG` |
 | **XP** | XP por mensagem (o valor depende do canal) e por tempo em chamada (com bónus de grupo). Membros novos ganham x5 durante a primeira semana. | `XP` |
 | **Ranks** | Uma vez por dia o bot guarda o XP de cada membro e atualiza o rank (copper → diamond). Cada rank exige XP total, XP de chamada, XP de chat e XP ganho num período recente (ver `rankRequirements` no `config.js`). Sobe-se logo; desce-se no máximo 1 rank por semana. | `XP` |
+| **Registo de atividade** | Escreve nos logs (consola e painel web) tudo o que acontece: entradas e saídas, mudanças de nome e cargos, mensagens enviadas/editadas/apagadas, entradas e saídas de chamadas, mute/stream, canais, cargos, convites e bans. Ligado também no bot de dev (só escreve nos logs, não publica nada). | `ACTIVITY_LOG` |
 | **Estado do bot** | "Watching cozyalley.net" no bot principal, "Playing DEV mode" no bot de testes. | sempre ligado |
 
 ## Comandos
@@ -104,8 +105,9 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `BOT_MODE` | não | `main` (por omissão) ou `dev` (bot de testes, ver abaixo) |
 | `PREFIX` | não | Muda o prefixo (`!` em main, `?` em dev) |
 | `ADMINS_ONLY` | não | `true` para só os administradores poderem usar comandos (por omissão: `true` em dev, `false` em main) |
-| `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
+| `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
 | `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
+| `ERROR_CHANNEL` | não | ID do canal para onde vão os erros. Por omissão o bot principal usa o canal `errors` do `config.js` e o bot de dev não envia erros. |
 | `WEB_PORT` | não | Porta do painel web (ex.: `3000`). Sem ela o painel fica desligado. |
 | `WEB_PASSWORD` | para o painel | Password do painel. Sem ela o painel não arranca, mesmo com `WEB_PORT`. |
 | `WEB_USER` | não | Utilizador do painel (por omissão `admin`) |

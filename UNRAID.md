@@ -122,7 +122,7 @@ em vez de `.../CozyAlleyBot?...`). Não uses a mesma base de dados: comandos com
 `MongoDB: connected (database "...")` para confirmares qual está a ser usada.
 
 Cada opção pode ser mudada com uma variável, para testar uma funcionalidade no
-dev: `PREFIX`, `ADMINS_ONLY`, `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`
+dev: `PREFIX`, `ADMINS_ONLY`, `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG`
 (valores `true`/`false`). Ex.: `SURVEY=true` liga o questionário no dev.
 Cuidado: ligar uma funcionalidade no dev com o principal também ligado faz as
 duas correrem ao mesmo tempo (ex.: dois questionários para o mesmo membro).

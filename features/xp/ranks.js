@@ -62,6 +62,7 @@ async function dailyUpdate(client) {
     const guild = client.guilds.cache.get(roles.everyone) // the @everyone role has the server's ID
     if (!guild) return console.warn('ranks: server not found')
 
+    console.log('Daily rank update: starting')
     const members = await guild.members.fetch()
     const users = await User.find({ rank: { $gte: 1 } })
     let done = 0

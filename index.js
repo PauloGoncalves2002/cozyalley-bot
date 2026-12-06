@@ -10,19 +10,35 @@ const { loadCommands, loadFeatures } = require('./lib/loader')
 const config = require('./config')
 const settings = require('./lib/settings')
 const logs = require('./lib/logs')
+const errorReport = require('./lib/errorReport')
 const { version, commitsBehind } = require('./lib/version')
 
 // Prefix every log line with a timestamp so the container logs show when things happened,
 // and keep the lines for the web panel.
 logs.captureConsole()
+// ...and post every error to the errors channel on Discord (see lib/errorReport.js).
+errorReport.start(process.env.TOKEN)
+
+/** Sends the last errors to Discord and saves the log lines, then exits (3 s at most). */
+function exitAfterReporting(code) {
+    setTimeout(() => process.exit(code), 3000).unref()
+    Promise.allSettled([errorReport.flush(), logs.flush()]).finally(() => process.exit(code))
+}
 
 process.on('unhandledRejection', (err) => console.error('Unhandled promise rejection:', err))
 process.on('uncaughtException', (err) => {
     console.error('Uncaught exception, exiting:', err)
-    // Docker restarts the container; save the last log lines first so the panel shows the crash
-    setTimeout(() => process.exit(1), 3000).unref()
-    logs.flush().finally(() => process.exit(1))
+    // Docker restarts the container; report the crash and save the last log lines first
+    exitAfterReporting(1)
 })
+
+// docker stop / Ctrl+C: say so in the logs and save the last lines before exiting
+for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.once(signal, () => {
+        console.log(`Stopping (${signal})...`)
+        exitAfterReporting(0)
+    })
+}
 
 const { TOKEN, MONGO_URI } = process.env
 if (!TOKEN) {
@@ -38,6 +54,7 @@ const client = new Client({
         GatewayIntentBits.MessageContent, // privileged: prefix commands, XP, survey, message log
         GatewayIntentBits.GuildVoiceStates,
         GatewayIntentBits.GuildInvites,
+        GatewayIntentBits.GuildModeration, // ban/unban events for the activity log
     ],
 })
 
@@ -53,12 +70,15 @@ client.on(Events.Error, (err) => console.error('Discord client error:', err))
 client.on(Events.Warn, (info) => console.warn('Discord client warning:', info))
 client.on(Events.ShardDisconnect, (event) => console.warn(`Disconnected from Discord (code ${event.code})`))
 client.on(Events.ShardReconnecting, () => console.log('Reconnecting to Discord...'))
-client.on(Events.ShardResume, () => console.log('Reconnected to Discord'))
+client.on(Events.ShardResume, (_, replayed) => console.log(`Reconnected to Discord (${replayed} missed event(s) replayed)`))
+client.on(Events.ShardError, (err) => console.error('Discord connection error:', err))
+client.rest.on('rateLimited', (info) => console.warn(`Discord rate limit: ${info.method} ${info.route}, waiting ${info.timeToReset} ms`))
 client.on(Events.GuildCreate, (guild) => console.log(`Joined server: ${guild.name} (${guild.id})`))
 client.on(Events.GuildDelete, (guild) => console.log(`Left server: ${guild.name} (${guild.id})`))
 
 mongoose.connection.on('connected', () => console.log(`MongoDB: connected (database "${mongoose.connection.name}")`))
 mongoose.connection.on('disconnected', () => console.warn('MongoDB: disconnected'))
+mongoose.connection.on('reconnected', () => console.log('MongoDB: reconnected'))
 mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message))
 
 async function main() {
@@ -98,6 +118,6 @@ function startWebPanel(features) {
 }
 
 main().catch((err) => {
-    console.error('Failed to start:', err.message)
-    process.exit(1)
+    console.error('Failed to start:', err)
+    exitAfterReporting(1)
 })

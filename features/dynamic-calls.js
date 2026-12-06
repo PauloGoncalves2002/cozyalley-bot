@@ -9,6 +9,20 @@ const CHAT_PERMS = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMes
 
 const callRole = (guild, channelId) => guild.roles.cache.find((r) => r.name === channelId)
 
+// Calls currently being torn down, so overlapping leave events don't delete twice
+const deleting = new Set()
+
+// Unknown Channel / Unknown Role: already gone (deleted manually or by a racing event)
+const ALREADY_GONE = new Set([10003, 10011])
+
+async function safeDelete(thing) {
+    try {
+        await thing?.delete()
+    } catch (err) {
+        if (!ALREADY_GONE.has(err.code)) throw err
+    }
+}
+
 async function createCall(member) {
     const { guild } = member
     const name = member.displayName
@@ -35,6 +49,7 @@ async function createCall(member) {
 async function joinCall(member, channel) {
     const role = callRole(member.guild, channel.id)
     if (role) await member.roles.add(role)
+    console.log(`Dynamic call: ${member.user.tag} joined ${channel.name}${role ? '' : ' (no call role found)'}`)
 }
 
 async function leaveCall(member, channel) {
@@ -43,14 +58,21 @@ async function leaveCall(member, channel) {
 
     if (channel.members.size > 0) {
         if (role) await member.roles.remove(role)
+        console.log(`Dynamic call: ${member.user.tag} left ${channel.name} (${channel.members.size} still in it)`)
         return
     }
 
     // Last person left: clean everything up
-    await channel.delete()
-    await guild.channels.cache.find((c) => c.topic === channel.id)?.delete()
-    await role?.delete()
-    console.log(`Dynamic call ${channel.name} deleted`)
+    if (deleting.has(channel.id)) return
+    deleting.add(channel.id)
+    try {
+        await safeDelete(channel)
+        await safeDelete(guild.channels.cache.find((c) => c.topic === channel.id))
+        await safeDelete(role)
+        console.log(`Dynamic call ${channel.name} deleted`)
+    } finally {
+        deleting.delete(channel.id)
+    }
 }
 
 module.exports = (client) => {

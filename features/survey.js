@@ -1,6 +1,6 @@
 const { ChannelType, Events, PermissionFlagsBits } = require('discord.js')
 const User = require('../models/user-schema')
-const { categories, channels, roles } = require('../config')
+const { categories, roles } = require('../config')
 const { sleep, getAge } = require('../lib/utils')
 const { syncRank } = require('../lib/xp')
 const { archiveSurvey } = require('../lib/survey-backup')
@@ -62,6 +62,8 @@ async function sendAll(channel, lines) {
 async function advance(message, t, userDb, update, confirmation) {
     const nextStep = userDb.surveyProgress + 1
     await User.updateOne({ discordId: message.author.id }, { ...update, surveyProgress: nextStep })
+    const answered = Object.keys(update).join(', ') || 'skipped'
+    console.log(`Survey: ${message.author.tag} answered question ${userDb.surveyProgress + 1}/5 (${answered})`)
     await message.channel.send(confirmation)
     await sleep(1000)
 
@@ -98,6 +100,7 @@ async function handleAnswer(message, userDb) {
         if (!TEXT[answer]) return message.channel.send(`"${content}" isn't a supported language...`)
         const lang = TEXT[answer]
         await User.updateOne({ discordId: message.author.id }, { primaryLanguage: answer, surveyProgress: 1 })
+        console.log(`Survey: ${message.author.tag} chose ${answer.toUpperCase()}`)
         await message.channel.send(lang.languageSet)
         await sleep(1000)
         return sendAll(message.channel, [...lang.questions[1], lang.skipHint])
@@ -108,14 +111,20 @@ async function handleAnswer(message, userDb) {
 
     switch (step) {
         case 1: // gender
-            if (!t.genderSet[answer]) return message.channel.send(t.invalidOption(content))
+            if (!t.genderSet[answer]) {
+                console.log(`Survey: ${message.author.tag} gave an invalid gender option`)
+                return message.channel.send(t.invalidOption(content))
+            }
             return advance(message, t, userDb, { gender: answer }, t.genderSet[answer])
         case 2: // location
             return advance(message, t, userDb, { local: content }, t.localSet(content))
         case 3: {
             // birthday
             const date = new Date(content)
-            if (getAge(date) === undefined) return message.channel.send(t.invalidDate(content))
+            if (getAge(date) === undefined) {
+                console.log(`Survey: ${message.author.tag} gave an invalid date`)
+                return message.channel.send(t.invalidDate(content))
+            }
             return advance(message, t, userDb, { birthday: date }, t.birthdaySet(date.toLocaleDateString('en-GB')))
         }
         case 4: // description
@@ -133,8 +142,7 @@ async function processAnswer(message) {
         if (!userDb) throw new Error(`no database entry for ${message.author.tag}`)
         await handleAnswer(message, userDb)
     } catch (err) {
-        console.error('survey:', err)
-        message.guild.channels.cache.get(channels.errors)?.send(`survey.js: ${err.message}`).catch(() => {})
+        console.error(`survey: answer from ${message.author.tag} failed:`, err) // also posted to the errors channel
     }
 }
 
@@ -147,7 +155,10 @@ module.exports = (client) => {
         if (member.user.bot) return
 
         const userDb = await User.findOne({ discordId: member.id })
-        if (userDb?.surveyProgress > 4) return syncRank(member, userDb) // returning member
+        if (userDb?.surveyProgress > 4) {
+            console.log(`Survey: ${member.user.tag} returned with the survey done, restoring rank ${userDb.rank}`)
+            return syncRank(member, userDb)
+        }
 
         await User.updateOne(
             { discordId: member.id },
@@ -172,6 +183,7 @@ module.exports = (client) => {
             code("Type 'EN' to set your main language to English (1/5)"),
             code("Escreve 'PT' para definir o teu idioma principal para Português (1/5)"),
         ])
+        console.log(`Survey: started for ${member.user.tag} in #${surveyChannel.name} (${surveyChannel.id})`)
     }
 
     client.on(Events.MessageCreate, async (message) => {
@@ -192,6 +204,7 @@ module.exports = (client) => {
         try {
             await User.updateOne({ discordId: member.id }, { surveyProgress: 0 })
             await archiveSurvey(surveyChannel, member.id, 'uncompleted')
+            console.log(`Survey: ${member.user.tag} left before finishing, survey archived`)
         } catch (err) {
             console.error(`survey: couldn't archive the survey of ${member.user.tag}:`, err)
         }

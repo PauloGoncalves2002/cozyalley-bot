@@ -23,7 +23,8 @@ async function countPeople(members) {
     return User.countDocuments({ discordId: { $in: humans }, accFrom: { $in: [null, ''] } })
 }
 
-async function settle(memberId, people, stillInCall) {
+async function settle(member, people, stillInCall) {
+    const memberId = member.id
     const [userDb, userXp] = await Promise.all([User.findOne({ discordId: memberId }), UserXp.findOne({ discordId: memberId })])
     const now = new Date()
 
@@ -38,6 +39,7 @@ async function settle(memberId, people, stillInCall) {
         { $inc: { callXp: xp, callM: ms }, $set: { inCallSince: stillInCall ? now : null } },
         { upsert: true },
     )
+    if (ms) console.log(`XP: ${member.user.tag} +${xp.toFixed(1)} call XP for ${Math.round(ms / 60_000)} min with ${people} people`)
 }
 
 /** Settles everyone currently in `channel`, plus optionally someone who just left. */
@@ -47,9 +49,9 @@ async function settleChannel(channel, { leaver, joiner } = {}) {
     const before = channel.members.filter((m) => m.id !== joiner?.id && !m.user.bot)
     const people = (await countPeople(before)) + (leaver && !leaver.user.bot ? await countPeople([leaver]) : 0)
 
-    await Promise.all(before.map((m) => settle(m.id, people, true)))
-    if (leaver && !leaver.user.bot) await settle(leaver.id, people, false)
-    if (joiner && !joiner.user.bot) await settle(joiner.id, 0, true) // just starts the timer
+    await Promise.all(before.map((m) => settle(m, people, true)))
+    if (leaver && !leaver.user.bot) await settle(leaver, people, false)
+    if (joiner && !joiner.user.bot) await settle(joiner, 0, true) // just starts the timer
 }
 
 module.exports = (client) => {

@@ -7,6 +7,7 @@ const { sleep } = require('../../lib/utils')
 // Since 2026 they are "<userId>-<yyyy-mm-dd>"; older versions of the bot used "<userId>-<Date()>",
 // which Discord turned into e.g. "<userId>-sun-mar-07-2021-084827-gmt0000-coordinated-universal-time".
 const ARCHIVE_NAME = /^(\d{17,20})-(.+)$/
+const FINISHED = ['completed', 'uncompleted']
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 /** The member a survey channel belonged to: the ID its name starts with, else the member with a permission overwrite. */
@@ -29,25 +30,33 @@ function archiveDate(rest = '', channel) {
 module.exports = {
     archiveDate, // exported for tests
     surveyMember,
-    description: 'Saves every channel in the old survey archive category as a text file in the survey backup channel, then deletes it',
+    description: 'Saves every finished survey channel (archive category, or left in the survey category) as a text file in the survey backup channel, then deletes it',
     usage: '[confirm]',
     permissions: [PermissionFlagsBits.Administrator],
     run: async ({ message, args }) => {
         const inCategory = message.guild.channels.cache.filter((c) => c.parentId === categories.surveyArchive)
-        const archived = inCategory.filter((c) => c.type === ChannelType.GuildText).sort((a, b) => a.createdTimestamp - b.createdTimestamp)
+        // Finished surveys that never made it out of the survey category (surveys in progress have a member ID as topic)
+        const leftInSurvey = message.guild.channels.cache.filter(
+            (c) => c.parentId === categories.survey && c.type === ChannelType.GuildText && FINISHED.includes(c.topic),
+        )
+        const archived = inCategory
+            .filter((c) => c.type === ChannelType.GuildText)
+            .concat(leftInSurvey)
+            .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
         const skipped = inCategory.filter((c) => !archived.has(c.id)).map((c) => `#${c.name}`)
         const skippedNote = skipped.length ? `\n\`${skipped.length}\` channels that aren't text channels will be left alone: ${skipped.join(', ')}` : ''
 
         if (archived.size === 0) {
-            return message.reply(`There are no text channels to back up in <#${categories.surveyArchive}>.${skippedNote}`.slice(0, 2000))
+            return message.reply(`There are no finished survey channels to back up.${skippedNote}`.slice(0, 2000))
         }
         if (args[0]?.toLowerCase() !== 'confirm') {
-            const noMember = archived.filter((c) => !surveyMember(c)).map((c) => `#${c.name}`)
-            const noMemberNote = noMember.length
-                ? `\n\`${noMember.length}\` of them don't say which member they belong to and will be saved as "unknown member": ${noMember.join(', ')}`
+            const noMember = archived.filter((c) => !surveyMember(c)).size
+            const noMemberNote = noMember
+                ? `\n\`${noMember}\` of them don't say which member they belong to in their name; the member will be taken from their first message.`
                 : ''
             return message.reply(
-                (`There are \`${archived.size}\` channels in <#${categories.surveyArchive}>. Each one will be saved as a text file in the survey ` +
+                (`There are \`${archived.size}\` finished survey channels (\`${archived.size - leftInSurvey.size}\` in <#${categories.surveyArchive}>, ` +
+                    `\`${leftInSurvey.size}\` left in <#${categories.survey}>). Each one will be saved as a text file in the survey ` +
                     `backup channel and then **deleted**. Type \`${message.content.split(/\s+/)[0]} confirm\` to go ahead.` +
                     noMemberNote +
                     skippedNote).slice(0, 2000),

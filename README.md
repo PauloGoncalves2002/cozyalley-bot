@@ -70,6 +70,7 @@ os comandos que o utilizador pode usar.
 | `!kick <@user> <motivo>` | Expulsa um utilizador |
 | `!ban <@user> <motivo>` | Bane um utilizador |
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |
+| `!backupsurveys [confirm]` | Guarda cada canal da antiga categoria de arquivo dos questionários como ficheiro de texto no canal de backup e apaga-o (sem `confirm` só mostra quantos são) |
 | `!say <texto>` | Escreve uma mensagem como o bot |
 | `!simjoin` / `!simleft` | Simula a entrada/saída de um membro (para testes) |
 

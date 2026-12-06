@@ -1,8 +1,9 @@
-const { AttachmentBuilder, ChannelType, Events, PermissionFlagsBits } = require('discord.js')
+const { ChannelType, Events, PermissionFlagsBits } = require('discord.js')
 const User = require('../models/user-schema')
 const { categories, channels, roles } = require('../config')
 const { sleep, getAge } = require('../lib/utils')
 const { syncRank } = require('../lib/xp')
+const { archiveSurvey } = require('../lib/survey-backup')
 
 // New members get a private "welcome-survey" channel (its topic is their user ID)
 // and answer 5 questions. `surveyProgress` stores which question they are on.
@@ -82,64 +83,8 @@ async function finish(message, t) {
 
     await User.updateOne({ discordId: message.author.id }, { rank: 1 })
     await message.member.roles.add(roles.ranks[0])
-    await archive(message.channel, message.author.id, 'completed')
+    await archiveSurvey(message.channel, message.author.id, 'completed')
     console.log(`${message.author.tag} completed the welcome survey`)
-}
-
-const BACKUP_CHANNEL_NAME = '📁│survey-backups'
-
-/** The channel survey transcripts are posted to: SURVEY_BACKUP_CHANNEL, or a mods-only one found/created by name. */
-async function backupChannel(guild) {
-    if (channels.surveyBackup) return guild.channels.fetch(channels.surveyBackup)
-    const existing = guild.channels.cache.find((c) => c.name === BACKUP_CHANNEL_NAME && c.type === ChannelType.GuildText)
-    if (existing) return existing
-    return guild.channels.create({
-        name: BACKUP_CHANNEL_NAME,
-        type: ChannelType.GuildText,
-        topic: 'Transcripts of finished welcome surveys',
-        permissionOverwrites: [
-            { id: roles.everyone, deny: [PermissionFlagsBits.ViewChannel] },
-            { id: roles.mod, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory] },
-        ],
-    })
-}
-
-/** Every message in the channel, oldest first. */
-async function fetchAllMessages(channel) {
-    const all = []
-    let before
-    for (;;) {
-        const batch = await channel.messages.fetch({ limit: 100, before })
-        all.push(...batch.values())
-        if (batch.size < 100) break
-        before = batch.last().id
-    }
-    return all.reverse()
-}
-
-function transcript(messages) {
-    return messages
-        .map((m) => {
-            const extras = [...m.attachments.values()].map((a) => a.url)
-            if (m.embeds.length) extras.push(`[${m.embeds.length} embed(s)]`)
-            const text = [m.content, ...extras].filter(Boolean).join('\n')
-            return `[${m.createdAt.toISOString()}] ${m.author.tag}: ${text}`
-        })
-        .join('\n')
-}
-
-/** Posts the survey channel's messages as a text file to the backup channel, then deletes the survey channel. */
-async function archive(channel, userId, status) {
-    const messages = await fetchAllMessages(channel)
-    const user = await channel.client.users.fetch(userId).catch(() => null)
-    const date = new Date().toISOString().slice(0, 10)
-    const backup = await backupChannel(channel.guild)
-    await backup.send({
-        content: `Welcome survey of <@${userId}> (${user?.tag ?? 'unknown user'}, ${userId}) - **${status}** - ${date}`,
-        files: [new AttachmentBuilder(Buffer.from(transcript(messages), 'utf8'), { name: `${userId}-${date}.txt` })],
-        allowedMentions: { parse: [] },
-    })
-    await channel.delete(`Welcome survey ${status}, transcript saved in #${backup.name}`)
 }
 
 async function handleAnswer(message, userDb) {
@@ -246,7 +191,7 @@ module.exports = (client) => {
 
         try {
             await User.updateOne({ discordId: member.id }, { surveyProgress: 0 })
-            await archive(surveyChannel, member.id, 'uncompleted')
+            await archiveSurvey(surveyChannel, member.id, 'uncompleted')
         } catch (err) {
             console.error(`survey: couldn't archive the survey of ${member.user.tag}:`, err)
         }

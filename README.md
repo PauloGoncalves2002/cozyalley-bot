@@ -16,6 +16,7 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **Questionário de boas-vindas** | Cada membro novo recebe um canal privado com 5 perguntas (idioma, género, origem, data de nascimento, descrição), em português ou inglês. | `SURVEY` |
 | **Logs do servidor** | Mensagens de entrada/saída e logs de mensagens, chamadas e convites nos canais de log. | `SERVER_LOG` |
 | **XP** | XP por mensagem (o valor depende do canal) e por tempo em chamada (com bónus de grupo). Membros novos ganham x5 durante a primeira semana. | `XP` |
+| **Ranks** | Uma vez por dia o bot guarda o XP de cada membro e atualiza o rank (copper → diamond). Cada rank exige XP total, XP de chamada, XP de chat e XP ganho num período recente (ver `rankRequirements` no `config.js`). Sobe-se logo; desce-se no máximo 1 rank por semana. | `XP` |
 | **Estado do bot** | "Watching cozyalley.net" no bot principal, "Playing DEV mode" no bot de testes. | sempre ligado |
 
 ## Comandos
@@ -31,6 +32,7 @@ os comandos que o utilizador pode usar.
 | `!ping` | Mede o atraso do bot |
 | `!about [user]` | Mostra informação de um utilizador (`!sobre`) |
 | `!daily` | Recebe 100 XP por dia |
+| `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
 | `!meme` | Envia um meme aleatório do Reddit |

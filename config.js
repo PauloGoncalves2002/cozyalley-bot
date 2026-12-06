@@ -66,6 +66,18 @@ module.exports = {
         ],
     },
 
+    // What each rank needs, index 0 = rank 1 (copper). Copper is given for finishing the welcome
+    // survey. `recent` is XP gained (from every source) in the last `days` days.
+    rankRequirements: [
+        { name: 'Copper' },
+        { name: 'Bronze', total: 1_000, recent: { xp: 1_000, days: 365 } },
+        { name: 'Silver', total: 5_000, call: 1_000, chat: 1_000, recent: { xp: 1_000, days: 30 } },
+        { name: 'Gold', total: 25_000, call: 5_000, chat: 5_000, recent: { xp: 1_000, days: 7 } },
+        { name: 'Emerald', total: 50_000, call: 10_000, chat: 10_000, recent: { xp: 1_000, days: 2 } },
+        { name: 'Ruby', total: 100_000, call: 20_000, chat: 20_000, recent: { xp: 2_000, days: 2 } },
+        { name: 'Diamond', total: 200_000, call: 50_000, chat: 50_000, recent: { xp: 1_500, days: 1 } },
+    ],
+
     // XP per message by channel. `key` is the field prefix in the userXp model
     // (e.g. 'mainChat' -> mainChatXp / mainChatN / mainChatLast).
     xpChannels: {

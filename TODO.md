@@ -8,8 +8,8 @@
 - [ ] **Mostrar "Convidado por" no `!about`** (depende do ponto anterior).
 - [ ] **Contas secundárias (`accFrom`)** – não há comando para ligar uma conta
       secundária à principal; o **OtherAccountsXp** só funciona editando a BD.
-- [ ] **Subida automática de rank** – ninguém passa do rank 1 (copper)
-      automaticamente; definir limites de XP por rank e atualizar cargos.
+- [x] **Subida automática de rank** – tarefa diária em `features/xp/ranks.js`, requisitos
+      em `rankRequirements` no `config.js`, `!rank` mostra o progresso.
 - [ ] **Boost "D-rank" (`lastDRank`)** – é lido em `applyBoosts` mas nunca é
       definido. Implementar ou remover.
 - [ ] **Linktr.ee** – aparece no `!about` mas não há forma de o definir
@@ -40,7 +40,7 @@
       contra ciclos (A convidou B, B convidou A).
 - [ ] **Slash commands** (`/play`, `/about`…) em vez de só prefixo `!`.
 - [ ] **Leaderboard** (`!top`) com o XP total.
-- [ ] **Testes básicos** (ex.: `lib/utils.js`, `lib/xp.js`) e lint no GitHub Actions.
+- [ ] **Testes básicos** – já há `npm test` (ranks) e `npm run check` no CI; faltam `lib/utils.js`, `lib/xp.js` e lint.
 
 ## Verificar com acesso ao servidor/BD
 

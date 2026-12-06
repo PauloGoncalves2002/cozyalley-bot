@@ -1,0 +1,44 @@
+const { EmbedBuilder } = require('discord.js')
+const User = require('../../models/user-schema')
+const XpSnapshot = require('../../models/xpSnapshot-schema')
+const { rankRequirements } = require('../../config')
+const { getMember, numberWithSpaces, memberColor } = require('../../lib/utils')
+const { getXp } = require('../../lib/xp')
+const { startOfDay, checkRequirements } = require('../../lib/ranks')
+
+const list = (checks) =>
+    checks.map((c) => `${c.ok ? '✅' : '❌'} **${c.label}:** ${numberWithSpaces(c.have)} / ${numberWithSpaces(c.need)}`).join('\n')
+
+module.exports = {
+    description: "Shows a user's rank and what they need for the next one",
+    usage: '[user]',
+    aliases: ['ranks', 'nivel'],
+    run: async ({ message, args }) => {
+        const member = getMember(message, args[0])
+        if (member.user.bot) return message.reply("You can't do that with bots...")
+
+        const userDb = await User.findOne({ discordId: member.id })
+        if (!userDb?.rank) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
+
+        const today = startOfDay()
+        const [xp, history] = await Promise.all([
+            getXp(member.id),
+            XpSnapshot.find({ discordId: member.id, date: { $lt: today } }).sort({ date: 1 }).lean(),
+        ])
+
+        const rank = Math.min(userDb.rank, rankRequirements.length)
+        const embed = new EmbedBuilder()
+            .setColor(memberColor(member))
+            .setTitle(`${member.displayName} - ${rankRequirements[rank - 1].name}`)
+            .setThumbnail(member.user.displayAvatarURL())
+            .setFooter({ text: 'Ranks are updated once a day' })
+
+        if (rank > 1) embed.addFields({ name: `To keep ${rankRequirements[rank - 1].name}:`, value: list(checkRequirements(rank - 1, xp, history, today)) })
+        if (rank < rankRequirements.length) {
+            embed.addFields({ name: `Next rank: ${rankRequirements[rank].name}`, value: list(checkRequirements(rank, xp, history, today)) })
+        } else {
+            embed.setDescription('Highest rank! 💎')
+        }
+        return message.channel.send({ embeds: [embed] })
+    },
+}

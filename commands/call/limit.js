@@ -1,3 +1,5 @@
+const { categories } = require('../../config')
+
 module.exports = {
     description: 'Sets a user limit on the call',
     usage: '<number | auto | remove>',
@@ -5,6 +7,7 @@ module.exports = {
     run: async ({ message, args }) => {
         const voiceChannel = message.member.voice.channel
         if (!voiceChannel) return message.reply('You need to be on a voice call to use this command.')
+        if (voiceChannel.parentId !== categories.calls) return message.reply('This only works in calls created by the bot.')
 
         const arg = args[0]?.toLowerCase()
         if (!arg) return message.reply('You need to specify the new user limit.')

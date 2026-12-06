@@ -23,8 +23,8 @@
 
 - [ ] **`!meme`** – o Reddit bloqueia (403) pedidos sem autenticação vindos de
       servidores. Usar OAuth do Reddit ou outra fonte de memes.
-- [ ] **`!lyrics`** – o `genius-lyrics` sem chave de API faz scraping e é
-      bloqueado com frequência. Usar uma chave da API Genius ou outra fonte.
+- [x] **`!lyrics`** – passou a usar a API do LRCLIB (gratuita, sem chave) em vez
+      do `genius-lyrics`, que era bloqueado.
 - [ ] **Música** – depende do yt-dlp/YouTube; vigiar os logs quando o YouTube muda.
 
 ## Melhorias

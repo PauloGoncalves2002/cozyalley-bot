@@ -1,10 +1,10 @@
-FROM node:22-bookworm
+FROM node:22-bookworm-slim
 
 WORKDIR /usr/src/bot
 
-# yt-dlp (used for music) needs Python and a JavaScript runtime for YouTube.
+# Music needs ffmpeg, and yt-dlp needs Python and a JavaScript runtime for YouTube.
 # Node is already here, so tell yt-dlp to use it.
-RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+RUN apt-get update && apt-get install -y --no-install-recommends python3 ffmpeg ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && echo "--js-runtimes node" > /etc/yt-dlp.conf
 

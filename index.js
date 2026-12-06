@@ -7,20 +7,21 @@ const path = require('node:path')
 const mongoose = require('mongoose')
 const { Client, GatewayIntentBits, Events } = require('discord.js')
 const { loadCommands, loadFeatures } = require('./lib/loader')
-const { createDisTube } = require('./lib/music')
 const config = require('./config')
+const settings = require('./lib/settings')
+const logs = require('./lib/logs')
 const { version, commitsBehind } = require('./lib/version')
 
-// Prefix every log line with a timestamp so the container logs show when things happened.
-for (const level of ['log', 'info', 'warn', 'error']) {
-    const original = console[level].bind(console)
-    console[level] = (...args) => original(`[${new Date().toISOString()}] [${level.toUpperCase()}]`, ...args)
-}
+// Prefix every log line with a timestamp so the container logs show when things happened,
+// and keep the lines for the web panel.
+logs.captureConsole()
 
 process.on('unhandledRejection', (err) => console.error('Unhandled promise rejection:', err))
 process.on('uncaughtException', (err) => {
     console.error('Uncaught exception, exiting:', err)
-    process.exit(1) // Docker restarts the container
+    // Docker restarts the container; save the last log lines first so the panel shows the crash
+    setTimeout(() => process.exit(1), 3000).unref()
+    logs.flush().finally(() => process.exit(1))
 })
 
 const { TOKEN, MONGO_URI } = process.env
@@ -28,8 +29,6 @@ if (!TOKEN) {
     console.error('TOKEN environment variable is not set!')
     process.exit(1)
 }
-
-console.log(`Starting bot v${version.number} (${version.shortCommit}) in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)
 
 const client = new Client({
     intents: [
@@ -41,15 +40,6 @@ const client = new Client({
         GatewayIntentBits.GuildInvites,
     ],
 })
-
-client.commands = loadCommands(path.join(__dirname, 'commands'))
-client.distube = createDisTube(client)
-require('./lib/commandHandler')(client)
-const features = loadFeatures(path.join(__dirname, 'features'), client, config.features)
-console.log(`Loaded ${new Set(client.commands.values()).size} commands`)
-console.log(`Features on: ${features.enabled.join(', ') || 'none'}`)
-if (features.disabled.length) console.log(`Features off: ${features.disabled.join(', ')}`)
-if (config.adminsOnly) console.log('Commands are restricted to administrators')
 
 client.once(Events.ClientReady, () => {
     console.log(`Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
@@ -72,10 +62,39 @@ mongoose.connection.on('disconnected', () => console.warn('MongoDB: disconnected
 mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message))
 
 async function main() {
-    if (MONGO_URI) await mongoose.connect(MONGO_URI)
-    else console.warn('MONGO_URI is not set - database features will not work')
+    if (MONGO_URI) {
+        await mongoose.connect(MONGO_URI)
+        await logs.persistTo(mongoose.connection)
+        // Settings saved in the web panel go into config before anything reads it.
+        await settings.load(mongoose.connection).catch((err) => console.error('Settings: could not load saved values:', err.message))
+    } else console.warn('MONGO_URI is not set - database features will not work')
 
+    console.log(`Starting bot v${version.number} (${version.shortCommit}) in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)
+    client.commands = loadCommands(path.join(__dirname, 'commands'))
+    client.distube = require('./lib/music').createDisTube(client)
+    require('./lib/commandHandler')(client)
+    const features = loadFeatures(path.join(__dirname, 'features'), client, config.features)
+    console.log(`Loaded ${new Set(client.commands.values()).size} commands`)
+    console.log(`Features on: ${features.enabled.join(', ') || 'none'}`)
+    if (features.disabled.length) console.log(`Features off: ${features.disabled.join(', ')}`)
+    if (config.adminsOnly) console.log('Commands are restricted to administrators')
+
+    startWebPanel(features)
     await client.login(TOKEN)
+}
+
+function startWebPanel(features) {
+    const port = Number(process.env.WEB_PORT)
+    if (!port) return
+    if (!process.env.WEB_PASSWORD) return console.warn('Web panel: WEB_PORT is set but WEB_PASSWORD is not - the panel stays off')
+    require('./lib/web/server').createWebServer({
+        client,
+        features,
+        port,
+        user: process.env.WEB_USER?.trim() || 'admin',
+        password: process.env.WEB_PASSWORD,
+        trustProxy: ['1', 'true', 'yes', 'on'].includes(process.env.WEB_TRUST_PROXY?.trim().toLowerCase()),
+    })
 }
 
 main().catch((err) => {

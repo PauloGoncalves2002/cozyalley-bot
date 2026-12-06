@@ -106,12 +106,46 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `ADMINS_ONLY` | não | `true` para só os administradores poderem usar comandos (por omissão: `true` em dev, `false` em main) |
 | `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
 | `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
+| `WEB_PORT` | não | Porta do painel web (ex.: `3000`). Sem ela o painel fica desligado. |
+| `WEB_PASSWORD` | para o painel | Password do painel. Sem ela o painel não arranca, mesmo com `WEB_PORT`. |
+| `WEB_USER` | não | Utilizador do painel (por omissão `admin`) |
+| `WEB_TRUST_PROXY` | não | `true` se o painel estiver atrás de um reverse proxy (usa `X-Forwarded-For`/`-Proto` para o IP e o cookie `Secure`) |
 
 ### IDs do servidor
 
 Os IDs de canais, categorias e cargos do servidor, o XP por canal e as
 subreddits do `!meme` estão todos em [`config.js`](config.js). Se o bot for
-usado noutro servidor, ou se algum canal/cargo mudar, é aí que se altera.
+usado noutro servidor, ou se algum canal/cargo mudar, é aí que se altera — ou
+no painel web, sem mexer no código (ver abaixo).
+
+## Painel web
+
+Com `WEB_PORT` e `WEB_PASSWORD` definidos, o bot serve um painel de
+administração (ex.: `http://ip-do-unraid:3000`) com login:
+
+- **Estado** – bot online, latência, versão, BD, memória, servidores, funcionalidades ligadas.
+- **Base de dados** – todas as coleções do MongoDB: procurar por nome/ID de
+  membro do Discord ou com filtro JSON, editar, criar e apagar documentos
+  (em JSON; datas como `{"$date": "..."}`). Os `discordId` aparecem com o nome
+  do membro.
+- **Configurações** – todas as secções do `config.js` (prefixo, funcionalidades,
+  canais, categorias, cargos, requisitos de rank, XP por canal…). Os valores
+  guardados ficam na BD (coleção `settings`, um documento por modo main/dev) e
+  sobrepõem-se ao `config.js`. Os IDs aparecem com o nome do canal/cargo, e os
+  que já não existem ficam a vermelho. Canais, categorias, cargos, ranks, XP por
+  canal e subreddits aplicam-se logo; o resto precisa de reiniciar (há um botão
+  **Reiniciar bot**, que sai do processo para o Docker o voltar a arrancar).
+  As variáveis de ambiente aparecem só para leitura, com os segredos escondidos.
+- **Logs** – os logs ao vivo, filtráveis por nível e texto. Ficam também na BD
+  (coleção capped `botLogs`, ~50 MB), por isso os de antes de um reinício ou
+  crash continuam visíveis.
+
+Segurança: a sessão é um cookie assinado (`HttpOnly`, `SameSite=Strict`, 7
+dias); mudar `WEB_PASSWORD` termina todas as sessões. Ao fim de 5 logins errados
+o IP fica bloqueado 15 minutos. Todas as alterações (BD, configurações,
+reinícios, logins) ficam registadas nos logs. O painel usa HTTP simples: não o
+exponhas à Internet sem um reverse proxy com HTTPS (ex.: Nginx Proxy Manager,
+com `WEB_TRUST_PROXY=true`) ou uma VPN (ex.: Tailscale).
 
 ## Correr localmente
 
@@ -170,6 +204,8 @@ config.js         IDs do servidor, modo main/dev e interruptores das funcionalid
 commands/         Um ficheiro por comando, agrupados por categoria (a pasta é a categoria)
 features/         Funcionalidades que reagem a eventos (cada pasta/ficheiro pode ser desligado)
 lib/              Código partilhado: carregador, handler de comandos, XP, música, moderação
+lib/web/          Servidor do painel web (login, API da BD, configurações, logs)
+web/              Páginas do painel web (HTML/CSS/JS, sem build)
 models/           Schemas do Mongoose (utilizadores, XP, awards, warns)
 ```
 

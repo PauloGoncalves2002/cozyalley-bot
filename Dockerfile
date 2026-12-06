@@ -21,5 +21,8 @@ ENV GIT_COMMIT=$GIT_COMMIT GIT_COMMIT_COUNT=$GIT_COMMIT_COUNT GIT_COMMIT_DATE=$G
 
 ENV NODE_ENV=production
 
-# Secrets (TOKEN, MONGO_URI) are passed at runtime as environment variables.
+# Web panel, only when WEB_PORT and WEB_PASSWORD are set (see README).
+EXPOSE 3000
+
+# Secrets (TOKEN, MONGO_URI, WEB_PASSWORD) are passed at runtime as environment variables.
 CMD ["node", "index.js"]

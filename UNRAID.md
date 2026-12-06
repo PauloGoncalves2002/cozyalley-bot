@@ -55,8 +55,16 @@ Depois *Add another Path, Port, Variable…* → **Variable**, duas vezes:
 - Key `TOKEN` → o token do bot (Discord Developer Portal)
 - Key `MONGO_URI` → a connection string do MongoDB
 
-Não precisa de portas nem volumes. *Apply*. Os logs vêem-se no ícone do
-container → *Logs*. Para atualizar: *Check for Updates* → *Update*.
+Para o **painel web** (opcional), junta mais duas *Variable* e uma *Port*:
+
+- Key `WEB_PORT` → `3000`
+- Key `WEB_PASSWORD` → uma password forte
+- *Port*: Container Port `3000`, Host Port `3000` (ou outra livre)
+
+O painel fica em `http://ip-do-unraid:3000` (ver "Painel web" no README).
+
+Não precisa de volumes. *Apply*. Os logs vêem-se no ícone do
+container → *Logs* (ou no painel). Para atualizar: *Check for Updates* → *Update*.
 
 ## 2b. Com o plugin Compose Manager
 
@@ -67,6 +75,7 @@ container → *Logs*. Para atualizar: *Check for Updates* → *Update*.
    ```
    TOKEN=...
    MONGO_URI=...
+   WEB_PASSWORD=...   # painel web na porta 3000 (opcional)
    ```
 
 4. *Compose Up*.

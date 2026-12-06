@@ -13,7 +13,7 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | Funcionalidade | O que faz | Variável para ligar/desligar |
 |---|---|---|
 | **Chamadas dinâmicas** | Entrar no canal "criar chamada" cria uma chamada de voz pessoal com um chat de texto privado; tudo é apagado quando a última pessoa sai. | `DYNAMIC_CALLS` |
-| **Questionário de boas-vindas** | Cada membro novo recebe um canal privado com 5 perguntas (idioma, género, origem, data de nascimento, descrição), em português ou inglês. | `SURVEY` |
+| **Questionário de boas-vindas** | Cada membro novo recebe um canal privado com 5 perguntas (idioma, género, origem, data de nascimento, descrição), em português ou inglês. No fim, a conversa é guardada como ficheiro de texto num canal de backup e o canal é apagado. | `SURVEY` |
 | **Logs do servidor** | Mensagens de entrada/saída e logs de mensagens, chamadas e convites nos canais de log. | `SERVER_LOG` |
 | **XP** | XP por mensagem (o valor depende do canal) e por tempo em chamada (com bónus de grupo). Membros novos ganham x5 durante a primeira semana. | `XP` |
 | **Ranks** | Uma vez por dia o bot guarda o XP de cada membro e atualiza o rank (copper → diamond). Cada rank exige XP total, XP de chamada, XP de chat e XP ganho num período recente (ver `rankRequirements` no `config.js`). Sobe-se logo; desce-se no máximo 1 rank por semana. | `XP` |
@@ -103,6 +103,7 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `PREFIX` | não | Muda o prefixo (`!` em main, `?` em dev) |
 | `ADMINS_ONLY` | não | `true` para só os administradores poderem usar comandos (por omissão: `true` em dev, `false` em main) |
 | `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
+| `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
 
 ### IDs do servidor
 

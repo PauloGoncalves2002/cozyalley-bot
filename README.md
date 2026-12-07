@@ -149,6 +149,10 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   membro do Discord ou com filtro JSON, editar, criar e apagar documentos
   (em JSON; datas como `{"$date": "..."}`). Os `discordId` aparecem com o nome
   do membro.
+- **Estatísticas** – **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
+  convidou), com o rank, contas secundárias, quem saiu ou não acabou o questionário e quantos
+  convidados contam para o XP de afiliado; os 10 que mais convidaram; procura por membro; e
+  quantos têm o convidante desconhecido. Corrige-se com `!invitedby`.
 - **Configurações** – todas as secções do `config.js` (prefixo, funcionalidades,
   canais, categorias, cargos, requisitos de rank, XP por canal…). Os valores
   guardados ficam na BD (coleção `settings`, um documento por modo main/dev) e

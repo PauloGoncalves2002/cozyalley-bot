@@ -40,7 +40,7 @@
 - [x] Confirmar que todos os IDs em `config.js` ainda existem no Discord (todos OK).
 - [ ] Ver na BD quantos utilizadores têm `invitedById: 'error'` (dados antigos)
       e limpar. (O `!about` e o `!xp` já mostram "unknown" para estes; um convite novo
-      substitui o `'error'`.)
+      substitui o `'error'`. `!invitedby` sem argumentos diz quantos são e corrige-os um a um.)
 - [ ] Ver `docker logs cozyalley-bot` à procura de erros recorrentes.
 - [ ] Montar o volume `/data/backups` no container (ver UNRAID.md) e confirmar que o
       painel → Backups não mostra o aviso de "não está num volume".

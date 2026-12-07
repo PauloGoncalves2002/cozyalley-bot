@@ -78,6 +78,7 @@ command: `/rank`, `/play`, `/award`…
 | `!warn <@user> <xp> <motivo>` | Avisa um utilizador e tira-lhe XP |
 | `!xp [user]` | Mostra o XP em detalhe: cada parte, últimos awards e warns, quem convidou, convidados e contas secundárias |
 | `!alt <@secundária> <@principal \| remove>` | Liga uma conta secundária à principal (ou desliga). Sem argumentos, lista as contas secundárias. |
+| `!invitedby <@membro> [@quem convidou \| remove]` | Mostra, define ou apaga quem convidou um membro (para corrigir o rastreio de convites). Recusa loops (A convidou B e B convidou A). Sem argumentos, diz quantos membros têm o convidante desconhecido (`'error'`) (`!inviter`). |
 | `!kick <@user> <motivo>` | Expulsa um utilizador |
 | `!ban <@user> <motivo>` | Bane um utilizador |
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |

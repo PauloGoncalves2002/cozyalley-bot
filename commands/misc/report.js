@@ -5,6 +5,10 @@ const { replyTemp } = require('../../lib/utils')
 module.exports = {
     description: 'Reports a user to the mods',
     usage: '<@user> <reason>',
+    slash: {
+        ephemeral: true,
+        options: [{ type: 'user', name: 'user', description: 'Who to report', required: true }, { type: 'string', name: 'reason', description: 'What happened', required: true }],
+    },
     run: async ({ message, args }) => {
         const channel = message.guild.channels.cache.find((c) => c.name === channels.reportsName)
         if (message.deletable) await message.delete()

@@ -1,5 +1,5 @@
 const { EmbedBuilder } = require('discord.js')
-const { prefix, color } = require('../../config')
+const { prefix, color, slashCommands } = require('../../config')
 
 module.exports = {
     description: 'Lists all commands',
@@ -13,6 +13,7 @@ module.exports = {
         }
 
         const embed = new EmbedBuilder().setColor(color).setTitle('Commands')
+        if (slashCommands) embed.setFooter({ text: `Every command also works with / instead of ${prefix}` })
         for (const [category, lines] of Object.entries(byCategory)) {
             embed.addFields({ name: category[0].toUpperCase() + category.slice(1), value: lines.join('\n').slice(0, 1024) })
         }

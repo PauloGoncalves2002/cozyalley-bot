@@ -29,7 +29,7 @@ h2 { font-size: 16px; }
 h3 { font-size: 14px; }
 code, pre, textarea.code { font-family: var(--mono); font-size: 12.5px; }
 
-button, input, select, textarea {
+button, a.button, input, select, textarea {
     font: inherit;
     color: inherit;
     background: var(--panel-2);
@@ -38,8 +38,10 @@ button, input, select, textarea {
     padding: 6px 10px;
 }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-button { cursor: pointer; white-space: nowrap; }
-button:hover { border-color: var(--muted); }
+button, a.button { cursor: pointer; white-space: nowrap; }
+a.button { text-decoration: none; display: inline-block; }
+input[type=checkbox] { padding: 0; }
+button:hover, a.button:hover { border-color: var(--muted); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger { color: var(--error); border-color: color-mix(in srgb, var(--error) 50%, var(--border)); }
 button:disabled { opacity: .5; cursor: default; }

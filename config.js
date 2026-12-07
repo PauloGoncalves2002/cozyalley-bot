@@ -30,8 +30,15 @@ module.exports = {
         'server-log': flag('SERVER_LOG', !isDev), // join/leave news and message/call/invite logs
         xp: flag('XP', !isDev), // chat and call XP
         'activity-log': flag('ACTIVITY_LOG', true), // writes members, messages, voice etc. to the console logs
+        backup: flag('BACKUPS', !isDev), // daily database backup (see lib/backup.js)
     },
     color: 0xffb3eb,
+
+    // Automatic database backups (features/backup.js). Also editable in the web panel.
+    backup: {
+        intervalHours: Number(process.env.BACKUP_INTERVAL_HOURS) || 168, // every 7 days
+        keep: Number(process.env.BACKUP_KEEP) || 8, // automatic backups kept (older ones are deleted)
+    },
 
     channels: {
         botLog: '782340550141280315',

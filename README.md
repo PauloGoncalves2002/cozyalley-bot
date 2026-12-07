@@ -20,6 +20,7 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **Convites** | Guarda quem convidou cada membro novo (compara os usos de cada convite). Quem convida ganha 1000 XP + 10% do XP do convidado (AffiliateXp) quando este acaba o questionário. Precisa da permissão **Gerir servidor**. | `XP` |
 | **Contas secundárias** | Uma conta ligada a outra com `!alt` dá todo o seu XP à conta principal (OtherAccountsXp) e não conta para o bónus de grupo nas chamadas. | `XP` |
 | **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. | `SLASH_COMMANDS` |
+| **Backups da BD** | Guarda todas as coleções da base de dados num ficheiro (por omissão uma vez por semana, configurável) e permite restaurá-las pelo painel web ou com `!backup`. Ver [Backups](#backups). | `BACKUPS` |
 | **Verificação do config** | Ao arrancar, avisa nos logs se algum canal, categoria ou cargo do `config.js` já não existe no servidor. | sempre ligado |
 | **Registo de atividade** | Escreve nos logs (consola e painel web) tudo o que acontece: entradas e saídas, mudanças de nome e cargos, mensagens enviadas/editadas/apagadas, entradas e saídas de chamadas, mute/stream, canais, cargos, convites e bans. Ligado também no bot de dev (só escreve nos logs, não publica nada). | `ACTIVITY_LOG` |
 | **Estado do bot** | "Watching cozyalley.net" no bot principal, "Playing DEV mode" no bot de testes. | sempre ligado |
@@ -80,6 +81,7 @@ command: `/rank`, `/play`, `/award`…
 | `!kick <@user> <motivo>` | Expulsa um utilizador |
 | `!ban <@user> <motivo>` | Bane um utilizador |
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |
+| `!backup [now \| restore <n.º \| nome> [confirm]]` | Lista os backups da BD, faz um agora (`now`) ou restaura um (`restore`; sem `confirm` só mostra o que vai fazer). Ver [Backups](#backups). |
 | `!backupsurveys [confirm]` | Guarda cada questionário terminado (categorias "survey archive" e os que ficaram na categoria do questionário) como ficheiro de texto no canal de backup e apaga o canal (sem `confirm` só mostra quantos são) |
 | `!say <texto>` | Escreve uma mensagem como o bot |
 | `!simjoin` / `!simleft` | Simula a entrada/saída de um membro (para testes) |
@@ -116,10 +118,14 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `BOT_MODE` | não | `main` (por omissão) ou `dev` (bot de testes, ver abaixo) |
 | `PREFIX` | não | Muda o prefixo (`!` em main, `?` em dev) |
 | `ADMINS_ONLY` | não | `true` para só os administradores poderem usar comandos (por omissão: `true` em dev, `false` em main) |
-| `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
+| `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG`, `BACKUPS` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
 | `SLASH_COMMANDS` | não | `false` para não registar os slash commands (por omissão `true`) |
 | `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
 | `ERROR_CHANNEL` | não | ID do canal para onde vão os erros. Por omissão o bot principal usa o canal `errors` do `config.js` e o bot de dev não envia erros. |
+| `BACKUP_DIR` | não | Pasta dos backups da BD. Na imagem Docker é `/data/backups` (monta lá um volume!); fora do Docker, `./backups`. |
+| `BACKUP_INTERVAL_HOURS` | não | De quantas em quantas horas é feito o backup automático (por omissão `168` = semanal; `24` = diário). Também se muda no painel. |
+| `BACKUP_KEEP` | não | Quantos backups automáticos guardar (por omissão `8`). Também se muda no painel. |
+| `BACKUP_CHANNEL` | não | ID de um canal **privado** do Discord para onde vai uma cópia de cada backup automático (até 10 MB). Contém dados pessoais dos membros (datas de nascimento, descrições): só admins devem ver o canal. |
 | `WEB_PORT` | não | Porta do painel web (ex.: `3000`). Sem ela o painel fica desligado. |
 | `WEB_PASSWORD` | para o painel | Password do painel. Sem ela o painel não arranca, mesmo com `WEB_PORT`. |
 | `WEB_USER` | não | Utilizador do painel (por omissão `admin`) |
@@ -150,6 +156,7 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   canal aplicam-se logo; o resto precisa de reiniciar (há um botão
   **Reiniciar bot**, que sai do processo para o Docker o voltar a arrancar).
   As variáveis de ambiente aparecem só para leitura, com os segredos escondidos.
+- **Backups** – lista dos backups da BD: fazer um agora, descarregar, enviar um ficheiro, restaurar (escolhendo as coleções) e apagar. Ver [Backups](#backups).
 - **Logs** – os logs ao vivo, filtráveis por nível e texto. Ficam também na BD
   (coleção capped `botLogs`, ~50 MB), por isso os de antes de um reinício ou
   crash continuam visíveis.
@@ -160,6 +167,32 @@ o IP fica bloqueado 15 minutos. Todas as alterações (BD, configurações,
 reinícios, logins) ficam registadas nos logs. O painel usa HTTP simples: não o
 exponhas à Internet sem um reverse proxy com HTTPS (ex.: Nginx Proxy Manager,
 com `WEB_TRUST_PROXY=true`) ou uma VPN (ex.: Tailscale).
+
+## Backups
+
+O bot guarda todas as coleções do MongoDB (documentos, opções e índices) num ficheiro
+`cozyalley-<tipo>-<data>.jsonl.gz` (JSON comprimido; abre-se com qualquer descompressor gzip).
+Os logs (`botLogs`) ficam de fora, por serem grandes.
+
+**Onde ficam:** na pasta `BACKUP_DIR`, que no container é `/data/backups`. É preciso montar
+essa pasta num volume, senão os backups desaparecem a cada atualização (o Watchtower recria o
+container). O `docker-compose.yml` já a monta em `/mnt/user/appdata/cozyalley-bot/backups` no
+Unraid; no separador Docker do Unraid junta um *Path* (ver [UNRAID.md](UNRAID.md)). Se não
+estiver num volume, o bot avisa nos logs e no painel. Para ter também uma cópia fora do servidor,
+define `BACKUP_CHANNEL`.
+
+**Quando:** automaticamente a cada `intervalHours` horas (por omissão 168 = 1 semana), ficando
+os últimos `keep` (8). Mudam-se no painel (Configurações → backup, aplica-se logo) ou com
+`BACKUP_INTERVAL_HOURS` / `BACKUP_KEEP`. Também se fazem à mão no painel ou com `!backup now`.
+Os manuais e os enviados nunca são apagados automaticamente.
+
+**Restaurar:** no painel (Backups → Restaurar, dá para escolher só algumas coleções) ou com
+`!backup restore <nome> confirm`. O ficheiro é verificado por inteiro antes de mexer na BD, cada
+coleção é carregada à parte e só depois trocada pela atual, por isso um ficheiro estragado ou um
+erro a meio não deixam nada meio restaurado. Antes de restaurar é feito um backup "antes de
+restauro" dos dados atuais, para se poder desfazer. No fim, reinicia o bot. Um backup
+descarregado pode ser enviado de novo pelo painel (Enviar ficheiro…), por exemplo para o
+restaurar no bot de dev.
 
 ## Correr localmente
 

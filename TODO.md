@@ -1,50 +1,42 @@
 # Checklist – coisas desativadas ou a melhorar
 
-## Desativado / nunca implementado
+## Feito
 
-- [ ] **Rastreio de convites** – guardar quem convidou cada membro (`invitedById`).
-      O `getInviter.js` antigo deixou de funcionar e foi apagado; sem isto o
-      **AffiliateXp** (`lib/xp.js`) fica sempre a 0.
-- [ ] **Mostrar "Convidado por" no `!about`** (depende do ponto anterior).
-- [ ] **Contas secundárias (`accFrom`)** – não há comando para ligar uma conta
-      secundária à principal; o **OtherAccountsXp** só funciona editando a BD.
+- [x] **Rastreio de convites** – `features/xp/invites.js` guarda `invitedById` quando alguém
+      entra (precisa da permissão **Gerir servidor**). Só conta para o AffiliateXp quem acabou o
+      questionário e não é conta secundária.
+- [x] **"Convidado por" no `!about`**.
+- [x] **Contas secundárias (`accFrom`)** – comando `!alt <@secundária> <@principal | remove>`.
 - [x] **Subida automática de rank** – tarefa diária em `features/xp/ranks.js`, requisitos
       em `rankRequirements` no `config.js`, `!rank` mostra o progresso.
-- [ ] **Boost "D-rank" (`lastDRank`)** – é lido em `applyBoosts` mas nunca é
-      definido. Implementar ou remover.
-- [ ] **Linktr.ee** – aparece no `!about` mas não há forma de o definir
-      (pergunta no questionário ou comando `!linktree`).
+- [x] **Boost "D-rank" (`lastDRank`)** – removido (nunca era definido).
+- [x] **Linktr.ee** – comando `!linktree`.
 - [x] **Canal "Interesting-stuff"** – ID adicionado ao `config.js` (as mensagens
       contavam como "Others"; o histórico antigo não é corrigido).
-- [ ] **Campo `plus`** no `user-schema` – não é usado. Remover ou dar-lhe uso.
-- [ ] **Comando de admin para ver XP** (o antigo `!xp` foi apagado).
-
-## Pode falhar (serviços externos)
-
-- [ ] **`!meme`** – o Reddit bloqueia (403) pedidos sem autenticação vindos de
-      servidores. Usar OAuth do Reddit ou outra fonte de memes.
+- [x] **Campo `plus`** – removido do `user-schema`.
+- [x] **Comando de admin para ver XP** – `!xp [user]`.
+- [x] **`!meme`** – removido (o Reddit bloqueava os pedidos).
 - [x] **`!lyrics`** – passou a usar a API do LRCLIB (gratuita, sem chave) em vez
       do `genius-lyrics`, que era bloqueado.
+- [x] **Validar `config.js` no arranque** – `lib/configCheck.js` avisa nos logs.
+- [x] **Recuperar chamadas dinâmicas órfãs** – feito no arranque em `features/dynamic-calls.js`.
+- [x] **Timers de XP de chamada após reinício** – feito no arranque em `features/xp/callXpAdd.js`.
+- [x] **`getXp` recursivo** – com cache (partilhada na atualização diária) e proteção contra ciclos.
+- [x] **Slash commands** – todos os comandos, via `lib/slashCommands.js`.
+- [x] **Leaderboard** – `!top [total | chat | call]`, a partir dos snapshots diários.
+- [x] **Testes básicos e lint** – `npm test` (utils, xp, ranks, convites, slash commands…) e
+      `npm run lint` (ESLint), ambos no CI.
+
+## A vigiar
+
 - [ ] **Música** – depende do yt-dlp/YouTube; vigiar os logs quando o YouTube muda.
-
-## Melhorias
-
-- [ ] **Validar `config.js` no arranque** – avisar nos logs se algum canal,
-      cargo ou categoria já não existe (hoje falha em silêncio).
-- [ ] **Recuperar chamadas dinâmicas órfãs** – se o bot estiver offline quando
-      a última pessoa sai, o canal, o chat e o cargo ficam para trás.
-- [ ] **Timers de XP de chamada após reinício** – quem já estava em chamada
-      quando o bot arranca não começa a ganhar XP até alguém entrar/sair.
-- [ ] **`getXp` recursivo** – o cálculo de AffiliateXp/OtherAccountsXp faz
-      várias consultas por utilizador; pode ficar lento e não tem proteção
-      contra ciclos (A convidou B, B convidou A).
-- [ ] **Slash commands** (`/play`, `/about`…) em vez de só prefixo `!`.
-- [ ] **Leaderboard** (`!top`) com o XP total.
-- [ ] **Testes básicos** – já há `npm test` (ranks) e `npm run check` no CI; faltam `lib/utils.js`, `lib/xp.js` e lint.
+- [ ] **Slash commands** – se os logs disserem que não há acesso para os registar, convidar
+      o bot outra vez com o scope `applications.commands`.
 
 ## Verificar com acesso ao servidor/BD
 
 - [x] Confirmar que todos os IDs em `config.js` ainda existem no Discord (todos OK).
 - [ ] Ver na BD quantos utilizadores têm `invitedById: 'error'` (dados antigos)
-      e limpar.
+      e limpar. (O `!about` e o `!xp` já mostram "unknown" para estes; um convite novo
+      substitui o `'error'`.)
 - [ ] Ver `docker logs cozyalley-bot` à procura de erros recorrentes.

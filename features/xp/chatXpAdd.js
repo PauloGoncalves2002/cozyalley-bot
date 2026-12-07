@@ -24,8 +24,7 @@ module.exports = (client) => {
         const userXp = (await UserXp.findOne({ discordId: message.author.id })) ?? {}
         const { key, base } = channelXp(message.channel)
 
-        let xp = applyBoosts(base, userDb, userXp)
-        if (xp === null) return
+        let xp = applyBoosts(base, userDb)
 
         // Anti-spam: messages sent shortly after the previous one in the same bucket give less XP
         const last = userXp[`${key}Last`]

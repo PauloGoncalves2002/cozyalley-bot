@@ -1,4 +1,4 @@
-const { ChannelType, Events, PermissionFlagsBits } = require('discord.js')
+const { ChannelType, Events, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
 const { categories, roles } = require('../config')
 
 // Joining a channel in the "create call" category creates a personal voice call,
@@ -75,7 +75,66 @@ async function leaveCall(member, channel) {
     }
 }
 
+const SNOWFLAKE = /^\d{17,20}$/
+
+/**
+ * A call role is named after its voice channel's ID and created right after it. Checking the
+ * timing too makes sure no other role that happens to have a number as name is touched.
+ */
+function isCallRole(role) {
+    if (!SNOWFLAKE.test(role.name)) return false
+    const gap = role.createdTimestamp - SnowflakeUtil.timestampFrom(role.name)
+    return gap >= 0 && gap < 60_000
+}
+
+/**
+ * Fixes what happened while the bot was offline: deletes calls everyone left (with their chat
+ * and role), chats and roles whose call is gone, and gives/removes call roles to match who is in
+ * each call now.
+ */
+async function recover(guild) {
+    await guild.members.fetch() // so every member holding a call role is known
+    const inCategory = guild.channels.cache.filter((c) => c.parentId === categories.calls)
+    const voices = inCategory.filter((c) => c.type === ChannelType.GuildVoice)
+    const callRoles = guild.roles.cache.filter(isCallRole)
+    const chats = inCategory.filter((c) => c.type === ChannelType.GuildText && SNOWFLAKE.test(c.topic ?? ''))
+    // Only voice channels that have a call role or chat were made by the bot
+    const calls = voices.filter((v) => callRoles.some((r) => r.name === v.id) || chats.some((c) => c.topic === v.id))
+    let deleted = 0
+
+    for (const voice of calls.values()) {
+        const role = callRoles.find((r) => r.name === voice.id)
+        if (voice.members.size === 0) {
+            await safeDelete(voice)
+            await safeDelete(chats.find((c) => c.topic === voice.id))
+            await safeDelete(role)
+            deleted++
+            continue
+        }
+        if (!role) continue
+        for (const member of voice.members.values()) if (!member.roles.cache.has(role.id)) await member.roles.add(role)
+        for (const member of role.members.values()) if (member.voice.channelId !== voice.id) await member.roles.remove(role)
+    }
+    // Leftovers of calls deleted by hand
+    const leftovers = [...chats.values()].filter((chat) => guild.channels.cache.has(chat.id) && !guild.channels.cache.has(chat.topic))
+    leftovers.push(...callRoles.filter((role) => guild.roles.cache.has(role.id) && !guild.channels.cache.has(role.name)).values())
+    for (const thing of leftovers) await safeDelete(thing)
+    deleted += leftovers.length
+
+    // Someone waiting in "create call" while the bot was offline still gets their call
+    for (const channel of guild.channels.cache.filter((c) => c.parentId === categories.createCall && c.isVoiceBased()).values()) {
+        for (const member of channel.members.values()) if (!member.user.bot) await createCall(member)
+    }
+
+    console.log(`Dynamic calls: startup check done (${calls.size} call(s) found, ${deleted} leftover(s) deleted)`)
+}
+
 module.exports = (client) => {
+    client.once(Events.ClientReady, async () => {
+        const guild = client.guilds.cache.get(roles.everyone)
+        if (guild) await recover(guild).catch((err) => console.error('dynamic-calls: startup check failed:', err))
+    })
+
     client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
         if (oldState.channelId === newState.channelId) return
 

@@ -13,6 +13,7 @@ module.exports = {
     description: "Shows a user's rank and what they need for the next one",
     usage: '[user]',
     aliases: ['ranks', 'nivel'],
+    slash: { options: [{ type: 'user', name: 'user', description: 'Whose rank to show (you, if empty)' }] },
     run: async ({ message, args }) => {
         const member = getMember(message, args[0])
         if (member.user.bot) return message.reply("You can't do that with bots...")

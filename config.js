@@ -19,6 +19,8 @@ module.exports = {
     prefix: process.env.PREFIX?.trim() || (isDev ? '?' : '!'),
     // In dev, only members with Administrator can use commands (ADMINS_ONLY=false to allow everyone).
     adminsOnly: flag('ADMINS_ONLY', isDev),
+    // Every command also as a slash command (/play, /about...). SLASH_COMMANDS=false to turn off.
+    slashCommands: flag('SLASH_COMMANDS', true),
 
     // Feature folders/files in ./features that can be switched off. Each can be
     // overridden with an environment variable, e.g. DYNAMIC_CALLS=false.
@@ -106,6 +108,4 @@ module.exports = {
     thematicXp: 20,
     callChatXp: 2,
     otherChatXp: 1,
-
-    memeSubreddits: ['dankmemes', 'meme', 'comedyheaven', 'hmmm', 'shitposting', 'chadposting'],
 }

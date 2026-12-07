@@ -9,7 +9,6 @@ const userSchema = new mongoose.Schema({
     discordId: reqString,
     invitedById: String,
     accFrom: String,
-    plus: Number,
     rank: Number,
     rankChangedAt: Date,
     gender: String,
@@ -19,7 +18,7 @@ const userSchema = new mongoose.Schema({
     firstJoin: Date,
     primaryLanguage: String,
     surveyProgress: Number,
-    linktree: String
+    linktree: String,
 })
 
 module.exports = mongoose.model('users', userSchema)

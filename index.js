@@ -12,6 +12,7 @@ const settings = require('./lib/settings')
 const logs = require('./lib/logs')
 const errorReport = require('./lib/errorReport')
 const { version, commitsBehind } = require('./lib/version')
+const { checkConfig } = require('./lib/configCheck')
 
 // Prefix every log line with a timestamp so the container logs show when things happened,
 // and keep the lines for the web panel.
@@ -60,6 +61,7 @@ const client = new Client({
 
 client.once(Events.ClientReady, () => {
     console.log(`Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
+    checkConfig(client)
     commitsBehind().then((status) => {
         if (!status) console.warn(`Version v${version.number}: couldn't check GitHub for updates`)
         else if (status.behind === 0) console.log(`Version v${version.number}: up to date with main`)
@@ -93,6 +95,7 @@ async function main() {
     client.commands = loadCommands(path.join(__dirname, 'commands'))
     client.distube = require('./lib/music').createDisTube(client)
     require('./lib/commandHandler')(client)
+    if (config.slashCommands) require('./lib/slashCommands')(client)
     const features = loadFeatures(path.join(__dirname, 'features'), client, config.features)
     console.log(`Loaded ${new Set(client.commands.values()).size} commands`)
     console.log(`Features on: ${features.enabled.join(', ') || 'none'}`)

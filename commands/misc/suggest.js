@@ -6,6 +6,7 @@ module.exports = {
     description: 'Gives a suggestion for the server',
     usage: '<suggestion>',
     aliases: ['suggestion', 'sugerir', 'sugestão', 'sugestao'],
+    slash: { ephemeral: true, options: [{ type: 'string', name: 'suggestion', description: 'Your suggestion', required: true }] },
     run: async ({ message, text }) => {
         const channel = message.guild.channels.cache.find((c) => c.name === channels.reportsName)
         if (message.deletable) await message.delete()

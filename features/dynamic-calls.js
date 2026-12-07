@@ -1,5 +1,6 @@
 const { ChannelType, Events, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
 const { categories, roles } = require('../config')
+const { fetchAllMembers } = require('../lib/members')
 
 // Joining a channel in the "create call" category creates a personal voice call,
 // plus a private text chat that only people in that call (role named after the
@@ -93,7 +94,7 @@ function isCallRole(role) {
  * each call now.
  */
 async function recover(guild) {
-    await guild.members.fetch() // so every member holding a call role is known
+    await fetchAllMembers(guild) // so every member holding a call role is known
     const inCategory = guild.channels.cache.filter((c) => c.parentId === categories.calls)
     const voices = inCategory.filter((c) => c.type === ChannelType.GuildVoice)
     const callRoles = guild.roles.cache.filter(isCallRole)

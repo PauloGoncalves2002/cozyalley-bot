@@ -4,6 +4,7 @@ const XpSnapshot = require('../../models/xpSnapshot-schema')
 const { channels, roles, rankRequirements } = require('../../config')
 const { getXp, syncRank } = require('../../lib/xp')
 const { DAY, startOfDay, targetRank, nextRank } = require('../../lib/ranks')
+const { fetchAllMembers } = require('../../lib/members')
 
 // Once a day: save every member's XP (the history the "recent XP" requirements need),
 // then move each member to the rank their XP gives them.
@@ -63,7 +64,7 @@ async function dailyUpdate(client) {
     if (!guild) return console.warn('ranks: server not found')
 
     console.log('Daily rank update: starting')
-    const members = await guild.members.fetch()
+    const members = await fetchAllMembers(guild)
     const users = await User.find({ rank: { $gte: 1 } })
     let done = 0
     let failed = 0
@@ -82,7 +83,11 @@ async function dailyUpdate(client) {
 }
 
 module.exports = (client) => {
-    const run = () => dailyUpdate(client).catch((err) => console.error('ranks:', err))
+    const run = () =>
+        dailyUpdate(client).catch((err) => {
+            lastRun = 0 // try again at the next hourly check instead of skipping the day
+            console.error('ranks: daily update failed, retrying within the hour:', err)
+        })
     client.once(Events.ClientReady, () => {
         run()
         setInterval(run, HOUR) // runs the first time it fires on a new (UTC) day

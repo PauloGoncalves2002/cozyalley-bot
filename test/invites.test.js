@@ -26,3 +26,17 @@ test('unclear cases give null', () => {
     assert.equal(findUsedInvite(before, before), null) // nothing changed (e.g. vanity URL)
     assert.equal(findUsedInvite(before, snap([])), null) // two invites gone
 })
+
+test('setting an inviter that would make a loop is refused', async (t) => {
+    const User = require('../models/user-schema')
+    const { wouldLoop } = require('../commands/mod/invitedby')
+    // 111 invited 222, 222 invited 333; 444 has an old 'error' entry
+    const invitedBy = { 222: '111', 333: '222', 444: 'error' }
+    t.mock.method(User, 'findOne', ({ discordId }) => ({ lean: async () => ({ invitedById: invitedBy[discordId] }) }))
+    const id = (n) => String(n).padStart(18, '0')
+    for (const key of Object.keys(invitedBy)) invitedBy[id(key)] = invitedBy[key] === 'error' ? 'error' : id(invitedBy[key])
+    assert.equal(await wouldLoop(id(111), id(333)), true) // 111 -> 222 -> 333 -> 111
+    assert.equal(await wouldLoop(id(111), id(222)), true)
+    assert.equal(await wouldLoop(id(333), id(111)), false)
+    assert.equal(await wouldLoop(id(555), id(444)), false)
+})

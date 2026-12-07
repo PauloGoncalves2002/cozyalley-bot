@@ -140,6 +140,7 @@ function renderLogin(error) {
 const PAGES = [
     ['status', 'Estado'],
     ['db', 'Base de dados'],
+    ['stats', 'Estatísticas'],
     ['config', 'Configurações'],
     ['backups', 'Backups'],
     ['logs', 'Logs'],
@@ -178,7 +179,7 @@ async function route() {
         }
     }
     const [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/')
-    const pages = { status: statusPage, db: dbPage, config: configPage, backups: backupsPage, logs: logsPage }
+    const pages = { status: statusPage, db: dbPage, stats: statsPage, config: configPage, backups: backupsPage, logs: logsPage }
     const render = pages[page] ?? statusPage
     try {
         await render(rest.map(decodeURIComponent))
@@ -552,6 +553,159 @@ function sectionCard(section, lookup, rerender) {
             section.saved !== null && h('button', { onclick: reset }, 'Repor por omissão'),
         ),
     )
+}
+
+// ---- Statistics ----------------------------------------------------------------------------
+
+const STATS = [['invites', 'Árvore de convites', invitesStats]]
+
+async function statsPage([tab]) {
+    const current = STATS.find(([id]) => id === tab) ?? STATS[0]
+    const content = h('div')
+    layout('stats', [
+        h('h1', {}, 'Estatísticas'),
+        h('div', { class: 'tabs' }, STATS.map(([id, label]) => h('a', { href: `#/stats/${id}`, class: id === current[0] ? 'active' : null }, label))),
+        content,
+    ])
+    await current[2](content)
+}
+
+/** Builds the invite forest: roots are members with no known inviter (or in a loop). */
+function buildInviteTree(nodes) {
+    const byId = new Map(nodes.map((n) => [n.id, { ...n, children: [] }]))
+    for (const node of byId.values()) {
+        const parent = node.invitedBy && byId.get(node.invitedBy)
+        if (parent) parent.children.push(node)
+    }
+    const visited = new Set()
+    const walk = (node) => {
+        visited.add(node.id)
+        node.children = node.children.filter((c) => !visited.has(c.id))
+        node.total = 0
+        node.counted = 0
+        for (const child of node.children) {
+            walk(child)
+            node.total += 1 + child.total
+            if (child.rank && !child.alt) node.counted++
+        }
+        node.children.sort((a, b) => b.total - a.total)
+        return node
+    }
+    const roots = [...byId.values()].filter((n) => !n.invitedBy || !byId.has(n.invitedBy)).map(walk)
+    // Anyone not reached is in a loop (A invited B, B invited A): show them as roots too
+    for (const node of byId.values()) if (!visited.has(node.id)) roots.push(Object.assign(walk(node), { loop: true }))
+    roots.sort((a, b) => b.total - a.total)
+    return { roots, byId }
+}
+
+async function invitesStats(container) {
+    container.replaceChildren(h('p', { class: 'muted' }, 'A carregar…'))
+    const data = await api('GET', '/api/stats/invites')
+    const { roots, byId } = buildInviteTree(data.nodes)
+    const members = data.members
+    const nameOf = (id) => members[id]?.name ?? members[id]?.username ?? id
+
+    const all = [...byId.values()]
+    const inviters = all.filter((n) => n.children.length).sort((a, b) => b.children.length - a.children.length || b.total - a.total)
+    const stat = (label, value, extra) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), extra)
+
+    const search = h('input', { class: 'grow', placeholder: 'Procurar membro (nome ou ID)…' })
+    const tree = h('div', { class: 'tree' })
+    let openAll = null // null: default (first level open)
+
+    function row(node) {
+        const m = members[node.id]
+        return h('div', { class: 'tree-row' },
+            h('span', { class: 'member', title: `${m?.username ?? ''} · ${node.id}` },
+                m?.avatar && h('img', { src: m.avatar, alt: '' }),
+                m?.name ? m.name : h('span', { class: 'muted' }, node.id)),
+            m && !m.inServer && h('span', { class: 'badge' }, 'saiu'),
+            node.rank ? h('span', { class: 'badge accent' }, node.rank) : h('span', { class: 'badge warn', title: 'Não acabou o questionário: não conta para o XP de afiliado' }, 'sem questionário'),
+            node.alt && h('span', { class: 'badge', title: 'Conta secundária: não conta para o XP de afiliado' }, 'secundária'),
+            node.loop && h('span', { class: 'badge error', title: 'Faz parte de um loop de convites' }, 'loop'),
+            node.children.length > 0 && h('span', { class: 'muted small tree-count' },
+                `${node.children.length} convidado${node.children.length === 1 ? '' : 's'}`,
+                node.total > node.children.length ? ` · ${node.total} na árvore` : '',
+                ` · ${node.counted} conta${node.counted === 1 ? '' : 'm'} p/ XP`),
+        )
+    }
+
+    function branch(node, depth, keep) {
+        const children = keep ? node.children.filter((c) => keep.has(c.id)) : node.children
+        if (!children.length) return h('li', {}, h('div', { class: 'tree-leaf' }, row(node)))
+        const open = openAll ?? (keep ? true : depth === 0)
+        return h('li', {}, h('details', { open }, h('summary', {}, row(node)), h('ul', {}, children.map((c) => branch(c, depth + 1, keep)))))
+    }
+
+    function render() {
+        const q = search.value.trim().toLowerCase()
+        let keep = null
+        if (q) {
+            // Keep every match, its whole chain of inviters and everyone below it
+            keep = new Set()
+            const addDown = (n) => {
+                keep.add(n.id)
+                n.children.forEach(addDown)
+            }
+            for (const n of all) {
+                const m = members[n.id]
+                if (![n.id, m?.name, m?.username].some((v) => v?.toLowerCase().includes(q))) continue
+                addDown(n)
+                for (let up = n; up?.invitedBy && !keep.has(up.invitedBy); up = byId.get(up.invitedBy)) keep.add(up.invitedBy)
+            }
+        }
+        const shown = keep ? roots.filter((r) => keep.has(r.id)) : roots
+        tree.replaceChildren(
+            shown.length
+                ? h('ul', {}, shown.map((r) => branch(r, 0, keep)))
+                : h('p', { class: 'muted' }, q ? 'Ninguém encontrado.' : 'Ainda não há convites registados.'),
+        )
+    }
+    search.addEventListener('input', () => {
+        openAll = null
+        render()
+    })
+
+    container.replaceChildren(
+        h('div', { class: 'stats' },
+            stat('Membros com convidante', fmtNumber(all.filter((n) => n.invitedBy).length)),
+            stat('Quem convidou alguém', fmtNumber(inviters.length)),
+            stat('Maior árvore', roots[0] ? fmtNumber(roots[0].total) : '0', roots[0] && h('div', { class: 'muted small' }, nameOf(roots[0].id))),
+            stat('Convidante desconhecido', fmtNumber(data.unknown), h('div', { class: 'muted small' }, `+${fmtNumber(data.noInviter)} sem convidante`)),
+        ),
+        inviters.length > 0 && h('div', { class: 'card' },
+            h('h2', {}, 'Quem mais convidou'),
+            h('div', { class: 'table-wrap' }, h('table', {},
+                h('thead', {}, h('tr', {}, ['#', 'Membro', 'Convidados', 'Contam p/ XP', 'Na árvore'].map((c) => h('th', {}, c)))),
+                h('tbody', {}, inviters.slice(0, 10).map((n, i) => h('tr', {
+                    onclick: () => {
+                        search.value = n.id
+                        openAll = null
+                        render()
+                        tree.scrollIntoView({ behavior: 'smooth' })
+                    },
+                },
+                h('td', { class: 'num' }, i + 1),
+                h('td', {}, memberCell(n.id, members)),
+                h('td', { class: 'num' }, fmtNumber(n.children.length)),
+                h('td', { class: 'num' }, fmtNumber(n.counted)),
+                h('td', { class: 'num' }, fmtNumber(n.total)))))),
+            ),
+        ),
+        h('div', { class: 'card' },
+            h('div', { class: 'row between', style: 'margin-bottom:8px' },
+                h('h2', { style: 'margin:0' }, 'Árvore'),
+                h('div', { class: 'row grow', style: 'justify-content:flex-end' },
+                    search,
+                    h('button', { onclick: () => ((openAll = true), render()) }, 'Abrir tudo'),
+                    h('button', { onclick: () => ((openAll = false), render()) }, 'Fechar tudo'),
+                ),
+            ),
+            h('p', { class: 'muted small' }, 'Cada membro aparece por baixo de quem o convidou. Só contam para o XP de afiliado os convidados que acabaram o questionário e não são contas secundárias. Para corrigir um convidante usa ', h('code', {}, '!invitedby'), '.'),
+            tree,
+        ),
+    )
+    render()
 }
 
 // ---- Backups -------------------------------------------------------------------------------

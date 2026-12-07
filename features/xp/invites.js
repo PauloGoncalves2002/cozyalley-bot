@@ -28,7 +28,6 @@ async function refresh(guild) {
 }
 
 /** Saves the inviter, unless the member already had one (a returning member keeps the first). */
-/** Saves the inviter, unless the member already had one (a returning member keeps the first). */
 async function saveInviter(member, inviterId) {
     const discordId = member.id
     // `null` also matches a missing field; 'error' was written by an old version of the bot

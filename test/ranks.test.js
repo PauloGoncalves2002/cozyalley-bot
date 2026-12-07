@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { DAY, startOfDay, recentXp, targetRank, nextRank } = require('../lib/ranks')
+const { DAY, startOfDay, recentXp, targetRank, nextRank, rankChange } = require('../lib/ranks')
 
 const today = startOfDay(new Date('2026-12-06T10:00:00Z'))
 const daysAgo = (n) => new Date(today - n * DAY)
@@ -49,4 +49,14 @@ test('promotions are immediate, demotions one rank a week', () => {
     assert.equal(nextRank(5, 2, daysAgo(3), today), 5)
     assert.equal(nextRank(5, 2, daysAgo(7), today), 4)
     assert.equal(nextRank(3, 3, undefined, today), 3)
+})
+
+test('a rank change is a first time, a return or a drop', () => {
+    assert.equal(rankChange(2, 3, 2), 'reached')
+    assert.equal(rankChange(2, 3, undefined), 'reached') // no history yet: the current rank is the highest known
+    assert.equal(rankChange(2, 4, 3), 'reached') // skips past the old best
+    assert.equal(rankChange(2, 3, 4), 'returned')
+    assert.equal(rankChange(3, 4, 4), 'returned')
+    assert.equal(rankChange(4, 3, 4), 'dropped')
+    assert.equal(rankChange(3, 3, 4), null)
 })

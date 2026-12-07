@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema({
     accFrom: String,
     rank: Number,
     rankChangedAt: Date,
+    highestRank: Number, // highest rank ever reached, so a promotion back to it is announced as a return
     gender: String,
     local: String,
     description: String,

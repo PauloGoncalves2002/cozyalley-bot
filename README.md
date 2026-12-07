@@ -16,7 +16,7 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **Questionário de boas-vindas** | Cada membro novo recebe um canal privado com 5 perguntas (idioma, género, origem, data de nascimento, descrição), em português ou inglês. No fim, a conversa é guardada como ficheiro de texto num canal de backup e o canal é apagado. | `SURVEY` |
 | **Logs do servidor** | Mensagens de entrada/saída e logs de mensagens, chamadas e convites nos canais de log. | `SERVER_LOG` |
 | **XP** | XP por mensagem (o valor depende do canal) e por tempo em chamada (com bónus de grupo). Membros novos ganham x5 durante a primeira semana. Quem já está em chamada quando o bot arranca continua a ganhar XP. | `XP` |
-| **Ranks** | Uma vez por dia o bot guarda o XP de cada membro e atualiza o rank (copper → diamond). Cada rank exige XP total, XP de chamada, XP de chat e XP ganho num período recente (ver `rankRequirements` no `config.js`). Sobe-se logo; desce-se no máximo 1 rank por semana. | `XP` |
+| **Ranks** | Uma vez por dia o bot guarda o XP de cada membro e atualiza o rank (copper → diamond). Cada rank exige XP total, XP de chamada, XP de chat e XP ganho num período recente (ver `rankRequirements` no `config.js`). Sobe-se logo; desce-se no máximo 1 rank por semana. As mudanças são anunciadas: subidas no canal *good news* ("atingiu X pela primeira vez" ou "voltou ao rank X", consoante já o tenha tido), descidas no canal *bad news*. | `XP` |
 | **Convites** | Guarda quem convidou cada membro novo (compara os usos de cada convite). Quem convida ganha 1000 XP + 10% do XP do convidado (AffiliateXp) quando este acaba o questionário. Precisa da permissão **Gerir servidor**. | `XP` |
 | **Contas secundárias** | Uma conta ligada a outra com `!alt` dá todo o seu XP à conta principal (OtherAccountsXp) e não conta para o bónus de grupo nas chamadas. | `XP` |
 | **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. | `SLASH_COMMANDS` |
@@ -78,6 +78,7 @@ command: `/rank`, `/play`, `/award`…
 | `!warn <@user> <xp> <motivo>` | Avisa um utilizador e tira-lhe XP |
 | `!xp [user]` | Mostra o XP em detalhe: cada parte, últimos awards e warns, quem convidou, convidados e contas secundárias |
 | `!alt <@secundária> <@principal \| remove>` | Liga uma conta secundária à principal (ou desliga). Sem argumentos, lista as contas secundárias. |
+| `!invitedby <@membro> [@quem convidou \| remove]` | Mostra, define ou apaga quem convidou um membro (para corrigir o rastreio de convites). Recusa loops (A convidou B e B convidou A). Sem argumentos, diz quantos membros têm o convidante desconhecido (`'error'`) (`!inviter`). |
 | `!kick <@user> <motivo>` | Expulsa um utilizador |
 | `!ban <@user> <motivo>` | Bane um utilizador |
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |
@@ -148,6 +149,10 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   membro do Discord ou com filtro JSON, editar, criar e apagar documentos
   (em JSON; datas como `{"$date": "..."}`). Os `discordId` aparecem com o nome
   do membro.
+- **Estatísticas** – **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
+  convidou), com o rank, contas secundárias, quem saiu ou não acabou o questionário e quantos
+  convidados contam para o XP de afiliado; os 10 que mais convidaram; procura por membro; e
+  quantos têm o convidante desconhecido. Corrige-se com `!invitedby`.
 - **Configurações** – todas as secções do `config.js` (prefixo, funcionalidades,
   canais, categorias, cargos, requisitos de rank, XP por canal…). Os valores
   guardados ficam na BD (coleção `settings`, um documento por modo main/dev) e

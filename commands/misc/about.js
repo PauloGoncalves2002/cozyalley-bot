@@ -5,11 +5,13 @@ const { getOrCreateUserXp, getXp } = require('../../lib/xp')
 
 const GENDERS = { m: 'Male', f: 'Female' }
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : 'unknown')
+const invitedBy = (id) => (/^\d{17,20}$/.test(id ?? '') ? `<@${id}>` : 'unknown') // old entries can hold 'error'
 
 module.exports = {
     description: 'Shows information about a user',
     usage: '[user]',
     aliases: ['sobre'],
+    slash: { options: [{ type: 'user', name: 'user', description: 'Whose information to show (you, if empty)' }] },
     run: async ({ message, args }) => {
         const member = getMember(message, args[0])
         if (member.user.bot) return message.reply("You can't do that with bots...")
@@ -40,8 +42,10 @@ module.exports = {
                     inline: true,
                 },
                 { name: 'Member since:', value: date(userDb.firstJoin), inline: true },
+                { name: 'Invited by:', value: invitedBy(userDb.invitedById), inline: true },
                 { name: 'About me:', value: (userDb.description || 'nothing yet').slice(0, 1024) },
             )
+        if (userDb.accFrom) info.addFields({ name: 'Secondary account of:', value: `<@${userDb.accFrom}>` })
 
         const stats = new EmbedBuilder()
             .setColor(memberColor(member))
@@ -104,6 +108,6 @@ module.exports = {
                 { name: 'TOTAL:', value: n(xp.totalXp), inline: true },
             )
 
-        return message.channel.send({ embeds: [info, stats, xpEmbed] })
+        return message.channel.send({ embeds: [info, stats, xpEmbed], allowedMentions: { parse: [] } })
     },
 }

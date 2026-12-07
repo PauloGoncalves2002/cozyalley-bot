@@ -12,18 +12,23 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 
 | Funcionalidade | O que faz | Variável para ligar/desligar |
 |---|---|---|
-| **Chamadas dinâmicas** | Entrar no canal "criar chamada" cria uma chamada de voz pessoal com um chat de texto privado; tudo é apagado quando a última pessoa sai. | `DYNAMIC_CALLS` |
+| **Chamadas dinâmicas** | Entrar no canal "criar chamada" cria uma chamada de voz pessoal com um chat de texto privado; tudo é apagado quando a última pessoa sai. Ao arrancar, o bot apaga as chamadas que ficaram vazias enquanto esteve offline (e os chats e cargos que sobraram) e acerta os cargos de quem está em cada chamada. | `DYNAMIC_CALLS` |
 | **Questionário de boas-vindas** | Cada membro novo recebe um canal privado com 5 perguntas (idioma, género, origem, data de nascimento, descrição), em português ou inglês. No fim, a conversa é guardada como ficheiro de texto num canal de backup e o canal é apagado. | `SURVEY` |
 | **Logs do servidor** | Mensagens de entrada/saída e logs de mensagens, chamadas e convites nos canais de log. | `SERVER_LOG` |
-| **XP** | XP por mensagem (o valor depende do canal) e por tempo em chamada (com bónus de grupo). Membros novos ganham x5 durante a primeira semana. | `XP` |
+| **XP** | XP por mensagem (o valor depende do canal) e por tempo em chamada (com bónus de grupo). Membros novos ganham x5 durante a primeira semana. Quem já está em chamada quando o bot arranca continua a ganhar XP. | `XP` |
 | **Ranks** | Uma vez por dia o bot guarda o XP de cada membro e atualiza o rank (copper → diamond). Cada rank exige XP total, XP de chamada, XP de chat e XP ganho num período recente (ver `rankRequirements` no `config.js`). Sobe-se logo; desce-se no máximo 1 rank por semana. | `XP` |
+| **Convites** | Guarda quem convidou cada membro novo (compara os usos de cada convite). Quem convida ganha 1000 XP + 10% do XP do convidado (AffiliateXp) quando este acaba o questionário. Precisa da permissão **Gerir servidor**. | `XP` |
+| **Contas secundárias** | Uma conta ligada a outra com `!alt` dá todo o seu XP à conta principal (OtherAccountsXp) e não conta para o bónus de grupo nas chamadas. | `XP` |
+| **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. | `SLASH_COMMANDS` |
+| **Verificação do config** | Ao arrancar, avisa nos logs se algum canal, categoria ou cargo do `config.js` já não existe no servidor. | sempre ligado |
 | **Registo de atividade** | Escreve nos logs (consola e painel web) tudo o que acontece: entradas e saídas, mudanças de nome e cargos, mensagens enviadas/editadas/apagadas, entradas e saídas de chamadas, mute/stream, canais, cargos, convites e bans. Ligado também no bot de dev (só escreve nos logs, não publica nada). | `ACTIVITY_LOG` |
 | **Estado do bot** | "Watching cozyalley.net" no bot principal, "Playing DEV mode" no bot de testes. | sempre ligado |
 
 ## Comandos
 
 O prefixo é `!` no bot principal (e `?` no bot de testes). `!help` lista todos
-os comandos que o utilizador pode usar.
+os comandos que o utilizador pode usar. Todos funcionam também como slash
+command: `/rank`, `/play`, `/award`…
 
 **Geral**
 
@@ -35,9 +40,10 @@ os comandos que o utilizador pode usar.
 | `!about [user]` | Mostra informação de um utilizador (`!sobre`) |
 | `!daily` | Recebe 100 XP por dia |
 | `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
+| `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Atualizado uma vez por dia. |
+| `!linktree <nome \| link \| remove>` | Define o Linktree que aparece no `!about` |
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
-| `!meme` | Envia um meme aleatório do Reddit |
 
 **Chamadas** (dentro de uma chamada dinâmica)
 
@@ -69,6 +75,8 @@ os comandos que o utilizador pode usar.
 |---|---|
 | `!award <@user> <xp> <motivo>` | Dá XP a um utilizador |
 | `!warn <@user> <xp> <motivo>` | Avisa um utilizador e tira-lhe XP |
+| `!xp [user]` | Mostra o XP em detalhe: cada parte, últimos awards e warns, quem convidou, convidados e contas secundárias |
+| `!alt <@secundária> <@principal \| remove>` | Liga uma conta secundária à principal (ou desliga). Sem argumentos, lista as contas secundárias. |
 | `!kick <@user> <motivo>` | Expulsa um utilizador |
 | `!ban <@user> <motivo>` | Bane um utilizador |
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |
@@ -81,7 +89,10 @@ os comandos que o utilizador pode usar.
 - **Node.js 22** ou mais recente (ou Docker)
 - Uma **aplicação de bot** no [Discord Developer Portal](https://discord.com/developers/applications),
   com os *Privileged Gateway Intents* **Server Members Intent** e
-  **Message Content Intent** ligados (sem eles o bot não arranca)
+  **Message Content Intent** ligados (sem eles o bot não arranca), convidada
+  com os scopes `bot` e `applications.commands` (este último para os slash
+  commands; se faltar, o bot avisa nos logs) e com a permissão **Gerir
+  servidor** (para saber que convite cada membro usou)
 - Uma base de dados **MongoDB** (por exemplo, MongoDB Atlas)
 - Para música: **Python 3** (usado pelo yt-dlp) e **ffmpeg** no PATH (ou indicado em
   `FFMPEG_PATH`). A imagem Docker já traz os dois.
@@ -106,6 +117,7 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `PREFIX` | não | Muda o prefixo (`!` em main, `?` em dev) |
 | `ADMINS_ONLY` | não | `true` para só os administradores poderem usar comandos (por omissão: `true` em dev, `false` em main) |
 | `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
+| `SLASH_COMMANDS` | não | `false` para não registar os slash commands (por omissão `true`) |
 | `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
 | `ERROR_CHANNEL` | não | ID do canal para onde vão os erros. Por omissão o bot principal usa o canal `errors` do `config.js` e o bot de dev não envia erros. |
 | `WEB_PORT` | não | Porta do painel web (ex.: `3000`). Sem ela o painel fica desligado. |
@@ -115,8 +127,8 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 
 ### IDs do servidor
 
-Os IDs de canais, categorias e cargos do servidor, o XP por canal e as
-subreddits do `!meme` estão todos em [`config.js`](config.js). Se o bot for
+Os IDs de canais, categorias e cargos do servidor e o XP por canal estão
+todos em [`config.js`](config.js). Se o bot for
 usado noutro servidor, ou se algum canal/cargo mudar, é aí que se altera — ou
 no painel web, sem mexer no código (ver abaixo).
 
@@ -134,8 +146,8 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   canais, categorias, cargos, requisitos de rank, XP por canal…). Os valores
   guardados ficam na BD (coleção `settings`, um documento por modo main/dev) e
   sobrepõem-se ao `config.js`. Os IDs aparecem com o nome do canal/cargo, e os
-  que já não existem ficam a vermelho. Canais, categorias, cargos, ranks, XP por
-  canal e subreddits aplicam-se logo; o resto precisa de reiniciar (há um botão
+  que já não existem ficam a vermelho. Canais, categorias, cargos, ranks e XP por
+  canal aplicam-se logo; o resto precisa de reiniciar (há um botão
   **Reiniciar bot**, que sai do processo para o Docker o voltar a arrancar).
   As variáveis de ambiente aparecem só para leitura, com os segredos escondidos.
 - **Logs** – os logs ao vivo, filtráveis por nível e texto. Ficam também na BD
@@ -156,6 +168,9 @@ npm install
 # cria um ficheiro .env com TOKEN e MONGO_URI (ver acima)
 npm start
 ```
+
+Antes de fazer push: `npm run check` (carrega todos os módulos), `npm run lint`
+(ESLint) e `npm test`. O CI corre os três e só publica a imagem se passarem.
 
 Os logs aparecem na consola com data e hora, por exemplo
 `Logged in as CozyAlley#1234 - serving 1 server(s)` e
@@ -205,15 +220,19 @@ index.js          Arranque: cliente Discord, MongoDB, comandos e funcionalidades
 config.js         IDs do servidor, modo main/dev e interruptores das funcionalidades
 commands/         Um ficheiro por comando, agrupados por categoria (a pasta é a categoria)
 features/         Funcionalidades que reagem a eventos (cada pasta/ficheiro pode ser desligado)
-lib/              Código partilhado: carregador, handler de comandos, XP, música, moderação
+lib/              Código partilhado: carregador, handler de comandos e slash commands, XP, música, moderação
 lib/web/          Servidor do painel web (login, API da BD, configurações, logs)
 web/              Páginas do painel web (HTML/CSS/JS, sem build)
 models/           Schemas do Mongoose (utilizadores, XP, awards, warns)
+test/             Testes (node --test)
 ```
 
 Para adicionar um comando, cria um ficheiro em `commands/<categoria>/` que
-exporte `{ description, usage?, aliases?, permissions?, run }`. O nome do
-comando é o nome do ficheiro e é carregado automaticamente no arranque.
+exporte `{ description, usage?, aliases?, permissions?, slash?, run }`. O nome do
+comando é o nome do ficheiro e é carregado automaticamente no arranque, também
+como slash command. Sem `slash`, o slash command tem uma opção de texto feita a
+partir do `usage`; com `slash: { options, ephemeral }` escolhem-se as opções
+(`user`, `string`, `integer`) e se a resposta é privada.
 
 ## O que falta fazer
 

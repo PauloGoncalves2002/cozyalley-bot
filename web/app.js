@@ -141,6 +141,7 @@ const PAGES = [
     ['status', 'Estado'],
     ['db', 'Base de dados'],
     ['config', 'Configurações'],
+    ['backups', 'Backups'],
     ['logs', 'Logs'],
 ]
 
@@ -177,7 +178,7 @@ async function route() {
         }
     }
     const [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/')
-    const pages = { status: statusPage, db: dbPage, config: configPage, logs: logsPage }
+    const pages = { status: statusPage, db: dbPage, config: configPage, backups: backupsPage, logs: logsPage }
     const render = pages[page] ?? statusPage
     try {
         await render(rest.map(decodeURIComponent))
@@ -551,6 +552,151 @@ function sectionCard(section, lookup, rerender) {
             section.saved !== null && h('button', { onclick: reset }, 'Repor por omissão'),
         ),
     )
+}
+
+// ---- Backups -------------------------------------------------------------------------------
+
+const BACKUP_KINDS = { auto: ['automático', 'ok'], manual: ['manual', 'accent'], 'pre-restore': ['antes de restauro', 'warn'], upload: ['enviado', ''] }
+
+async function backupsPage() {
+    const container = h('div')
+    const create = h('button', { class: 'primary' }, 'Fazer backup agora')
+    const fileInput = h('input', { type: 'file', accept: '.gz,application/gzip', style: 'display:none' })
+    const upload = h('button', { onclick: () => fileInput.click() }, 'Enviar ficheiro…')
+    layout('backups', [h('div', { class: 'row between' }, h('h1', {}, 'Backups'), h('div', { class: 'row' }, upload, create, fileInput)), container])
+
+    create.addEventListener('click', async () => {
+        create.disabled = true
+        create.textContent = 'A fazer backup…'
+        try {
+            const b = await api('POST', '/api/backups')
+            toast(`Backup feito: ${fmtNumber(b.documents)} documentos`)
+            await load()
+        } catch (err) {
+            toast(err.message, 'error')
+        } finally {
+            create.disabled = false
+            create.textContent = 'Fazer backup agora'
+        }
+    })
+
+    fileInput.addEventListener('change', async () => {
+        const file = fileInput.files[0]
+        fileInput.value = ''
+        if (!file) return
+        upload.disabled = true
+        upload.textContent = 'A enviar…'
+        try {
+            const res = await fetch('/api/backups/upload', {
+                method: 'POST',
+                headers: { 'x-requested-with': 'cozyalley-panel', 'content-type': 'application/gzip' },
+                body: file,
+                credentials: 'same-origin',
+            })
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(data.error ?? `Erro ${res.status}`)
+            toast(`Ficheiro aceite: ${fmtNumber(data.documents)} documentos. Já o podes restaurar.`)
+            await load()
+        } catch (err) {
+            toast(err.message, 'error')
+        } finally {
+            upload.disabled = false
+            upload.textContent = 'Enviar ficheiro…'
+        }
+    })
+
+    async function load() {
+        const data = await api('GET', '/api/backups')
+        const info = h('div', { class: 'card' },
+            h('h2', {}, 'Onde e quando'),
+            h('p', {}, 'Pasta: ', h('code', {}, data.dir)),
+            !data.persistent && h('p', { class: 'error-text' }, '⚠ Esta pasta não está num volume do Docker: os backups perdem-se quando o container é recriado (a cada atualização). Monta um volume em ', h('code', {}, data.dir), ' (ver README).'),
+            data.automatic
+                ? h('p', {}, `Automático a cada ${fmtNumber(data.intervalHours)} h, guarda os últimos ${data.keep}. `,
+                    h('span', { class: 'muted' }, data.lastAuto ? `Último: ${fmtDate(data.lastAuto)} · próximo: ~${fmtDate(data.nextAuto)}` : 'O primeiro é feito em breve.'))
+                : h('p', { class: 'muted' }, 'Backups automáticos desligados (Configurações → features → backup).'),
+            h('p', { class: 'muted small' }, 'O intervalo e quantos guardar mudam-se em Configurações → backup. ',
+                data.discordCopy ? 'Cada backup automático também é enviado para o canal BACKUP_CHANNEL do Discord.' : 'Com a variável BACKUP_CHANNEL, cada backup automático também vai para um canal privado do Discord (cópia fora do servidor).',
+                ' Os manuais e os enviados nunca são apagados automaticamente; dos "antes de restauro" ficam os últimos 5.'),
+        )
+        const rows = data.backups.map((b) => {
+            const [kindLabel, kindClass] = BACKUP_KINDS[b.kind] ?? [b.kind, '']
+            return h('tr', { onclick: b.error ? null : () => restoreDialog(b, load) },
+                h('td', {}, b.createdAt ? fmtDate(b.createdAt) : '—'),
+                h('td', {}, h('span', { class: `badge ${kindClass}` }, kindLabel)),
+                h('td', { class: 'num' }, b.error ? h('span', { class: 'error-text' }, b.error) : fmtNumber(b.documents)),
+                h('td', { class: 'num' }, fmtBytes(b.size)),
+                h('td', { class: 'muted small' }, b.by ?? ''),
+                h('td', { onclick: (e) => e.stopPropagation() },
+                    h('div', { class: 'row' },
+                        h('a', { class: 'button', href: `/api/backups/${encodeURIComponent(b.name)}/download`, download: b.name }, 'Descarregar'),
+                        !b.error && h('button', { onclick: () => restoreDialog(b, load) }, 'Restaurar'),
+                        h('button', {
+                            class: 'danger',
+                            onclick: async () => {
+                                if (!confirm(`Apagar o backup ${b.name}? Não dá para desfazer.`)) return
+                                try {
+                                    await api('DELETE', `/api/backups/${encodeURIComponent(b.name)}`)
+                                    toast('Backup apagado')
+                                    await load()
+                                } catch (err) {
+                                    toast(err.message, 'error')
+                                }
+                            },
+                        }, 'Apagar'),
+                    ),
+                ),
+            )
+        })
+        container.replaceChildren(
+            info,
+            data.backups.length
+                ? h('div', { class: 'table-wrap' }, h('table', {},
+                    h('thead', {}, h('tr', {}, ['Data', 'Tipo', 'Documentos', 'Tamanho', 'Por', ''].map((c) => h('th', {}, c)))),
+                    h('tbody', {}, rows)))
+                : h('p', { class: 'muted' }, 'Ainda não há backups.'),
+        )
+    }
+    await load()
+}
+
+function restoreDialog(b, reload) {
+    const boxes = b.collections.map((c) => ({ name: c.name, input: h('input', { type: 'checkbox', checked: true }) }))
+    const confirmInput = h('input', { placeholder: 'escreve RESTAURAR para confirmar' })
+    const body = h('div', {},
+        h('p', {}, `Backup de ${fmtDate(b.createdAt)}. As coleções escolhidas são `, h('strong', {}, 'substituídas'), ' pelos dados do backup; o que mudou desde então nelas perde-se. As outras ficam como estão.'),
+        h('div', { class: 'row', style: 'flex-direction:column;align-items:start;gap:4px;margin:8px 0' },
+            boxes.map((x) => h('label', { class: 'row' }, x.input, h('code', {}, x.name), h('span', { class: 'muted small' }, `${fmtNumber(b.collections.find((c) => c.name === x.name).count)} documentos`)))),
+        h('p', { class: 'muted small' }, 'Antes de restaurar, os dados atuais são guardados num backup "antes de restauro", para poderes desfazer. No fim, reinicia o bot.'),
+        confirmInput,
+    )
+    modal(`Restaurar backup`, body, (close) => [
+        h('button', { onclick: close }, 'Cancelar'),
+        h('button', {
+            class: 'danger',
+            onclick: async (e) => {
+                const collections = boxes.filter((x) => x.input.checked).map((x) => x.name)
+                if (!collections.length) return toast('Escolhe pelo menos uma coleção', 'error')
+                if (confirmInput.value.trim().toUpperCase() !== 'RESTAURAR') return toast('Escreve RESTAURAR para confirmar', 'error')
+                e.target.disabled = true
+                e.target.textContent = 'A restaurar…'
+                try {
+                    const result = await api('POST', `/api/backups/${encodeURIComponent(b.name)}/restore`, { confirm: b.name, collections })
+                    close()
+                    await reload()
+                    modal('Restauro feito', h('div', {},
+                        h('p', {}, 'Restaurado: ', Object.entries(result.collections).map(([c, n]) => `${c} (${fmtNumber(n)})`).join(', ')),
+                        h('p', { class: 'muted small' }, `Os dados de antes ficaram em ${result.safetyBackup}.`),
+                        h('p', {}, 'Reinicia o bot agora, para nada continuar com dados antigos em memória.')),
+                    (closeDone) => [h('button', { onclick: closeDone }, 'Depois'), restartButton()])
+                } catch (err) {
+                    toast(err.message, 'error')
+                    e.target.disabled = false
+                    e.target.textContent = 'Restaurar'
+                }
+            },
+        }, 'Restaurar'),
+    ])
 }
 
 // ---- Logs ----------------------------------------------------------------------------------

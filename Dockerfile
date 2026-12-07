@@ -21,6 +21,9 @@ ENV GIT_COMMIT=$GIT_COMMIT GIT_COMMIT_COUNT=$GIT_COMMIT_COUNT GIT_COMMIT_DATE=$G
 
 ENV NODE_ENV=production
 
+# Database backups (see README). Mount a volume here, or they are lost when the container is recreated.
+ENV BACKUP_DIR=/data/backups
+
 # Web panel, only when WEB_PORT and WEB_PASSWORD are set (see README).
 EXPOSE 3000
 

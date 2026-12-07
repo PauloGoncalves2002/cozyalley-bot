@@ -9,6 +9,8 @@ services:
       - WEB_PORT=3000  # web panel (needs WEB_PASSWORD in .env)
     ports:
       - "3000:3000"
+    volumes:
+      - /mnt/user/appdata/cozyalley-bot/backups:/data/backups   # database backups
     labels:
       - com.centurylinklabs.watchtower.enable=true
     logging:
@@ -29,6 +31,8 @@ services:
       - WEB_PORT=3000
     ports:
       - "3001:3000"    # dev bot's panel on port 3001
+    volumes:
+      - /mnt/user/appdata/cozyalley-bot-dev/backups:/data/backups
     labels:
       - com.centurylinklabs.watchtower.enable=true
     logging:

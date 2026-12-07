@@ -26,6 +26,8 @@
 - [x] **Leaderboard** – `!top [total | chat | call]`, a partir dos snapshots diários.
 - [x] **Testes básicos e lint** – `npm test` (utils, xp, ranks, convites, slash commands…) e
       `npm run lint` (ESLint), ambos no CI.
+- [x] **Backups da BD** – automáticos (intervalo configurável), manuais, download/upload e
+      restauro pelo painel ou `!backup` (`lib/backup.js`).
 
 ## A vigiar
 
@@ -40,3 +42,5 @@
       e limpar. (O `!about` e o `!xp` já mostram "unknown" para estes; um convite novo
       substitui o `'error'`.)
 - [ ] Ver `docker logs cozyalley-bot` à procura de erros recorrentes.
+- [ ] Montar o volume `/data/backups` no container (ver UNRAID.md) e confirmar que o
+      painel → Backups não mostra o aviso de "não está num volume".

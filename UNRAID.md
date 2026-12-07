@@ -63,7 +63,11 @@ Para o **painel web** (opcional), junta mais duas *Variable* e uma *Port*:
 
 O painel fica em `http://ip-do-unraid:3000` (ver "Painel web" no README).
 
-Não precisa de volumes. *Apply*. Os logs vêem-se no ícone do
+Para os **backups da base de dados** não se perderem a cada atualização, junta um **Path**:
+
+- Container Path `/data/backups`, Host Path `/mnt/user/appdata/cozyalley-bot/backups`
+
+Os ficheiros ficam nessa pasta do Unraid (ver "Backups" no README). *Apply*. Os logs vêem-se no ícone do
 container → *Logs* (ou no painel). Para atualizar: *Check for Updates* → *Update*.
 
 ## 2b. Com o plugin Compose Manager
@@ -130,7 +134,9 @@ duas correrem ao mesmo tempo (ex.: dois questionários para o mesmo membro).
 - **Compose (2b):** o `docker-compose.yml` já tem o serviço `cozyalley-bot-dev`;
   cria também um `.env.dev` no stack com o `TOKEN` e `MONGO_URI` do bot de dev.
 - **Separador Docker (2a):** cria um segundo container `cozyalley-bot-dev` com a
-  mesma imagem e as variáveis `TOKEN`, `MONGO_URI` (do dev) e `BOT_MODE` = `dev`.
+  mesma imagem e as variáveis `TOKEN`, `MONGO_URI` (do dev) e `BOT_MODE` = `dev`
+  (e, se quiseres backups no dev, um Path `/data/backups` →
+  `/mnt/user/appdata/cozyalley-bot-dev/backups`).
 
 ## 3. Atualização automática com Watchtower
 

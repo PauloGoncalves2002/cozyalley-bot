@@ -3,7 +3,7 @@ const User = require('../../models/user-schema')
 const XpSnapshot = require('../../models/xpSnapshot-schema')
 const { channels, roles, rankRequirements } = require('../../config')
 const { getXp, syncRank } = require('../../lib/xp')
-const { DAY, startOfDay, targetRank, nextRank } = require('../../lib/ranks')
+const { DAY, startOfDay, targetRank, nextRank, rankChange } = require('../../lib/ranks')
 const { fetchAllMembers } = require('../../lib/members')
 
 // Once a day: save every member's XP (the history the "recent XP" requirements need),
@@ -27,32 +27,41 @@ async function updateMember(member, userDb, today, xpCache) {
     const rank = nextRank(current, targetRank(xp, history, today), userDb.rankChangedAt)
     if (rank === userDb.rank) return
 
-    await User.updateOne({ discordId: member.id }, { rank, rankChangedAt: new Date() })
+    // Highest rank ever had; members ranked before this was saved start from their current rank
+    const highest = Math.max(userDb.highestRank ?? 0, current)
+    await User.updateOne({ discordId: member.id }, { rank, rankChangedAt: new Date(), highestRank: Math.max(highest, rank) })
     await syncRank(member, { rank })
     // The first time a member is ranked (e.g. the first run for everyone) only goes to the log,
     // so the public channel isn't flooded
-    await announce(member, current, rank, history.length > 0)
+    await announce(member, current, rank, rankChange(current, rank, highest), history.length > 0)
 }
 
-async function announce(member, from, to, isPublic) {
-    const up = to > from
+// Public announcements: promotions in "good news", demotions in "bad news"
+const ANNOUNCEMENTS = {
+    reached: { channel: 'goodNews', title: 'Rank up!', text: (member, name) => `${member} reached **${name}** for the first time! 🎉` },
+    returned: { channel: 'goodNews', title: 'Back in rank!', text: (member, name) => `${member} is back to **${name}**! 💪` },
+    dropped: { channel: 'badNews', title: 'Rank down', text: (member, name) => `${member} dropped to **${name}**. Stay active to climb back up!` },
+}
+
+async function announce(member, from, to, kind, isPublic) {
     const name = rankRequirements[to - 1].name
-    console.log(`Rank: ${member.user.tag} ${rankRequirements[from - 1].name} -> ${name}`)
+    console.log(`Rank: ${member.user.tag} ${rankRequirements[from - 1].name} -> ${name} (${kind})`)
 
     const log = new EmbedBuilder()
-        .setColor(up ? '#00ff00' : '#ff9900')
-        .setDescription(`**> User:** ${member} (${member.id})\n**> Rank:** ${rankRequirements[from - 1].name} → ${name}`)
+        .setColor(kind === 'dropped' ? '#ff9900' : '#00ff00')
+        .setDescription(`**> User:** ${member} (${member.id})\n**> Rank:** ${rankRequirements[from - 1].name} → ${name} (${kind})`)
         .setTimestamp()
     await member.guild.channels.cache.get(channels.botLog)?.send({ embeds: [log] })
 
-    if (!up || !isPublic) return
+    const announcement = ANNOUNCEMENTS[kind]
+    if (!announcement || !isPublic) return
     const embed = new EmbedBuilder()
-        .setTitle('Rank up!')
-        .setColor(member.guild.roles.cache.get(roles.ranks[to - 1])?.color || '#00ff00')
+        .setTitle(announcement.title)
+        .setColor(member.guild.roles.cache.get(roles.ranks[to - 1])?.color || (kind === 'dropped' ? '#ff9900' : '#00ff00'))
         .setThumbnail(member.user.displayAvatarURL())
-        .setDescription(`${member} is now **${name}**! 🎉`)
+        .setDescription(announcement.text(member, name))
         .setTimestamp()
-    await member.guild.channels.cache.get(channels.goodNews)?.send({ embeds: [embed] })
+    await member.guild.channels.cache.get(channels[announcement.channel])?.send({ embeds: [embed] })
 }
 
 async function dailyUpdate(client) {

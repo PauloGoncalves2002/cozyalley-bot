@@ -12,11 +12,11 @@ const HOUR = 3_600_000
 const KEEP_HISTORY = 400 * DAY // a bit more than the longest period (a year)
 let lastRun = 0
 
-async function updateMember(member, userDb, today) {
+async function updateMember(member, userDb, today, xpCache) {
     // Already done today (e.g. the bot restarted in the middle of a run)
     if (await XpSnapshot.exists({ discordId: member.id, date: today })) return
 
-    const xp = await getXp(member.id)
+    const xp = await getXp(member.id, xpCache)
     const history = await XpSnapshot.find({ discordId: member.id, date: { $gte: new Date(today - KEEP_HISTORY) } })
         .sort({ date: 1 })
         .lean()
@@ -67,11 +67,12 @@ async function dailyUpdate(client) {
     const users = await User.find({ rank: { $gte: 1 } })
     let done = 0
     let failed = 0
+    const xpCache = new Map() // invited/secondary accounts' XP is worked out once for the whole run
     for (const userDb of users) {
         const member = members.get(userDb.discordId)
         if (!member) continue
         done++
-        await updateMember(member, userDb, today).catch((err) => {
+        await updateMember(member, userDb, today, xpCache).catch((err) => {
             failed++
             console.error(`ranks: ${member.user.tag}:`, err.message)
         })

@@ -9,7 +9,6 @@ const userXpSchema = new mongoose.Schema({
     discordId: reqString,               //discordID
     lastDaily: Date,                    //imp stuff
     dailyXp: Number, 
-    lastDRank: Date,
     inCallSince: Date,
     mainChatXp: Number,                 //chat xp
     mainChatN: Number,

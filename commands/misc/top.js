@@ -2,6 +2,7 @@ const { EmbedBuilder } = require('discord.js')
 const XpSnapshot = require('../../models/xpSnapshot-schema')
 const { color } = require('../../config')
 const { numberWithSpaces } = require('../../lib/utils')
+const { fetchAllMembers } = require('../../lib/members')
 
 // Uses the daily XP snapshots (saved by the rank update), so it costs a single query.
 const TYPES = {
@@ -36,7 +37,7 @@ module.exports = {
                 { $sort: { [type.field]: -1 } },
                 { $project: { _id: 0, discordId: '$_id', [type.field]: 1 } },
             ]),
-            message.guild.members.fetch(),
+            fetchAllMembers(message.guild),
         ])
         const ranking = snapshots.filter((s) => members.has(s.discordId)) // only people still in the server
 

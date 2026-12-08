@@ -13,6 +13,10 @@ echo "Deprecated Feature: --no-call-home is deprecated" >&2
 case "$1" in
   ok) echo '{"id":"abc","title":"Song"}' ;;
   junk) echo 'not json' ;;
+  list) case "$*" in
+          *--flat-playlist*) echo '{"id":"PL1","title":"Mix","extractor":"youtube:tab","entries":[{"id":"aaa","title":"One","duration":61,"ie_key":"Youtube","url":"https://www.youtube.com/watch?v=aaa"},{"id":"bbb","title":"Two","duration":62}]}' ;;
+          *) echo "ERROR: rate-limited by YouTube" >&2; exit 1 ;;
+        esac ;;
   *) echo "ERROR: Unsupported URL" >&2; exit 1 ;;
 esac
 `,
@@ -20,7 +24,7 @@ esac
 )
 process.env.YTDLP_DIR = dir
 process.env.YTDLP_FILENAME = 'yt-dlp'
-const { ytDlpJson } = require('../lib/music')
+const { ytDlpJson, entryUrl, isYouTubeRateLimit, SafeYtDlpPlugin } = require('../lib/music')
 
 test('ignores stderr notices when parsing yt-dlp output', async () => {
     assert.deepStrictEqual(await ytDlpJson('ok', { dumpSingleJson: true }), { id: 'abc', title: 'Song' })
@@ -32,4 +36,27 @@ test('rejects instead of crashing on invalid JSON', async () => {
 
 test('rejects with stderr when yt-dlp fails', async () => {
     await assert.rejects(ytDlpJson('bad', {}), /Unsupported URL/)
+})
+
+test('reads playlists flat, in one request', async () => {
+    const plugin = Object.create(SafeYtDlpPlugin.prototype)
+    const playlist = await plugin.resolve('list', {})
+    assert.strictEqual(playlist.name, 'Mix')
+    assert.deepStrictEqual(
+        playlist.songs.map((s) => [s.name, s.url, s.duration]),
+        [
+            ['One', 'https://www.youtube.com/watch?v=aaa', 61],
+            ['Two', 'https://www.youtube.com/watch?v=bbb', 62],
+        ],
+    )
+})
+
+test('builds song URLs from flat playlist entries', () => {
+    assert.strictEqual(entryUrl({ webpage_url: 'https://x/y' }), 'https://x/y')
+    assert.strictEqual(entryUrl({ id: 'abc', url: 'abc' }), 'https://www.youtube.com/watch?v=abc')
+})
+
+test('tells YouTube rate limits apart from other errors', () => {
+    assert.ok(isYouTubeRateLimit(new Error('ERROR: [youtube] x: The current session has been rate-limited by YouTube for up to an hour')))
+    assert.ok(!isYouTubeRateLimit(new Error('ERROR: Unsupported URL')))
 })

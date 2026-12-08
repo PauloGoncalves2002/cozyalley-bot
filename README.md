@@ -189,16 +189,28 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   membro do Discord ou com filtro JSON, editar, criar e apagar documentos
   (em JSON; datas como `{"$date": "..."}`). Os `discordId` aparecem com o nome
   do membro.
-- **Estatísticas** – **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
+- **Estatísticas** – **Timeline**: gráficos ao longo do tempo, desde a criação do servidor até
+  hoje, por dia, semana ou mês: membros ativos, mensagens, horas em chamada, novos membros e
+  total de membros. As contas secundárias contam como a conta principal. Mensagens e chamadas
+  existem desde o início do registo de eventos do XP; os membros ativos de antes vêm dos
+  snapshots diários de XP (guardados ~400 dias); o resto aparece como "sem dados". Também há
+  uma vista em tabela. Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
+  mensagens ou horas em chamada por período), todos a cinzento e até 8 escolhidos a cores
+  (por omissão os 5 mais ativos; adicionam-se pelo nome).
+  **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
   convidou), com o rank, contas secundárias, quem saiu ou não acabou o questionário e quantos
   convidados contam para o XP de afiliado; os 10 que mais convidaram; procura por membro; e
   quantos têm o convidante desconhecido. Corrige-se com `!invitedby`.
-- **Configurações** – todas as secções do `config.js` (prefixo, funcionalidades,
-  canais, categorias, cargos, requisitos de rank, XP por canal…). Os valores
-  guardados ficam na BD (coleção `settings`, um documento por modo main/dev) e
-  sobrepõem-se ao `config.js`. Os IDs aparecem com o nome do canal/cargo, e os
-  que já não existem ficam a vermelho. Canais, categorias, cargos, ranks e XP por
-  canal aplicam-se logo; o resto precisa de reiniciar (há um botão
+- **Configurações** – todas as secções do `config.js`, em separadores (Geral,
+  Canais e cargos, XP e ranks, Backups, Ambiente) e com campos próprios: interruptores
+  para ligar/desligar, caixas de números, seletor de cor e listas com os canais,
+  categorias e cargos do servidor (IDs que já não existem aparecem a vermelho; "Outro
+  ID…" aceita qualquer ID). Os requisitos dos ranks e o XP por canal editam-se numa
+  tabela (com adicionar/remover canais). Cada secção também se pode editar em JSON.
+  As alterações ficam pendentes até **Guardar**, que grava todas as secções mudadas
+  de uma vez. Os valores guardados ficam na BD (coleção `settings`, um documento por
+  modo main/dev) e sobrepõem-se ao `config.js`. Canais, categorias, cargos, ranks, XP
+  por canal e backups aplicam-se logo; o resto precisa de reiniciar (há um botão
   **Reiniciar bot**, que sai do processo para o Docker o voltar a arrancar).
   As variáveis de ambiente aparecem só para leitura, com os segredos escondidos.
 - **Backups** – lista dos backups da BD: fazer um agora, descarregar, enviar um ficheiro, restaurar (escolhendo as coleções) e apagar. Ver [Backups](#backups).
@@ -227,7 +239,7 @@ estiver num volume, o bot avisa nos logs e no painel. Para ter também uma cópi
 define `BACKUP_CHANNEL`.
 
 **Quando:** automaticamente a cada `intervalHours` horas (por omissão 168 = 1 semana), ficando
-os últimos `keep` (8). Mudam-se no painel (Configurações → backup, aplica-se logo) ou com
+os últimos `keep` (8). Mudam-se no painel (Configurações → Backups, aplica-se logo) ou com
 `BACKUP_INTERVAL_HOURS` / `BACKUP_KEEP`. Também se fazem à mão no painel ou com `!backup now`.
 Os manuais e os enviados nunca são apagados automaticamente.
 
@@ -299,6 +311,7 @@ config.js         IDs do servidor, modo main/dev e interruptores das funcionalid
 commands/         Um ficheiro por comando, agrupados por categoria (a pasta é a categoria)
 features/         Funcionalidades que reagem a eventos (cada pasta/ficheiro pode ser desligado)
 lib/              Código partilhado: carregador, handler de comandos e slash commands, XP, música, moderação
+lib/timeline.js   Dados da timeline das estatísticas do painel
 lib/web/          Servidor do painel web (login, API da BD, configurações, logs)
 web/              Páginas do painel web (HTML/CSS/JS, sem build)
 models/           Schemas do Mongoose (utilizadores, XP, awards, warns)

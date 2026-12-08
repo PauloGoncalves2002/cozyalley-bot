@@ -87,11 +87,20 @@ async function discordLookup() {
     if (lookupCache) return lookupCache
     const { guilds } = await api('GET', '/api/discord')
     const map = new Map()
+    map.items = [] // every channel and role, in Discord's order, for the settings pickers
     const typeName = { 0: 'canal de texto', 2: 'canal de voz', 4: 'categoria', 5: 'anúncios', 13: 'palco', 15: 'fórum' }
     for (const g of guilds) {
         map.set(g.id, { name: g.name, kind: 'servidor' })
-        for (const c of g.channels) map.set(c.id, { name: c.type === 4 ? c.name : `#${c.name}`, kind: typeName[c.type] ?? 'canal' })
-        for (const r of g.roles) map.set(r.id, { name: `@${r.name}`, kind: 'cargo', color: r.color })
+        for (const c of g.channels) {
+            const item = { id: c.id, name: c.type === 4 ? c.name : `#${c.name}`, kind: typeName[c.type] ?? 'canal', type: c.type === 4 ? 'category' : 'channel', guild: g.name }
+            map.set(c.id, item)
+            map.items.push(item)
+        }
+        for (const r of g.roles) {
+            const item = { id: r.id, name: r.name === '@everyone' ? r.name : `@${r.name}`, kind: 'cargo', type: 'role', color: r.color, guild: g.name }
+            map.set(r.id, item)
+            map.items.push(item)
+        }
     }
     lookupCache = map
     setTimeout(() => (lookupCache = null), 60_000)
@@ -437,37 +446,511 @@ function editDocument(collection, doc, reload, members) {
 
 // ---- Settings ------------------------------------------------------------------------------
 
-function collectIds(value, out = new Set()) {
-    if (typeof value === 'string' && SNOWFLAKE.test(value)) out.add(value)
-    else if (Array.isArray(value)) value.forEach((v) => collectIds(v, out))
-    else if (value && typeof value === 'object') {
-        for (const [k, v] of Object.entries(value)) {
-            if (SNOWFLAKE.test(k)) out.add(k)
-            collectIds(v, out)
-        }
-    }
-    return out
+// Each section of config.js is edited with a form built from its shape: switches for true/false,
+// number boxes, colour picker, and dropdowns of the server's channels, categories and roles for
+// IDs. Changes stay in a draft until "Guardar" saves every changed section at once. Any section
+// can still be edited as JSON ("Editar JSON"), for shapes the form doesn't know.
+
+const CONFIG_TABS = [
+    ['general', 'Geral'],
+    ['discord', 'Canais e cargos'],
+    ['xp', 'XP e ranks'],
+    ['backups', 'Backups'],
+    ['env', 'Ambiente'],
+]
+
+// Labels for the keys inside sections: [label, hint]. Keys not listed show the key itself.
+const FIELD_LABELS = {
+    features: {
+        'dynamic-calls': ['Chamadas dinâmicas', 'Cria e apaga chamadas, chats e cargos'],
+        survey: ['Inquérito de boas-vindas', 'Canais de inquérito para novos membros'],
+        'server-log': ['Logs do servidor', 'Notícias de entradas/saídas e logs de mensagens, chamadas e convites'],
+        xp: ['XP', 'XP de chat e de chamadas'],
+        'activity-log': ['Registo de atividade', 'Escreve membros, mensagens, voz, etc. nos logs da consola'],
+        backup: ['Backups automáticos', 'Backup periódico da base de dados'],
+    },
+    channels: {
+        botLog: ['Log do bot'],
+        goodNews: ['Boas notícias', 'Onde se anunciam as entradas'],
+        badNews: ['Más notícias', 'Onde se anunciam as saídas'],
+        joinsAndLeavesLog: ['Log de entradas e saídas'],
+        messagesLog: ['Log de mensagens', 'Mensagens editadas e apagadas'],
+        callLog: ['Log de chamadas'],
+        inviteLog: ['Log de convites'],
+        errors: ['Erros', 'Onde o bot reporta erros'],
+        createCall: ['Criar chamada', 'Canal de voz que cria uma chamada nova ao entrar'],
+        surveyBackup: ['Backups de inquéritos', 'Vazio: usa/cria um canal "📁│survey-backups" só para mods'],
+        reportsName: ['Nome do canal de reports', 'Nome (não ID) do canal de reports e sugestões'],
+    },
+    categories: {
+        createCall: ['Criar chamada', 'Categoria do canal "criar chamada"'],
+        calls: ['Chamadas', 'Onde ficam as chamadas criadas'],
+        thematicChats: ['Chats temáticos'],
+        survey: ['Inquéritos', 'Onde ficam os canais de inquérito'],
+    },
+    roles: {
+        everyone: ['@everyone'],
+        mod: ['Moderadores'],
+        ranks: ['Cargos dos ranks'],
+    },
+    backup: {
+        intervalHours: ['Intervalo (horas)', '24 = diário, 168 = semanal'],
+        keep: ['Backups guardados', 'Os mais antigos são apagados'],
+    },
+}
+const fieldLabel = (section, key) => FIELD_LABELS[section]?.[key] ?? [key]
+
+// What each ID field picks from: 'channel', 'category' or 'role'.
+const ID_SECTIONS = { channels: 'channel', categories: 'category', roles: 'role' }
+
+const clone = (v) => structuredClone(v)
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+// ---- Field widgets: each takes the current value and an onChange(newValue) callback ----
+
+function field(label, hint, control, opts = {}) {
+    return h('div', { class: `field${opts.inline ? ' inline' : ''}` },
+        h('div', { class: 'field-label' }, h('span', {}, label), hint && h('span', { class: 'muted small' }, hint)),
+        h('div', { class: 'field-control' }, control),
+    )
 }
 
-async function configPage() {
-    const [data, lookup] = await Promise.all([api('GET', '/api/config'), discordLookup().catch(() => new Map())])
-    const sections = h('div')
+function toggleInput(value, onChange) {
+    const input = h('input', { type: 'checkbox', checked: value, onchange: () => onChange(input.checked) })
+    return h('label', { class: 'switch' }, input, h('span', { class: 'slider', 'aria-hidden': 'true' }))
+}
 
-    function renderSections(list) {
-        sections.replaceChildren(...list.map((section) => sectionCard(section, lookup, renderSections)))
+function textInput(value, onChange, attrs = {}) {
+    return h('input', { type: 'text', value: value ?? '', ...attrs, oninput: (e) => onChange(e.target.value) })
+}
+
+/** A number box. Empty gives `undefined` when `optional`, else the box is marked invalid. */
+function numberInput(value, onChange, { optional = false, placeholder, min, step = 'any', title } = {}) {
+    const input = h('input', { type: 'number', class: 'num', value: value ?? '', placeholder, min, step, title })
+    input.addEventListener('input', () => {
+        const raw = input.value.trim()
+        if (raw === '') {
+            input.classList.toggle('invalid', !optional)
+            return onChange(optional ? undefined : NaN)
+        }
+        const n = Number(raw)
+        input.classList.toggle('invalid', !Number.isFinite(n))
+        onChange(n)
+    })
+    return input
+}
+
+function colorInput(value, onChange) {
+    const hex = (n) => `#${Number(n).toString(16).padStart(6, '0')}`
+    const text = h('input', { type: 'text', class: 'mono', value: hex(value), size: 8, maxlength: 7 })
+    const picker = h('input', { type: 'color', value: hex(value) })
+    picker.addEventListener('input', () => {
+        text.value = picker.value
+        text.classList.remove('invalid')
+        onChange(parseInt(picker.value.slice(1), 16))
+    })
+    text.addEventListener('input', () => {
+        const ok = /^#?[0-9a-f]{6}$/i.test(text.value.trim())
+        text.classList.toggle('invalid', !ok)
+        if (!ok) return onChange(NaN)
+        const v = text.value.trim().replace(/^#?/, '#')
+        picker.value = v
+        onChange(parseInt(v.slice(1), 16))
+    })
+    return h('div', { class: 'row' }, picker, text)
+}
+
+/**
+ * A dropdown of the server's channels, categories or roles. Keeps unknown IDs (shown as such),
+ * lets you type any other ID, and falls back to a text box when the bot can't list the server.
+ */
+function idPicker(value, type, onChange, lookup, { nullable = false } = {}) {
+    const items = (lookup.items ?? []).filter((item) => item.type === type)
+    if (!items.length) {
+        const input = textInput(value, (v) => {
+            const id = v.trim()
+            input.classList.toggle('invalid', id ? !SNOWFLAKE.test(id) : !nullable)
+            onChange(id || (nullable ? null : ''))
+        }, { class: 'mono', placeholder: nullable ? '(nenhum)' : 'ID' })
+        return input
     }
-    renderSections(data.sections)
+    const multiGuild = new Set(items.map((i) => i.guild)).size > 1
+    const OTHER = '__other__'
+    const select = h('select', { class: 'picker' })
 
-    const env = Object.entries(data.env)
-    layout('config', [
-        h('div', { class: 'row between' }, h('h1', {}, 'Configurações'), restartButton()),
-        h('div', { class: 'card' },
-            h('p', { style: 'margin:0' },
-                'Os valores guardados aqui ficam na base de dados (só para o bot em modo ', h('strong', {}, data.mode.toUpperCase()),
-                ') e sobrepõem-se ao config.js. Secções marcadas "aplica-se logo" mudam sem reiniciar; as outras precisam de reiniciar o bot.',
+    function fill(current) {
+        const options = []
+        if (nullable) options.push(h('option', { value: '' }, '(nenhum)'))
+        if (current && !lookup.has(current)) options.push(h('option', { value: current }, `⚠ ID desconhecido: ${current}`))
+        if (!current && !nullable) options.push(h('option', { value: '' }, '(escolhe…)'))
+        const groups = new Map()
+        for (const item of items) {
+            const group = multiGuild ? item.guild : ''
+            if (!groups.has(group)) groups.set(group, [])
+            const extra = type === 'channel' && item.kind !== 'canal de texto' ? ` (${item.kind})` : ''
+            groups.get(group).push(h('option', { value: item.id }, item.name + extra))
+        }
+        for (const [group, list] of groups) options.push(group ? h('optgroup', { label: group }, list) : list)
+        options.push(h('option', { value: OTHER }, 'Outro ID…'))
+        select.replaceChildren(...options.flat())
+        select.value = current ?? ''
+        select.classList.toggle('invalid', Boolean(current) && !lookup.has(current))
+    }
+    fill(value)
+    select.addEventListener('change', () => {
+        if (select.value === OTHER) {
+            const id = prompt('ID do Discord:', value ?? '')?.trim()
+            if (id && SNOWFLAKE.test(id)) value = id
+            else if (id) toast('ID inválido', 'error')
+            fill(value)
+        } else value = select.value || (nullable ? null : '')
+        onChange(value)
+    })
+    return select
+}
+
+// ---- Section editors: each returns { el, value() } where value() gives the value to save ----
+
+function editScalar(section, draft, onChange) {
+    const set = (v) => onChange(v)
+    if (typeof draft === 'boolean') return { el: field(section.title, section.description, toggleInput(draft, set), { inline: true }) }
+    if (section.key === 'color') return { el: field(section.title, section.description, colorInput(draft, set)) }
+    if (typeof draft === 'number') return { el: field(section.title, section.description, numberInput(draft, set, { min: 0 })) }
+    return { el: field(section.title, section.description, textInput(draft, set, { class: section.key === 'prefix' ? 'mono short' : '' })) }
+}
+
+/** An object of plain values: one field per key. */
+function editObject(section, draft, onChange, ctx) {
+    const idType = ID_SECTIONS[section.key]
+    const fields = Object.entries(draft).map(([key, value]) => {
+        const [label, hint] = fieldLabel(section.key, key)
+        const set = (v) => {
+            draft[key] = v
+            onChange(draft)
+        }
+        let control
+        if (typeof value === 'boolean') return field(label, hint, toggleInput(value, set), { inline: true })
+        if (typeof value === 'number') control = numberInput(value, set, { min: 1, step: key === 'keep' ? 1 : 'any' })
+        else if (Array.isArray(value) && idType) control = editIdList(section, value, idType, set, ctx)
+        else if (idType && (value === null || SNOWFLAKE.test(value))) control = idPicker(value, idType, set, ctx.lookup, { nullable: value === null || key === 'surveyBackup' })
+        else if (typeof value === 'string') control = textInput(value, set)
+        else return field(label, hint, h('span', { class: 'muted small' }, 'Edita em JSON'))
+        return field(label, hint, control)
+    })
+    return { el: h('div', { class: section.key === 'features' ? 'fields switches' : 'fields' }, fields) }
+}
+
+/** roles.ranks: one role per rank, labelled with the rank names. */
+function editIdList(section, list, type, onChange, ctx) {
+    const names = ctx.rankNames
+    return h('div', { class: 'fields nested' }, list.map((id, i) =>
+        field(names[i] ?? `Rank ${i + 1}`, null, idPicker(id, type, (v) => {
+            list[i] = v
+            onChange(list)
+        }, ctx.lookup)),
+    ))
+}
+
+/** rankRequirements: a table, one row per rank. Empty boxes leave the requirement out. */
+function editRanks(section, draft, onChange) {
+    const cols = [
+        ['total', 'XP total'],
+        ['call', 'XP chamadas'],
+        ['chat', 'XP chat'],
+        ['recent.xp', 'XP recente'],
+        ['recent.days', 'nos últimos (dias)'],
+    ]
+    const get = (rank, path) => path.split('.').reduce((o, k) => o?.[k], rank)
+    function set(rank, path, v) {
+        const [a, b] = path.split('.')
+        if (!b) {
+            if (v === undefined) delete rank[a]
+            else rank[a] = v
+        } else {
+            rank[a] = { ...rank[a] }
+            if (v === undefined) delete rank[a][b]
+            else rank[a][b] = v
+            if (!Object.keys(rank[a]).length) delete rank[a]
+        }
+        onChange(draft)
+    }
+    const rows = draft.map((rank, i) => h('tr', { style: 'cursor:default' },
+        h('td', { class: 'muted' }, String(i + 1)),
+        h('td', {}, textInput(rank.name, (v) => ((rank.name = v), onChange(draft)), { class: 'name' })),
+        cols.map(([path]) => h('td', {}, numberInput(get(rank, path), (v) => set(rank, path, v), { optional: true, min: 0, step: 1, placeholder: '—' }))),
+    ))
+    return {
+        el: h('div', {},
+            h('div', { class: 'table-wrap' },
+                h('table', { class: 'form-table' },
+                    h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Nome'), cols.map(([, label]) => h('th', {}, label)))),
+                    h('tbody', {}, rows),
+                ),
+            ),
+            h('p', { class: 'muted small' }, 'Deixa vazio o que o rank não exige. "XP recente" e "dias" vão juntos.'),
+        ),
+        value() {
+            for (const rank of draft) {
+                if (!rank.name?.trim()) throw new Error('Todos os ranks precisam de nome')
+                if (rank.recent && (rank.recent.xp === undefined) !== (rank.recent.days === undefined)) throw new Error(`${rank.name}: preenche "XP recente" e "dias", ou nenhum`)
+            }
+            return draft
+        },
+    }
+}
+
+/** xpChannels: rows of channel, key and XP, with add/remove. */
+function editXpChannels(section, draft, onChange, ctx) {
+    const rows = Object.entries(draft).map(([id, info]) => ({ id, ...info }))
+    const body = h('tbody')
+    const emit = () => onChange(rows)
+    function render() {
+        body.replaceChildren(...rows.map((row, i) => h('tr', { style: 'cursor:default' },
+            h('td', {}, idPicker(row.id, 'channel', (v) => ((row.id = v), emit()), ctx.lookup)),
+            h('td', {}, textInput(row.key, (v) => ((row.key = v.trim()), emit()), { class: 'mono', placeholder: 'ex.: mainChat' })),
+            h('td', {}, numberInput(row.xp, (v) => {
+                if (v === undefined) delete row.xp
+                else row.xp = v
+                emit()
+            }, { optional: true, min: 0, step: 1, placeholder: String(ctx.thematicXp ?? '—'), title: 'Vazio: usa o XP dos chats temáticos' })),
+            h('td', {}, h('button', { class: 'danger', title: 'Remover', onclick: () => (rows.splice(i, 1), render(), emit()) }, '✕')),
+        )))
+    }
+    render()
+    return {
+        el: h('div', {},
+            h('div', { class: 'table-wrap' },
+                h('table', { class: 'form-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Canal'), h('th', {}, 'Chave'), h('th', {}, 'XP/mensagem'), h('th', {}, ''))), body),
+            ),
+            h('div', { class: 'row', style: 'margin-top:8px' },
+                h('button', { onclick: () => (rows.push({ id: '', key: '' }), render(), emit()) }, '+ Adicionar canal'),
+                h('span', { class: 'muted small' }, 'Sem XP: usa o XP dos chats temáticos.'),
             ),
         ),
-        sections,
+        value() {
+            const out = {}
+            for (const { id, ...info } of rows) {
+                if (!SNOWFLAKE.test(id)) throw new Error('Escolhe o canal em todas as linhas')
+                if (!/^[A-Za-z][A-Za-z0-9]*$/.test(info.key ?? '')) throw new Error(`Chave inválida "${info.key ?? ''}" (só letras e números, a começar por letra)`)
+                if (id in out) throw new Error(`O canal ${ctx.lookup.get(id)?.name ?? id} aparece duas vezes`)
+                out[id] = info
+            }
+            const keys = Object.values(out).map((i) => i.key)
+            const dup = keys.find((k, i) => keys.indexOf(k) !== i)
+            if (dup) throw new Error(`A chave "${dup}" está repetida`)
+            return out
+        },
+    }
+}
+
+function editJson(section, draft, onChange) {
+    const text = JSON.stringify(draft, null, 2)
+    const textarea = h('textarea', { class: 'code', spellcheck: 'false', rows: Math.min(Math.max(text.split('\n').length, 2), 24) }, text)
+    textarea.addEventListener('input', () => onChange(textarea.value))
+    return {
+        el: textarea,
+        value() {
+            try {
+                return JSON.parse(textarea.value)
+            } catch (err) {
+                throw new Error(`JSON inválido: ${err.message}`)
+            }
+        },
+    }
+}
+
+function editorFor(section, draft, onChange, ctx) {
+    if (section.key === 'rankRequirements') return editRanks(section, draft, onChange, ctx)
+    if (section.key === 'xpChannels') return editXpChannels(section, draft, onChange, ctx)
+    if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
+    if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
+    return editJson(section, draft, onChange, ctx)
+}
+
+/** Throws on boxes left invalid: numbers that aren't numbers and, in ID sections, IDs not picked. */
+function checkValue(value, ids) {
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('Há números inválidos ou vazios')
+    if (ids && value === '') throw new Error('Falta escolher um canal, categoria ou cargo')
+    if (value && typeof value === 'object') for (const v of Object.values(value)) checkValue(v, ids)
+}
+
+/** One section: header with badges, the editor, and its own reset/JSON buttons. */
+function sectionEditor(section, ctx, onDirty) {
+    let json = false
+    let editor
+    let draft
+    const body = h('div')
+    const error = h('p', { class: 'error-text small', style: 'margin:6px 0 0' })
+    const pendingRestart = !same(section.value, section.running)
+
+    const controller = {
+        section,
+        dirty: false,
+        value() {
+            const value = editor.value ? editor.value() : draft
+            checkValue(value, Boolean(ID_SECTIONS[section.key]))
+            return value
+        },
+        showError(message) {
+            error.textContent = message ?? ''
+            if (message) card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        },
+        discard() {
+            build(clone(section.value))
+        },
+    }
+    function changed(next) {
+        draft = next
+        error.textContent = ''
+        let isDirty = true
+        try {
+            isDirty = !same(controller.value(), section.value)
+        } catch {}
+        controller.dirty = isDirty
+        card.classList.toggle('dirty', isDirty)
+        onDirty()
+    }
+    function build(start) {
+        draft = start
+        editor = json ? editJson(section, draft, (v) => changed(v)) : editorFor(section, draft, (v) => changed(v), ctx)
+        body.replaceChildren(editor.el)
+        controller.dirty = false
+        card.classList.remove('dirty')
+        error.textContent = ''
+        onDirty()
+    }
+    const jsonButton = h('button', { class: 'small-btn', title: 'Alternar entre formulário e JSON' }, 'JSON')
+    jsonButton.addEventListener('click', () => {
+        let current
+        try {
+            current = controller.value()
+        } catch (err) {
+            return controller.showError(err.message)
+        }
+        const wasDirty = controller.dirty
+        json = !json
+        jsonButton.classList.toggle('active', json)
+        build(clone(current))
+        if (wasDirty) changed(draft)
+    })
+    const reset = async () => {
+        if (!confirm(`Repor "${section.title}" com o valor do config.js?`)) return
+        try {
+            const result = await api('DELETE', `/api/config/${section.key}`)
+            toast(`"${section.title}" reposto`)
+            ctx.reload(result.sections)
+        } catch (err) {
+            controller.showError(err.message)
+        }
+    }
+
+    const scalar = section.value === null || typeof section.value !== 'object'
+    const card = h('div', { class: `card setting${scalar ? ' scalar' : ''}` },
+        h('div', { class: 'section-head' },
+            h('div', {},
+                !scalar && h('h2', { style: 'margin-bottom:2px' }, section.title),
+                !scalar && h('div', { class: 'muted small' }, section.description),
+            ),
+            h('div', { class: 'row' },
+                section.saved !== null ? h('span', { class: 'badge accent', title: 'Valor guardado na base de dados' }, 'alterado') : h('span', { class: 'badge', title: 'Valor do config.js' }, 'padrão'),
+                section.live ? h('span', { class: 'badge ok' }, 'aplica-se logo') : h('span', { class: 'badge' }, 'requer reinício'),
+                pendingRestart && h('span', { class: 'badge warn', title: 'O bot ainda está a usar o valor antigo' }, 'reinício pendente'),
+                section.saved !== null && h('button', { class: 'small-btn', onclick: reset, title: 'Voltar ao valor do config.js' }, 'Repor'),
+                jsonButton,
+            ),
+        ),
+        body,
+        error,
+    )
+    build(clone(section.value))
+    controller.el = card
+    return controller
+}
+
+let configTab = 'general'
+
+async function configPage([tab]) {
+    if (CONFIG_TABS.some(([id]) => id === tab)) configTab = tab
+    const [data, lookup] = await Promise.all([api('GET', '/api/config'), discordLookup().catch(() => new Map())])
+    let controllers = []
+    const panels = new Map(CONFIG_TABS.map(([id]) => [id, h('div', { class: 'tab-panel' })]))
+    const tabLinks = new Map()
+    const saveBar = h('div', { class: 'save-bar' })
+
+    function showTab(id) {
+        configTab = id
+        history.replaceState(null, '', `#/config/${id}`)
+        for (const [key, panel] of panels) panel.hidden = key !== id
+        for (const [key, link] of tabLinks) link.classList.toggle('active', key === id)
+    }
+
+    function updateSaveBar() {
+        const dirty = controllers.filter((c) => c.dirty)
+        for (const [id, link] of tabLinks) {
+            const n = dirty.filter((c) => c.section.category === id).length
+            link.querySelector('.count').textContent = n ? ` •${n}` : ''
+        }
+        saveBar.classList.toggle('show', dirty.length > 0)
+        saveBar.replaceChildren(
+            h('span', {}, `${dirty.length} ${dirty.length === 1 ? 'secção alterada' : 'secções alteradas'}`, h('span', { class: 'muted small' }, ` (${dirty.map((c) => c.section.title).join(', ')})`)),
+            h('div', { class: 'row' },
+                h('button', { onclick: () => dirty.forEach((c) => c.discard()) }, 'Descartar'),
+                h('button', { class: 'primary', onclick: saveAll }, 'Guardar'),
+            ),
+        )
+    }
+
+    async function saveAll() {
+        const dirty = controllers.filter((c) => c.dirty)
+        const values = []
+        for (const c of dirty) {
+            try {
+                values.push([c, c.value()])
+            } catch (err) {
+                showTab(c.section.category)
+                return c.showError(err.message)
+            }
+        }
+        let sections = null
+        const needsRestart = []
+        for (const [c, value] of values) {
+            try {
+                sections = (await api('PUT', `/api/config/${c.section.key}`, { value })).sections
+                if (!c.section.live) needsRestart.push(c.section.title)
+            } catch (err) {
+                // sections saved before this one stay marked as changed; saving them again is harmless
+                showTab(c.section.category)
+                return c.showError(err.message)
+            }
+        }
+        render(sections)
+        toast(needsRestart.length ? `Guardado — reinicia o bot para aplicar: ${needsRestart.join(', ')}` : 'Guardado e aplicado')
+    }
+
+    function render(sections) {
+        const byKey = Object.fromEntries(sections.map((s) => [s.key, s]))
+        const ctx = {
+            lookup,
+            rankNames: (byKey.rankRequirements?.value ?? []).map((r) => r.name),
+            thematicXp: byKey.thematicXp?.value,
+            reload: render,
+        }
+        controllers = sections.map((section) => sectionEditor({ ...section, category: section.category ?? 'general', title: section.title ?? section.key }, ctx, updateSaveBar))
+        for (const [id, panel] of panels) {
+            if (id === 'env') continue
+            const list = controllers.filter((c) => c.section.category === id)
+            const scalars = list.filter((c) => c.el.classList.contains('scalar'))
+            const others = list.filter((c) => !c.el.classList.contains('scalar'))
+            panel.replaceChildren(
+                scalars.length ? h('div', { class: 'scalars' }, scalars.map((c) => c.el)) : '',
+                ...others.map((c) => c.el),
+            )
+        }
+        updateSaveBar()
+    }
+
+    const env = Object.entries(data.env)
+    panels.get('env').append(
         h('div', { class: 'card' },
             h('h2', {}, 'Variáveis de ambiente'),
             h('p', { class: 'muted small' }, 'Só de leitura: mudam-se no container (Unraid/docker-compose) e precisam de reiniciar. Segredos aparecem escondidos.'),
@@ -475,89 +958,38 @@ async function configPage() {
                 h('table', { class: 'env' }, h('tbody', {}, env.map(([k, v]) => h('tr', { style: 'cursor:default' }, h('td', {}, k), h('td', {}, v ?? h('span', { class: 'muted' }, '(não definida)')))))),
             ),
         ),
-    ])
-}
-
-function sectionCard(section, lookup, rerender) {
-    const pretty = (v) => JSON.stringify(v, null, 2)
-    const text = pretty(section.value)
-    const lines = text.split('\n').length
-    const textarea = h('textarea', { class: 'code', spellcheck: 'false', rows: Math.min(Math.max(lines, 1), 24) }, text)
-    const error = h('p', { class: 'error-text small', style: 'margin:4px 0 0' })
-    const pendingRestart = JSON.stringify(section.value) !== JSON.stringify(section.running)
-    const ids = [...collectIds(section.value)]
-    const idList = h('div', { class: 'ids' })
-
-    function renderIds(values) {
-        idList.replaceChildren(...[...values].map((id) => {
-            const found = lookup.get(id)
-            return found
-                ? h('div', { title: `${id} · ${found.kind}` }, h('span', { class: 'ok-text' }, '✓ '), h('code', { class: 'muted' }, id), ' ', found.name, h('span', { class: 'muted' }, ` (${found.kind})`))
-                : h('div', { title: id }, h('span', { class: 'error-text' }, '✗ '), h('code', {}, id), h('span', { class: 'error-text' }, ' não encontrado'))
-        }))
-    }
-    if (ids.length && lookup.size) {
-        renderIds(ids)
-        textarea.addEventListener('input', () => {
-            try {
-                renderIds(collectIds(JSON.parse(textarea.value)))
-            } catch {}
-        })
-    }
-
-    const save = async () => {
-        let value
-        try {
-            value = JSON.parse(textarea.value)
-        } catch (err) {
-            error.textContent = `JSON inválido: ${err.message}`
-            return
-        }
-        try {
-            const result = await api('PUT', `/api/config/${section.key}`, { value })
-            toast(section.live ? `"${section.key}" guardado e aplicado` : `"${section.key}" guardado — reinicia o bot para aplicar`)
-            rerender(result.sections)
-        } catch (err) {
-            error.textContent = err.message
-        }
-    }
-    const reset = async () => {
-        if (!confirm(`Repor "${section.key}" com o valor do config.js?`)) return
-        try {
-            const result = await api('DELETE', `/api/config/${section.key}`)
-            toast(`"${section.key}" reposto`)
-            rerender(result.sections)
-        } catch (err) {
-            error.textContent = err.message
-        }
-    }
-
-    return h('div', { class: 'card' },
-        h('div', { class: 'section-head' },
-            h('div', {},
-                h('h2', { style: 'margin-bottom:2px' }, h('code', {}, section.key)),
-                h('div', { class: 'muted small' }, section.description, section.key === 'color' ? ` · atual: #${Number(section.value).toString(16).padStart(6, '0')}` : ''),
-            ),
-            h('div', { class: 'row' },
-                section.saved !== null ? h('span', { class: 'badge accent' }, 'guardado na BD') : h('span', { class: 'badge' }, 'config.js'),
-                section.live ? h('span', { class: 'badge ok' }, 'aplica-se logo') : h('span', { class: 'badge' }, 'requer reinício'),
-                pendingRestart && h('span', { class: 'badge warn', title: 'O bot ainda está a usar o valor antigo' }, 'reinício pendente'),
-            ),
-        ),
-        textarea,
-        error,
-        idList,
-        h('div', { class: 'row', style: 'margin-top:10px' },
-            h('button', { class: 'primary', onclick: save }, 'Guardar'),
-            h('button', { onclick: () => { textarea.value = text; error.textContent = '' } }, 'Desfazer alterações'),
-            section.saved !== null && h('button', { onclick: reset }, 'Repor por omissão'),
-        ),
     )
+
+    layout('config', [
+        h('div', { class: 'row between' }, h('h1', {}, 'Configurações'), restartButton()),
+        h('p', { class: 'muted small', style: 'margin-top:-4px' },
+            'Guardado na base de dados (só para o bot em modo ', h('strong', {}, data.mode.toUpperCase()),
+            ') por cima do config.js. "Aplica-se logo" muda sem reiniciar; o resto precisa de reiniciar o bot.',
+        ),
+        h('div', { class: 'tabs' }, CONFIG_TABS.map(([id, label]) => {
+            const link = h('a', { href: `#/config/${id}`, onclick: (e) => (e.preventDefault(), showTab(id)) }, label, h('span', { class: 'count' }))
+            tabLinks.set(id, link)
+            return link
+        })),
+        [...panels.values()],
+        saveBar,
+    ])
+    render(data.sections)
+    showTab(configTab)
+
+    const warn = (e) => {
+        if (controllers.some((c) => c.dirty)) e.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    cleanup = () => window.removeEventListener('beforeunload', warn)
 }
 
 // ---- Statistics ----------------------------------------------------------------------------
 
-const STATS = [['invites', 'Árvore de convites', invitesStats]]
+const STATS = [
+    ['timeline', 'Timeline', timelineStats],
+    ['invites', 'Árvore de convites', invitesStats],
+]
 
 async function statsPage([tab]) {
     const current = STATS.find(([id]) => id === tab) ?? STATS[0]
@@ -706,6 +1138,411 @@ async function invitesStats(container) {
         ),
     )
     render()
+}
+
+// ---- Timeline ------------------------------------------------------------------------------
+
+// Small charts stacked on one time axis, from the server's start until now. Hovering any of
+// them shows the same period in all of them. Data: /api/stats/timeline (lib/timeline.js).
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+function svg(tag, attrs = {}, ...children) {
+    const el = document.createElementNS(SVG_NS, tag)
+    for (const [key, value] of Object.entries(attrs)) if (value != null && value !== false) el.setAttribute(key, value)
+    for (const child of children.flat(Infinity)) if (child != null && child !== false) el.append(child instanceof Node ? child : document.createTextNode(String(child)))
+    return el
+}
+
+const TIMELINE_SERIES = [
+    { key: 'active', label: 'Membros ativos', hint: 'Contas principais com mensagens, chamadas ou !daily no período (as secundárias contam como a principal)', kind: 'area', height: 170 },
+    { key: 'messages', label: 'Mensagens', kind: 'area', height: 110 },
+    { key: 'callHours', label: 'Horas em chamada', kind: 'area', height: 110, unit: ' h' },
+    { key: 'joins', label: 'Novos membros', hint: 'Primeira entrada no servidor (só contas principais)', kind: 'bar', height: 110 },
+    { key: 'members', label: 'Total de membros', hint: 'Soma das entradas; quem saiu continua a contar', kind: 'line', height: 110 },
+]
+const TIMELINE_BUCKETS = [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']]
+const TIMELINE_RANGES = [['all', 'Tudo'], ['730', '2 anos'], ['365', '1 ano'], ['90', '90 dias']]
+const timelineState = { bucket: 'week', range: 'all', table: false, metric: 'active', picked: null }
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+function fmtPeriod(t, bucket) {
+    const d = new Date(t)
+    const month = `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+    if (bucket === 'month') return month
+    if (bucket === 'week') return `semana de ${d.getUTCDate()} ${month}`
+    return `${d.getUTCDate()} ${month}`
+}
+const fmtCompact = (n) => new Intl.NumberFormat('pt-PT', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+
+/** A round maximum for the y axis and its 3 steps. */
+function niceMax(max) {
+    if (!(max > 3)) return 3 // counts: no 0,3 / 0,7 steps
+    const step = max / 3
+    const pow = 10 ** Math.floor(Math.log10(step))
+    const nice = (pow >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]).map((m) => m * pow).find((s) => s >= step)
+    return nice * 3
+}
+
+/** Bucket indexes to label on the x axis: the first of each year, or of each month, ~8 at most. */
+function xTicks(buckets) {
+    const n = buckets.length
+    if (!n) return []
+    const years = new Set(buckets.map((b) => new Date(b.t).getUTCFullYear())).size
+    const keyOf = years >= 3 ? (t) => new Date(t).getUTCFullYear() : (t) => `${new Date(t).getUTCFullYear()}-${new Date(t).getUTCMonth()}`
+    let ticks = []
+    for (let i = 0; i < n; i++) if (i === 0 || keyOf(buckets[i].t) !== keyOf(buckets[i - 1].t)) ticks.push(i)
+    if (ticks.length > 1 && ticks[1] - ticks[0] < (ticks[2] - ticks[1] || Infinity) / 2) ticks.shift() // a cut-off first period
+    const every = Math.ceil(ticks.length / 8)
+    ticks = ticks.filter((_, i) => i % every === 0)
+    return ticks.map((i) => {
+        const d = new Date(buckets[i].t)
+        return { i, label: years >= 3 ? String(d.getUTCFullYear()) : `${MONTHS[d.getUTCMonth()]}${d.getUTCMonth() === 0 || i === ticks[0] ? ` ${d.getUTCFullYear()}` : ''}` }
+    })
+}
+
+function timelineChart(series, buckets, width, x, hover, ticks, markers, showAxis) {
+    const pad = { top: 10, right: 12, bottom: showAxis ? 24 : 6, left: 48 }
+    const height = series.height + pad.bottom
+    const plotH = series.height - pad.top
+    const values = buckets.map((b) => b[series.key])
+    const max = niceMax(Math.max(0, ...values.filter((v) => v != null)))
+    const y = (v) => pad.top + plotH - (v / max) * plotH
+    const base = pad.top + plotH
+    const step = buckets.length > 1 ? x(1) - x(0) : width - pad.left - pad.right
+
+    const grid = [0, 1, 2, 3].map((k) => {
+        const v = (max / 3) * k
+        return svg('g', {},
+            svg('line', { class: k ? 'grid' : 'baseline', x1: pad.left, x2: width - pad.right, y1: y(v), y2: y(v) }),
+            svg('text', { class: 'axis-label', x: pad.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, fmtCompact(v)),
+        )
+    })
+
+    // Periods with no data: shaded, so they don't read as zero
+    const noData = []
+    for (let i = 0; i < buckets.length; i++) {
+        if (values[i] != null) continue
+        let j = i
+        while (j + 1 < buckets.length && values[j + 1] == null) j++
+        const x1 = Math.max(pad.left, x(i) - step / 2)
+        const x2 = Math.min(width - pad.right, x(j) + step / 2)
+        noData.push(svg('rect', { class: 'no-data', x: x1, y: pad.top, width: Math.max(0, x2 - x1), height: plotH }))
+        if (x2 - x1 > 90) noData.push(svg('text', { class: 'no-data-label', x: (x1 + x2) / 2, y: pad.top + plotH / 2 + 4, 'text-anchor': 'middle' }, 'sem dados'))
+        i = j
+    }
+
+    let marks
+    if (series.kind === 'bar') {
+        const w = Math.max(1, step - (step > 4 ? 2 : 0))
+        marks = values.map((v, i) => (v ? svg('rect', { class: 'mark-bar', x: x(i) - w / 2, y: y(v), width: w, height: Math.max(0, base - y(v)), rx: Math.min(2, w / 2) }) : null))
+    } else {
+        // one path per run of known values
+        const runs = []
+        let run = null
+        values.forEach((v, i) => {
+            if (v == null) return (run = null)
+            if (!run) runs.push((run = []))
+            run.push([x(i), y(v)])
+        })
+        const lastIndex = values.length - 1
+        marks = runs.map((pts) => {
+            const path = (list) => list.map(([px, py], k) => `${k ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join('')
+            const line = path(pts)
+            const area = series.kind === 'area' ? svg('path', { class: 'mark-area', d: `${line}L${pts.at(-1)[0].toFixed(1)},${base}L${pts[0][0].toFixed(1)},${base}Z` }) : null
+            // the run that reaches the current period: its last step is dashed, the period isn't over
+            const current = pts.length > 1 && pts.at(-1)[0] === x(lastIndex)
+            const solid = current ? pts.slice(0, -1) : pts
+            return [
+                area,
+                svg('path', { class: 'mark-line', d: solid.length > 1 ? path(solid) : `${path(solid)}h0.01` }),
+                current && svg('path', { class: 'mark-line partial', d: path(pts.slice(-2)) }),
+            ]
+        })
+    }
+
+    const markerEls = markers.map((m) => svg('line', { class: 'marker', x1: m.x, x2: m.x, y1: pad.top, y2: base }))
+    const axis = showAxis
+        ? ticks.map(({ i, label }) => svg('text', { class: 'axis-label', x: x(i), y: base + 17, 'text-anchor': 'middle' }, label))
+        : []
+    const cross = svg('line', { class: 'crosshair', y1: pad.top, y2: base, visibility: 'hidden' })
+    const dot = svg('circle', { class: 'hover-dot', r: 4, visibility: 'hidden' })
+    hover.add((i) => {
+        if (i == null) return cross.setAttribute('visibility', 'hidden'), dot.setAttribute('visibility', 'hidden')
+        cross.setAttribute('x1', x(i))
+        cross.setAttribute('x2', x(i))
+        cross.setAttribute('visibility', 'visible')
+        const v = values[i]
+        if (v == null || series.kind === 'bar') return dot.setAttribute('visibility', 'hidden')
+        dot.setAttribute('cx', x(i))
+        dot.setAttribute('cy', y(v))
+        dot.setAttribute('visibility', 'visible')
+    })
+
+    const known = values.filter((v) => v != null)
+    const last = known.at(-1)
+    return h('div', { class: 'tl-chart' },
+        h('div', { class: 'tl-head' },
+            h('span', { class: 'tl-title', title: series.hint ?? null }, series.label, series.hint && h('span', { class: 'muted' }, ' ⓘ')),
+            last != null && h('span', { class: 'muted small' }, `${values.at(-1) != null ? 'período atual (em curso)' : 'último período'}: ${fmtNumber(last)}${series.unit ?? ''}`),
+        ),
+        svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${series.label} ao longo do tempo` },
+            noData, grid, markerEls, marks, axis, cross, dot,
+        ),
+    )
+}
+
+// One line per member (main accounts; secondary accounts count as their main). Every member is a
+// faint grey line for context; up to 8 picked ones get a colour, a legend and the tooltip.
+// Categorical colours, fixed order, checked for colour blindness against the panel's background.
+const MEMBER_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
+const MEMBER_METRICS = [
+    ['active', 'Dias ativos', 1, 'activeFrom'],
+    ['messages', 'Mensagens', 2, 'detailedFrom'],
+    ['callHours', 'Horas em chamada', 3, 'detailedFrom'],
+]
+
+function memberChart(data, buckets, geo, state, onChange) {
+    const [metric, metricLabel, column, from] = MEMBER_METRICS.find(([key]) => key === state.metric) ?? MEMBER_METRICS[0]
+    const { width, x, ticks, markers, left, right, plotW } = geo
+    const n = buckets.length
+    const offset = data.buckets.length - n
+    const known = buckets.map((b, i) => data[from] != null && (data.buckets[offset + i + 1]?.t ?? Infinity) > data[from])
+    const name = (id) => data.names?.[id]?.name ?? data.names?.[id]?.username ?? id
+
+    // dense series over the visible periods: 0 when nothing, null when there's no data at all
+    const series = data.members.map((m) => {
+        const values = known.map((k) => (k ? 0 : null))
+        for (const p of m.points) if (p[0] >= offset && known[p[0] - offset]) values[p[0] - offset] = p[column]
+        return { id: m.id, values, total: values.reduce((a, v) => a + (v ?? 0), 0) }
+    }).filter((s) => s.total > 0)
+    const byId = new Map(series.map((s) => [s.id, s]))
+    const ranked = [...series].sort((a, b) => b.total - a.total)
+    const picked = (state.picked ?? ranked.slice(0, 5).map((s) => s.id)).filter((id) => byId.has(id)).slice(0, MEMBER_COLORS.length)
+    // a member keeps their colour while picked: the slot follows the order they were added
+    const colorOf = new Map(picked.map((id, i) => [id, MEMBER_COLORS[i]]))
+
+    const pad = { top: 10, bottom: 24 }
+    const plotH = 220
+    const height = pad.top + plotH + pad.bottom
+    const base = pad.top + plotH
+    const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values.filter((v) => v != null))))
+    const y = (v) => base - (v / max) * plotH
+    const path = (values) => {
+        let d = ''
+        let open = false
+        values.forEach((v, i) => {
+            if (v == null) return (open = false)
+            d += `${open ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`
+            open = true
+        })
+        return d
+    }
+
+    const grid = [0, 1, 2, 3].map((k) => svg('g', {},
+        svg('line', { class: k ? 'grid' : 'baseline', x1: left, x2: width - right, y1: y((max / 3) * k), y2: y((max / 3) * k) }),
+        svg('text', { class: 'axis-label', x: left - 8, y: y((max / 3) * k) + 4, 'text-anchor': 'end' }, fmtCompact((max / 3) * k)),
+    ))
+    const step = n > 1 ? x(1) - x(0) : plotW
+    const firstKnown = known.indexOf(true)
+    const noData = firstKnown !== 0
+        ? svg('rect', { class: 'no-data', x: left, y: pad.top, width: Math.max(0, (firstKnown < 0 ? n : firstKnown) * step), height: plotH })
+        : null
+    const context = series.filter((s) => !colorOf.has(s.id)).map((s) => svg('path', { class: 'member-context', d: path(s.values) }))
+    const lines = picked.map((id) => svg('path', { class: 'member-line', d: path(byId.get(id).values), stroke: colorOf.get(id) }))
+    const axis = ticks.map(({ i, label }) => svg('text', { class: 'axis-label', x: x(i), y: base + 17, 'text-anchor': 'middle' }, label))
+    const markerEls = markers.map((m) => svg('line', { class: 'marker', x1: m.x, x2: m.x, y1: pad.top, y2: base }))
+    const cross = svg('line', { class: 'crosshair', y1: pad.top, y2: base, visibility: 'hidden' })
+    const dots = picked.map((id) => svg('circle', { class: 'hover-dot', r: 4, fill: colorOf.get(id), visibility: 'hidden' }))
+    const chart = svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${metricLabel} por membro ao longo do tempo` },
+        noData, grid, markerEls, context, lines, axis, cross, dots)
+
+    const tip = h('div', { class: 'tl-tip', hidden: true })
+    const wrap = h('div', { class: 'tl-chart', style: 'position:relative' }, chart, tip)
+    const show = (i) => {
+        if (i == null) {
+            tip.hidden = true
+            cross.setAttribute('visibility', 'hidden')
+            return dots.forEach((d) => d.setAttribute('visibility', 'hidden'))
+        }
+        cross.setAttribute('x1', x(i))
+        cross.setAttribute('x2', x(i))
+        cross.setAttribute('visibility', 'visible')
+        picked.forEach((id, k) => {
+            const v = byId.get(id).values[i]
+            dots[k].setAttribute('visibility', v == null ? 'hidden' : 'visible')
+            if (v != null) dots[k].setAttribute('cx', x(i)), dots[k].setAttribute('cy', y(v))
+        })
+        const top = series.filter((s) => s.values[i] > 0).sort((a, b) => b.values[i] - a.values[i])
+        const rows = picked.map((id) => [id, byId.get(id).values[i]]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
+        tip.replaceChildren(
+            h('div', { class: 'tl-tip-title' }, fmtPeriod(buckets[i].t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
+            ...rows.map(([id, v]) => h('div', { class: 'tl-tip-row' },
+                h('span', {}, h('span', { class: 'swatch', style: `background:${colorOf.get(id)}` }), name(id)),
+                h('strong', {}, v == null ? 'sem dados' : fmtNumber(v)))),
+            top[0] && !colorOf.has(top[0].id) && h('div', { class: 'tl-tip-row muted' }, h('span', {}, `Mais: ${name(top[0].id)}`), h('span', {}, fmtNumber(top[0].values[i]))),
+            h('div', { class: 'muted small', style: 'margin-top:4px' }, `${top.length} ${top.length === 1 ? 'membro' : 'membros'} com atividade`),
+        )
+        tip.hidden = false
+        const px = x(i)
+        tip.style.left = `${px + 12 + 240 > width ? px - 12 - tip.offsetWidth : px + 12}px`
+    }
+    wrap.addEventListener('pointermove', (e) => {
+        const px = e.clientX - wrap.getBoundingClientRect().left
+        if (px < left || px > width - right) return show(null)
+        show(Math.min(n - 1, Math.max(0, Math.floor(((px - left) / plotW) * n))))
+    })
+    wrap.addEventListener('pointerleave', () => show(null))
+
+    // Picking members: legend chips (× removes), a search box, and shortcuts
+    const setPicked = (ids) => onChange({ picked: ids })
+    const listId = `members-${Math.random().toString(36).slice(2)}`
+    const search = h('input', { type: 'search', list: listId, placeholder: picked.length >= MEMBER_COLORS.length ? 'Máximo de 8 membros' : 'Adicionar membro…', disabled: picked.length >= MEMBER_COLORS.length })
+    const options = h('datalist', { id: listId }, ranked.filter((s) => !colorOf.has(s.id)).map((s) => h('option', { value: name(s.id) }, `${fmtNumber(s.total)} ${metricLabel.toLowerCase()}`)))
+    search.addEventListener('change', () => {
+        const q = search.value.trim().toLowerCase()
+        if (!q) return
+        const found = ranked.find((s) => name(s.id).toLowerCase() === q || s.id === q) ?? ranked.find((s) => !colorOf.has(s.id) && name(s.id).toLowerCase().includes(q))
+        if (found && !colorOf.has(found.id)) setPicked([...picked, found.id])
+        else if (!found) toast('Membro não encontrado', 'error')
+    })
+    const legend = h('div', { class: 'member-legend' },
+        picked.map((id) => h('span', { class: 'member-chip' },
+            h('span', { class: 'swatch', style: `background:${colorOf.get(id)}` }),
+            name(id),
+            h('span', { class: 'muted small' }, fmtNumber(byId.get(id).total)),
+            h('button', { class: 'chip-x', title: 'Tirar do gráfico', 'aria-label': `Tirar ${name(id)}`, onclick: () => setPicked(picked.filter((p) => p !== id)) }, '×'),
+        )),
+        search, options,
+        h('button', { class: 'small-btn', onclick: () => setPicked(ranked.slice(0, 5).map((s) => s.id)) }, 'Top 5'),
+        h('button', { class: 'small-btn', onclick: () => setPicked(ranked.slice(0, 8).map((s) => s.id)) }, 'Top 8'),
+        picked.length > 0 && h('button', { class: 'small-btn', onclick: () => setPicked([]) }, 'Limpar'),
+    )
+
+    return h('div', { class: 'tl-stack', style: 'margin-top:16px' },
+        h('div', { class: 'tl-head', style: 'flex-wrap:wrap' },
+            h('span', { class: 'tl-title' }, `Atividade por membro · ${metricLabel.toLowerCase()} por período`),
+            h('div', { class: 'segmented', role: 'group' }, MEMBER_METRICS.map(([key, label]) =>
+                h('button', { class: key === metric ? 'active' : null, 'aria-pressed': String(key === metric), onclick: () => onChange({ metric: key }) }, label))),
+        ),
+        h('p', { class: 'muted small tl-sub' }, `${series.length} membros com atividade neste intervalo (linhas cinzentas). As contas secundárias contam como a principal.`),
+        legend,
+        wrap,
+    )
+}
+
+async function timelineStats(container) {
+    let data = null
+    let lastWidth = 0
+    const controls = h('div', { class: 'row tl-controls' })
+    const body = h('div', { class: 'tl-body' })
+    container.replaceChildren(controls, body)
+
+    function segmented(options, current, onPick) {
+        return h('div', { class: 'segmented', role: 'group' }, options.map(([value, label]) =>
+            h('button', { class: value === current ? 'active' : null, 'aria-pressed': String(value === current), onclick: () => onPick(value) }, label)))
+    }
+    function renderControls() {
+        controls.replaceChildren(
+            segmented(TIMELINE_RANGES, timelineState.range, (v) => ((timelineState.range = v), renderControls(), render())),
+            segmented(TIMELINE_BUCKETS, timelineState.bucket, (v) => ((timelineState.bucket = v), renderControls(), load())),
+            h('div', { class: 'grow' }),
+            h('button', { onclick: () => ((timelineState.table = !timelineState.table), renderControls(), render()) }, timelineState.table ? 'Ver gráficos' : 'Ver tabela'),
+        )
+    }
+
+    async function load() {
+        body.replaceChildren(h('p', { class: 'muted' }, 'A carregar…'))
+        try {
+            data = await api('GET', `/api/stats/timeline?bucket=${timelineState.bucket}`)
+        } catch (err) {
+            return body.replaceChildren(h('p', { class: 'error-text' }, err.message))
+        }
+        render()
+    }
+
+    function visibleBuckets() {
+        if (timelineState.range === 'all') return data.buckets
+        const from = Date.now() - Number(timelineState.range) * 86_400_000
+        return data.buckets.filter((b, i) => (data.buckets[i + 1]?.t ?? Infinity) > from)
+    }
+
+    function renderTable(buckets) {
+        return h('div', { class: 'table-wrap', style: 'max-height:70vh' },
+            h('table', {},
+                h('thead', {}, h('tr', {}, h('th', {}, 'Período'), TIMELINE_SERIES.map((s) => h('th', { class: 'num' }, s.label)))),
+                h('tbody', {}, [...buckets].reverse().map((b) => h('tr', { style: 'cursor:default' },
+                    h('td', {}, fmtPeriod(b.t, data.bucket)),
+                    TIMELINE_SERIES.map((s) => h('td', { class: 'num' }, b[s.key] == null ? h('span', { class: 'muted' }, '—') : fmtNumber(b[s.key]))),
+                ))),
+            ),
+        )
+    }
+
+    function render() {
+        if (!data) return
+        const buckets = visibleBuckets()
+        if (!buckets.length) return body.replaceChildren(h('p', { class: 'muted' }, 'Sem dados.'))
+        const notes = h('p', { class: 'muted small' },
+            data.serverStart ? `Servidor criado em ${fmtPeriod(data.serverStart, 'day')}. ` : '',
+            data.activeFrom ? `Membros ativos desde ${fmtPeriod(data.activeFrom, 'day')}` : 'Ainda não há dados de atividade',
+            data.detailedFrom ? `; mensagens e chamadas desde ${fmtPeriod(data.detailedFrom, 'day')} (início do registo de eventos, linha tracejada).` : '.',
+        )
+        if (timelineState.table) return body.replaceChildren(notes, renderTable(buckets))
+
+        const width = Math.max(320, body.clientWidth || container.clientWidth || 800)
+        const left = 48
+        const right = 12
+        const n = buckets.length
+        const plotW = width - left - right
+        const x = (i) => left + (n > 1 ? ((i + 0.5) / n) * plotW : plotW / 2)
+        const ticks = xTicks(buckets)
+        const indexOfTime = (t) => buckets.findIndex((b, i) => t >= b.t && t < (buckets[i + 1]?.t ?? Infinity))
+        const markers = [data.detailedFrom].filter(Boolean).map((t) => indexOfTime(t)).filter((i) => i >= 0).map((i) => ({ x: x(i) - plotW / n / 2 }))
+
+        const listeners = new Set()
+        const hover = { add: (fn) => listeners.add(fn) }
+        const charts = TIMELINE_SERIES.map((s, k) => timelineChart(s, buckets, width, x, hover, ticks, markers, k === TIMELINE_SERIES.length - 1))
+        const tip = h('div', { class: 'tl-tip', hidden: true })
+        const stack = h('div', { class: 'tl-stack' }, charts, tip)
+
+        const show = (i) => {
+            listeners.forEach((fn) => fn(i))
+            if (i == null) return (tip.hidden = true)
+            const b = buckets[i]
+            tip.replaceChildren(
+                h('div', { class: 'tl-tip-title' }, fmtPeriod(b.t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
+                ...TIMELINE_SERIES.map((s) => h('div', { class: 'tl-tip-row' }, h('span', { class: 'muted' }, s.label), h('strong', {}, b[s.key] == null ? 'sem dados' : `${fmtNumber(b[s.key])}${s.unit ?? ''}`))),
+            )
+            tip.hidden = false
+            const px = x(i)
+            tip.style.left = `${px + 12 + 220 > width ? px - 12 - tip.offsetWidth : px + 12}px`
+        }
+        stack.addEventListener('pointermove', (e) => {
+            const rect = stack.getBoundingClientRect()
+            const px = e.clientX - rect.left
+            if (px < left || px > width - right) return show(null)
+            show(Math.min(n - 1, Math.max(0, Math.floor(((px - left) / plotW) * n))))
+        })
+        stack.addEventListener('pointerleave', () => show(null))
+        const geo = { width, x, ticks, markers, left, right, plotW }
+        const members = h('div')
+        const drawMembers = () => members.replaceChildren(memberChart(data, buckets, geo, timelineState, (change) => {
+            Object.assign(timelineState, change)
+            drawMembers()
+        }))
+        drawMembers()
+        body.replaceChildren(notes, stack, members)
+        lastWidth = body.clientWidth
+    }
+
+    renderControls()
+    const observer = new ResizeObserver(() => {
+        const w = body.clientWidth
+        if (Math.abs(w - lastWidth) > 4 && data && !timelineState.table) (lastWidth = w), render()
+    })
+    observer.observe(body)
+    cleanup = () => observer.disconnect()
+    await load()
 }
 
 // ---- Backups -------------------------------------------------------------------------------

@@ -2,6 +2,7 @@ const { PermissionFlagsBits } = require('discord.js')
 const User = require('../../models/user-schema')
 const xpStore = require('../../lib/xpStore')
 const { prefix } = require('../../config')
+const { SERVER_OWNER_ID } = require('../../lib/xpRules')
 
 // Sets or clears who invited a member (users.invitedById), for when the invite tracking got it
 // wrong or couldn't tell. The inviter gets AffiliateXp for the member (see lib/xp.js).
@@ -50,9 +51,13 @@ module.exports = {
                 User.findOne({ discordId: memberId }, { invitedById: 1 }).lean(),
                 User.find({ invitedById: memberId }, { discordId: 1 }).lean(),
             ])
-            const by = isId(userDb?.invitedById) ? `<@${userDb.invitedById}>` : 'unknown'
+            const owner = memberId === SERVER_OWNER_ID ? 'nobody' : `nobody recorded (counts as <@${SERVER_OWNER_ID}>)`
+            const by = isId(userDb?.invitedById) ? `<@${userDb.invitedById}>` : owner
+            const { inviter, invited: counted } = await xpStore.getInvites(memberId)
+            const xpNote = inviter && inviter !== userDb?.invitedById && isId(userDb?.invitedById) ? `\nFor XP, their accounts count as invited by <@${inviter}>.` : ''
             const list = invited.map((u) => `<@${u.discordId}>`).join(', ') || 'nobody'
-            return message.reply({ content: `<@${memberId}> was invited by ${by}.\nInvited: ${list}`.slice(0, 2000), allowedMentions: { parse: [] } })
+            const content = `<@${memberId}> was invited by ${by}.${xpNote}\nInvited (recorded): ${list}\nCount for XP: ${counted.length}`
+            return message.reply({ content: content.slice(0, 2000), allowedMentions: { parse: [] } })
         }
 
         if (args[1].toLowerCase() === 'remove') {

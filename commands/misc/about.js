@@ -6,7 +6,6 @@ const xpStore = require('../../lib/xpStore')
 
 const GENDERS = { m: 'Male', f: 'Female' }
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : 'unknown')
-const invitedBy = (id) => (/^\d{17,20}$/.test(id ?? '') ? `<@${id}>` : 'unknown') // old entries can hold 'error'
 
 module.exports = {
     description: 'Shows information about a user',
@@ -21,7 +20,7 @@ module.exports = {
         const userDb = await User.findOne({ discordId: member.id })
         if (!userDb) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
 
-        const [own, xp] = await Promise.all([xpStore.getOwnXp(member.id), getXp(member.id)])
+        const [own, xp, invites] = await Promise.all([xpStore.getOwnXp(member.id), getXp(member.id), xpStore.getInvites(member.id)])
         const stat = (label, key) => `**> ${label}:** ${numberWithSpaces(own.n[key])} (${numberWithSpaces(own.chat[key])} xp)`
         const totalMessages = Object.values(own.n).reduce((total, n) => total + (n || 0), 0)
 
@@ -40,7 +39,7 @@ module.exports = {
                     inline: true,
                 },
                 { name: 'Member since:', value: date(userDb.firstJoin), inline: true },
-                { name: 'Invited by:', value: invitedBy(userDb.invitedById), inline: true },
+                { name: 'Invited by:', value: invites.inviter ? `<@${invites.inviter}>` : '-', inline: true },
                 { name: 'About me:', value: (userDb.description || 'nothing yet').slice(0, 1024) },
             )
         if (userDb.accFrom) info.addFields({ name: 'Secondary account of:', value: `<@${userDb.accFrom}>` })

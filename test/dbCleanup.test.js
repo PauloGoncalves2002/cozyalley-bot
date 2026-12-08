@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { mergeUsers, duplicates, linkFixes } = require('../lib/dbCleanup')
+const { duplicates, linkFixes } = require('../lib/dbCleanup')
+const { mergeUsers } = require('../lib/memberMerge')
 
 test('finds members saved more than once', () => {
     const docs = [

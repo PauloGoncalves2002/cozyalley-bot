@@ -4,6 +4,7 @@ const config = require('../config')
 const rules = require('../lib/xpRules')
 const { computeXp, computeAll } = require('../lib/xpGraph')
 const xpStore = require('../lib/xpStore')
+const { usersById, mergeUserXps } = require('../lib/memberMerge')
 
 const DAY = 86_400_000
 const MAIN_CHAT = Object.entries(config.xpChannels).find(([, c]) => c.key === 'mainChat')[0]
@@ -171,7 +172,7 @@ test('the rules version changes with the XP settings', () => {
 })
 
 test('members saved twice: userxps totals are added up, and an invite counts once', () => {
-    const merged = xpStore.mergeUserXps([
+    const merged = mergeUserXps([
         { discordId: 'a', othersXp: 2, othersN: 8, othersLast: new Date('2021-01-01') },
         { discordId: 'a', othersXp: 1, othersN: 2, othersLast: new Date('2022-01-01'), callXp: 5 },
         { discordId: 'b', mainChatXp: 10 },
@@ -186,13 +187,14 @@ test('members saved twice: userxps totals are added up, and an invite counts onc
         { discordId: 'c', invitedById: 'a', rank: 1 },
         { discordId: 'c', invitedById: 'a', rank: 2 }, // the same member twice: one invite
         { discordId: 'd', rank: 1 },
-        { discordId: 'd', invitedById: 'b' }, // inviter and rank in different documents: never counted
+        { discordId: 'd', invitedById: 'b' }, // a later document's inviter is from a later join: not used
     ]
     const { invited } = xpStore.relations(users)
     assert.deepEqual(invited.get('a'), ['c'])
     assert.equal(invited.has('b'), false)
+    assert.deepEqual(invited.get(rules.SERVER_OWNER_ID), ['d'])
     assert.deepEqual(
-        xpStore.mergeUsers(users).map((u) => [u.discordId, u.rank]),
+        [...usersById(users).values()].map((u) => [u.discordId, u.rank]),
         [
             ['c', 2],
             ['d', 1],
@@ -206,4 +208,45 @@ test('legacy totals read BSON numbers too (as in backup files)', () => {
     assert.deepEqual(legacy.chat.mainChat.xp, 12.5)
     assert.deepEqual(legacy.chat.mainChat.n, 3)
     assert.deepEqual(legacy.call, { xp: 7, ms: 1000, rate: rules.CALL_XP_PER_MS })
+})
+
+test('a member and their secondary accounts are one invite: the inviter of the account that joined first', () => {
+    const day = (n) => new Date(Date.UTC(2026, 0, n))
+    const users = [
+        { discordId: 'x', invitedById: 'p', rank: 1, firstJoin: day(5) },
+        { discordId: 'alt1', accFrom: 'x', invitedById: 'q', firstJoin: day(2) }, // joined first: q gets the invite
+        { discordId: 'alt2', accFrom: 'x', invitedById: 'x', firstJoin: day(1) }, // invited by its own group: ignored
+        { discordId: 'alt3', accFrom: 'x', firstJoin: day(3) },
+    ]
+    const { invited, inviterOf } = xpStore.relations(users)
+    assert.deepEqual(invited.get('q'), ['x'])
+    assert.equal(invited.has('p'), false)
+    assert.equal(inviterOf.get('x'), 'q')
+    // Before alt1 joined, the invite was p's
+    assert.deepEqual(xpStore.relations(users, day(6)).invited.get('q'), ['x'])
+    const early = [{ ...users[0], firstJoin: day(1) }, { ...users[1], firstJoin: day(10) }]
+    assert.deepEqual(xpStore.relations(early, day(5)).invited.get('p'), ['x'])
+    // Same join time: the oldest document
+    const tie = [
+        { _id: '2', discordId: 'y', invitedById: 'p', rank: 1, firstJoin: day(1) },
+        { _id: '1', discordId: 'yalt', accFrom: 'y', invitedById: 'q', firstJoin: day(1) },
+    ]
+    assert.deepEqual(xpStore.relations(tie).invited.get('q'), ['y'])
+})
+
+test('members with no inviter count as invited by the server owner (who is invited by nobody)', () => {
+    const owner = rules.SERVER_OWNER_ID
+    const users = [
+        { discordId: 'a', rank: 1 },
+        { discordId: 'b', invitedById: 'error', rank: 2 },
+        { discordId: 'c', invitedById: 'a', rank: 1 },
+        { discordId: 'unfinished' },
+        { discordId: owner, rank: 5 },
+        { discordId: 'ownerAlt', accFrom: owner, invitedById: owner },
+    ]
+    const { invited, inviterOf } = xpStore.relations(users)
+    assert.deepEqual(invited.get(owner), ['a', 'b'])
+    assert.equal(inviterOf.get('unfinished'), owner) // shown, but doesn't count before the survey
+    assert.equal(inviterOf.get(owner), null)
+    assert.equal(rules.groupInviter([{ discordId: owner }]), null)
 })

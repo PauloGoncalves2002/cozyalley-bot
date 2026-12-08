@@ -121,6 +121,12 @@ próprio ou por uma das suas contas, conta secundária de si própria, conta sec
 secundária (passa para a principal) e loops de contas secundárias. Cada correção fica no log. As
 contas secundárias nunca contam como convite para o XP de afiliado.
 
+**Convites para o XP** (`relations()` em `lib/xpRules.js`): um membro e as suas contas secundárias
+são um só convite, de quem convidou a conta que entrou primeiro no servidor (convites feitos pelo
+próprio grupo não contam; mesma data de entrada: o documento mais antigo). Quem não tem convidante
+conta como convidado pelo dono do servidor (NatsuNight) no XP, no `!about`, no `!xp`, no
+`!invitedby` e na árvore de convites do painel; na base de dados continua sem `invitedById`.
+
 ## Requisitos
 
 - **Node.js 22** ou mais recente (ou Docker)

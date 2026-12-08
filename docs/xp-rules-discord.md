@@ -1,10 +1,12 @@
 <!--
-Text to paste in the server's info channels (e.g. #xp-system and #rank-system).
-Each block between the ===== lines is one Discord message (under 2000 characters).
-Keep it in step with config.js and lib/xp.js when the rules change.
+Text to paste in the server's info channels. Each block between the ===== lines is one
+Discord message (under 2000 characters). Keep it in step with config.js and lib/xp.js when
+the rules change.
 -->
 
-===== 1/4 · 🇬🇧 🇺🇸 XP =====
+# #xp-system
+
+===== #xp-system · message 1/2 · 🇬🇧 🇺🇸 =====
 
 ## ⭐ How XP works
 **Total XP** = Chat + Call + Daily + Awards − Warns + Affiliate
@@ -28,29 +30,10 @@ alone ×0.1 · 2 people ×1 · 3 ×1.25 · 4 ×1.35 · 5 ×1.5 · 6+ ×1.35
 **🤝 Affiliate**: for each member you invite who completes the welcome survey, **1 000 XP + 10% of their Total XP**. It keeps growing with them.
 **👥 Secondary accounts**: their XP counts for the main account (chat as chat, call as call...). Only the main account has a rank and shows in `!top`.
 
+Ranks: <#782340549268209681>
 Commands: `!rank` · `!about` · `!top [total | chat | call]` · `!daily`
 
-===== 2/4 · 🇬🇧 🇺🇸 Ranks =====
-
-## 🏆 Ranks
-Updated once a day (00:00 UTC). You need the requirements of your rank **and** of every rank below it.
-```
-Rank     Total    Call    Chat    Recent XP
-Copper   complete the welcome survey
-Bronze     1 000      -       -   1 000 / year
-Silver     5 000  1 000   1 000   1 000 / 30 days
-Gold      25 000  5 000   5 000   1 000 / 7 days
-Emerald   50 000 10 000  10 000   1 000 / 2 days
-Ruby     100 000 20 000  20 000   2 000 / 2 days
-Diamond  200 000 50 000  50 000   1 500 / day
-```
-**⬆️ Going up**: at the next daily update after you meet the requirements.
-**⬇️ Going down**: if you stop meeting them, you drop **one rank at a time, at most once a week**.
-**Recent XP** is the Total XP you gained in that period. It can be negative, e.g. after a warn.
-
-`!rank` shows what you need to keep your rank and to reach the next one.
-
-===== 3/4 · 🇵🇹 🇧🇷 XP =====
+===== #xp-system · message 2/2 · 🇵🇹 🇧🇷 =====
 
 ## ⭐ Como funciona o XP
 **XP total** = Chat + Call + Daily + Awards − Warns + Afiliados
@@ -74,9 +57,33 @@ sozinho ×0,1 · 2 pessoas ×1 · 3 ×1,25 · 4 ×1,35 · 5 ×1,5 · 6+ ×1,35
 **🤝 Afiliados**: por cada membro que convidares e que complete o inquérito de entrada, **1 000 XP + 10% do XP total dele**. Continua a crescer com ele.
 **👥 Contas secundárias**: o XP delas conta para a conta principal (chat como chat, call como call...). Só a conta principal tem rank e aparece no `!top`.
 
+Ranks: <#782340549268209681>
 Comandos: `!rank` · `!about` · `!top [total | chat | call]` · `!daily`
 
-===== 4/4 · 🇵🇹 🇧🇷 Ranks =====
+# #rank-system
+
+===== #rank-system · message 1/2 · 🇬🇧 🇺🇸 =====
+
+## 🏆 Ranks
+Updated once a day (00:00 UTC). You need the requirements of your rank **and** of every rank below it.
+```
+Rank     Total    Call    Chat    Recent XP
+Copper   complete the welcome survey
+Bronze     1 000      -       -   1 000 / year
+Silver     5 000  1 000   1 000   1 000 / 30 days
+Gold      25 000  5 000   5 000   1 000 / 7 days
+Emerald   50 000 10 000  10 000   1 000 / 2 days
+Ruby     100 000 20 000  20 000   2 000 / 2 days
+Diamond  200 000 50 000  50 000   1 500 / day
+```
+**⬆️ Going up**: at the next daily update after you meet the requirements.
+**⬇️ Going down**: if you stop meeting them, you drop **one rank at a time, at most once a week**.
+**Recent XP** is the Total XP you gained in that period. It can be negative, e.g. after a warn.
+
+How to earn XP: <#782340549268209680>
+`!rank` shows what you need to keep your rank and to reach the next one.
+
+===== #rank-system · message 2/2 · 🇵🇹 🇧🇷 =====
 
 ## 🏆 Ranks
 Atualizados uma vez por dia (00:00 UTC). Precisas dos requisitos do teu rank **e** de todos os ranks abaixo.
@@ -94,4 +101,5 @@ Diamond  200 000 50 000  50 000   1 500 / dia
 **⬇️ Descer**: se deixares de os cumprir, desces **um rank de cada vez, no máximo uma vez por semana**.
 **XP recente** é o XP total que ganhaste nesse período. Pode ser negativo, por exemplo depois de um warn.
 
+Como ganhar XP: <#782340549268209680>
 `!rank` mostra o que precisas para manter o teu rank e para chegar ao seguinte.

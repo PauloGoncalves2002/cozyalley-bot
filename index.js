@@ -13,6 +13,7 @@ const logs = require('./lib/logs')
 const errorReport = require('./lib/errorReport')
 const { version, commitsBehind } = require('./lib/version')
 const { checkConfig } = require('./lib/configCheck')
+const { createRateLimitLog } = require('./lib/rateLimitLog')
 
 // Prefix every log line with a timestamp so the container logs show when things happened,
 // and keep the lines for the web panel.
@@ -74,7 +75,9 @@ client.on(Events.ShardDisconnect, (event) => console.warn(`Disconnected from Dis
 client.on(Events.ShardReconnecting, () => console.log('Reconnecting to Discord...'))
 client.on(Events.ShardResume, (_, replayed) => console.log(`Reconnected to Discord (${replayed} missed event(s) replayed)`))
 client.on(Events.ShardError, (err) => console.error('Discord connection error:', err))
-client.rest.on('rateLimited', (info) => console.warn(`Discord rate limit: ${info.method} ${info.route}, waiting ${info.timeToReset} ms`))
+const rateLimits = createRateLimitLog()
+client.rest.on('rateLimited', rateLimits.onRateLimited)
+setInterval(rateLimits.tick, 15_000).unref()
 client.on(Events.GuildCreate, (guild) => console.log(`Joined server: ${guild.name} (${guild.id})`))
 client.on(Events.GuildDelete, (guild) => console.log(`Left server: ${guild.name} (${guild.id})`))
 

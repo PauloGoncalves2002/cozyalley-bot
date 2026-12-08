@@ -6,10 +6,8 @@ const { getMember, numberWithSpaces, memberColor } = require('../../lib/utils')
 const { getXp } = require('../../lib/xp')
 const { startOfDay, checkRequirements } = require('../../lib/ranks')
 
-// Total XP can go down (warns, an invited member leaving...), so XP gained in a period can be
-// negative; it shows as 0, which fails the requirement all the same
 const list = (checks) =>
-    checks.map((c) => `${c.ok ? '✅' : '❌'} **${c.label}:** ${numberWithSpaces(Math.max(c.have, 0))} / ${numberWithSpaces(c.need)}`).join('\n')
+    checks.map((c) => `${c.ok ? '✅' : '❌'} **${c.label}:** ${numberWithSpaces(c.have)} / ${numberWithSpaces(c.need)}`).join('\n')
 
 // To keep a rank, the totals already reached almost never matter again: only show the recent XP
 // requirement and any total that is no longer met

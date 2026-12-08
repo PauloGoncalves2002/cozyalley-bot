@@ -192,9 +192,14 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
 - **Estatísticas** – **Timeline**: gráficos ao longo do tempo, desde a criação do servidor até
   hoje, por dia, semana ou mês: membros ativos, mensagens, horas em chamada, novos membros e
   total de membros. As contas secundárias contam como a conta principal. Mensagens e chamadas
-  existem desde o início do registo de eventos do XP; os membros ativos de antes vêm dos
-  snapshots diários de XP (guardados ~400 dias); o resto aparece como "sem dados". Também há
-  uma vista em tabela. Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
+  existem desde o início do registo de eventos do XP. Para o passado há o botão **Importar
+  histórico**, que lê do Discord as mensagens de todos os canais e threads, o log de chamadas
+  (para as horas em chamada) e o log de entradas e saídas (para quantos estavam no servidor e
+  quantos saíram). Corre em segundo plano, pode demorar, continua onde parou se o bot
+  reiniciar e não mexe no XP nem nos ranks (fica em `historyActivity`, `historyMembers` e
+  `historyMeta`). Daí em diante as entradas e saídas ficam registadas na hora. Sem
+  importação, os membros ativos de antes vêm dos snapshots diários de XP (guardados ~400
+  dias), e o resto aparece como "sem dados". Também há uma vista em tabela. Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
   mensagens ou horas em chamada por período), todos a cinzento e até 8 escolhidos a cores
   (por omissão os 5 mais ativos; adicionam-se pelo nome).
   **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
@@ -312,6 +317,7 @@ commands/         Um ficheiro por comando, agrupados por categoria (a pasta é a
 features/         Funcionalidades que reagem a eventos (cada pasta/ficheiro pode ser desligado)
 lib/              Código partilhado: carregador, handler de comandos e slash commands, XP, música, moderação
 lib/timeline.js   Dados da timeline das estatísticas do painel
+lib/history.js    Importa do Discord a atividade antiga (mensagens, chamadas, entradas/saídas)
 lib/web/          Servidor do painel web (login, API da BD, configurações, logs)
 web/              Páginas do painel web (HTML/CSS/JS, sem build)
 models/           Schemas do Mongoose (utilizadores, XP, awards, warns)

@@ -1,8 +1,10 @@
 const { EmbedBuilder, Events } = require('discord.js')
 const { channels } = require('../../config')
+const history = require('../../lib/history')
 
 module.exports = (client) => {
     client.on(Events.GuildMemberRemove, async (member) => {
+        history.recordMemberEvent(member.id, 'leave') // for the timeline in the web panel
         const footer = { text: member.guild.name, iconURL: member.guild.iconURL() ?? undefined }
 
         // Public "bad news" channel

@@ -175,6 +175,9 @@ input[type=color] { padding: 2px; width: 44px; height: 32px; cursor: pointer; }
 
 /* Timeline */
 .tl-controls { margin-bottom: 12px; }
+.import-card { margin-bottom: 12px; }
+details.import-card summary { cursor: pointer; }
+details.import-card[open] summary { margin-bottom: 8px; }
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .segmented button { border: 0; border-radius: 0; background: var(--panel); }
 .segmented button + button { border-left: 1px solid var(--border); }

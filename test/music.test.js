@@ -60,3 +60,18 @@ test('tells YouTube rate limits apart from other errors', () => {
     assert.ok(isYouTubeRateLimit(new Error('ERROR: [youtube] x: The current session has been rate-limited by YouTube for up to an hour')))
     assert.ok(!isYouTubeRateLimit(new Error('ERROR: Unsupported URL')))
 })
+
+test('keeps the last ffmpeg lines of the current stream, without URLs', () => {
+    const { FfmpegLog } = require('../lib/music')
+    const log = new FfmpegLog(2)
+    log.add('[123] [process] spawn: ffmpeg -i https://old.example/x pipe:1')
+    log.add('[123] [ffmpeg] log: old line')
+    log.add('[123] [process] spawn: ffmpeg -i https://new.example/y pipe:1') // new stream: old lines dropped
+    log.add('[123] [ffmpeg] log: Opening https://rr1.googlevideo.com/videoplayback?sig=abc for reading')
+    log.add('[123] [ffmpeg] log: HTTP error 403 Forbidden')
+    log.add('[123] [process] exit: code=1 signal=unknown')
+    log.add('[999] something else')
+    assert.deepStrictEqual(log.get(123), ['HTTP error 403 Forbidden', 'exit: code=1 signal=unknown'])
+    log.add('[123] [ffmpeg] log: Opening https://x.example/a')
+    assert.ok(!log.get('123').join().includes('https'))
+})

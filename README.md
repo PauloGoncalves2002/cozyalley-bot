@@ -84,7 +84,6 @@ command: `/rank`, `/play`, `/award`…
 | `!ban <@user> <motivo>` | Bane um utilizador |
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |
 | `!backup [now \| restore <n.º \| nome> [confirm]]` | Lista os backups da BD, faz um agora (`now`) ou restaura um (`restore`; sem `confirm` só mostra o que vai fazer). Ver [Backups](#backups). |
-| `!backupsurveys [confirm]` | Guarda cada questionário terminado (categorias "survey archive" e os que ficaram na categoria do questionário) como ficheiro de texto no canal de backup e apaga o canal (sem `confirm` só mostra quantos são) |
 | `!say <texto>` | Escreve uma mensagem como o bot |
 | `!simjoin` / `!simleft` | Simula a entrada/saída de um membro (para testes) |
 

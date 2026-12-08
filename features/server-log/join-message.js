@@ -6,7 +6,7 @@ const history = require('../../lib/history')
 module.exports = (client) => {
     client.on(Events.GuildMemberAdd, async (member) => {
         const userDb = await User.findOne({ discordId: member.id })
-        history.recordMemberEvent(member.id, userDb ? 'return' : 'join') // for the timeline in the web panel
+        history.recordMemberEvent(member.id, userDb ? 'return' : 'join', member.user.tag) // for the timeline in the web panel
         const title = userDb ? 'A user has returned to CozyAlley' : 'A user has joined CozyAlley'
         const footer = { text: member.guild.name, iconURL: member.guild.iconURL() ?? undefined }
 

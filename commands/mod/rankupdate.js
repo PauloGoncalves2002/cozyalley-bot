@@ -6,6 +6,7 @@ const { syncRank } = require('../../lib/xp')
 const { startOfDay, checkRequirements } = require('../../lib/ranks')
 const { evaluate, applyRank } = require('../../lib/rankUpdate')
 const { fetchAllMembers } = require('../../lib/members')
+const names = require('../../lib/names')
 
 // Runs the rank update by hand, for one member or everyone, the same way the daily update does
 // (promotions at once, drops one rank a week). With "check" it only shows what would happen.
@@ -35,7 +36,7 @@ async function oneMember(message, memberId, onlyCheck) {
     if (member.user.bot) return message.reply("You can't do that with bots...")
     const userDb = await User.findOne({ discordId: member.id })
     if (!(userDb?.rank >= 1)) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
-    if (userDb.accFrom) return message.reply({ content: `${member.displayName} is a secondary account of <@${userDb.accFrom}>, which has the rank.`, allowedMentions: { parse: [] } })
+    if (userDb.accFrom) return message.reply({ content: `${member.displayName} is a secondary account of ${await names.whoOne(message.client, userDb.accFrom)}, which has the rank.`, allowedMentions: { parse: [] } })
 
     const today = startOfDay()
     const result = await evaluate(member, userDb, today, new Map())

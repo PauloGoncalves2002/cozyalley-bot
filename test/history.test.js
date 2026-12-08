@@ -17,7 +17,7 @@ test('call log embeds are read, old and new', () => {
 
 test('joins & leaves log embeds are read', () => {
     const msg = (title) => ({ createdTimestamp: 5, embeds: [{ title, fields: [{ name: 'someone#0', value: ID }, { name: 'Invited by x', value: '987654321098765432' }] }] })
-    assert.deepEqual(parseMemberLog(msg('A user has joined CozyAlley')), { u: ID, at: 5, kind: 'join' })
+    assert.deepEqual(parseMemberLog(msg('A user has joined CozyAlley')), { u: ID, at: 5, kind: 'join', tag: 'someone#0' })
     assert.equal(parseMemberLog(msg('A user has returned to CozyAlley')).kind, 'return')
     assert.equal(parseMemberLog(msg('A user has left CozyAlley')).kind, 'leave')
     assert.equal(parseMemberLog(msg('Something else')), null)

@@ -188,7 +188,12 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
 - **Base de dados** – todas as coleções do MongoDB: procurar por nome/ID de
   membro do Discord ou com filtro JSON, editar, criar e apagar documentos
   (em JSON; datas como `{"$date": "..."}`). Os `discordId` aparecem com o nome
-  do membro.
+  do membro. Em todo o painel, quem já saiu do servidor aparece com o nome que o Discord
+  ainda tem para a conta (guardado na coleção `discordUsers` e atualizado a cada semana); se a
+  conta foi apagada, com o último `user#tag` do log de entradas e saídas, ou "Conta apagada".
+  O mesmo vale para os comandos (`!about`, `!rank`, `!xp`, `!alt`, `!invitedby`,
+  `!rankupdate`): quem saiu aparece como **nome** (left) em vez de uma menção "@unknown-user"
+  (ver `lib/names.js`).
 - **Estatísticas** – **Timeline**: gráficos ao longo do tempo, desde a criação do servidor até
   hoje, por dia, semana ou mês: membros ativos, mensagens, horas em chamada, novos membros e
   total de membros. As contas secundárias contam como a conta principal. Mensagens e chamadas
@@ -203,7 +208,10 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   ativos, mensagens e horas em chamada; o valor real continua no hover). Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
   mensagens ou horas em chamada por período), todos a cinzento e até 8 escolhidos a cores
   (por omissão os 5 mais ativos; adicionam-se pelo nome).
-  **Árvore de convites**: desenhada de cima para baixo, com um cartão por membro (avatar,
+  **Árvore de convites**, em dois modos: **Normal** (como o XP conta: só contas principais, os
+  convites das secundárias contam para a principal e quem não tem convidante fica por baixo
+  do dono do servidor) e **Real** (o convidante guardado de cada conta, com as secundárias, e
+  quem não tem convidante numa lista à parte). Desenhada de cima para baixo, com um cartão por membro (avatar,
   rank, quem saiu, se é conta secundária e de quem, se não acabou o questionário, quantos
   convidou e quantos contam para o XP de afiliado). Os convidados que não convidaram ninguém
   ficam num bloco compacto por baixo de quem os convidou. Dá para abrir/fechar ramos, fazer
@@ -320,6 +328,7 @@ commands/         Um ficheiro por comando, agrupados por categoria (a pasta é a
 features/         Funcionalidades que reagem a eventos (cada pasta/ficheiro pode ser desligado)
 lib/              Código partilhado: carregador, handler de comandos e slash commands, XP, música, moderação
 lib/timeline.js   Dados da timeline das estatísticas do painel
+lib/names.js      Nomes de contas por ID, incluindo quem saiu (painel e comandos)
 lib/history.js    Importa do Discord a atividade antiga (mensagens, chamadas, entradas/saídas)
 lib/web/          Servidor do painel web (login, API da BD, configurações, logs)
 web/              Páginas do painel web (HTML/CSS/JS, sem build)

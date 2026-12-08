@@ -3,6 +3,7 @@ const User = require('../../models/user-schema')
 const { getMember, getAge, numberWithSpaces, msToTime, memberColor } = require('../../lib/utils')
 const { getXp } = require('../../lib/xp')
 const xpStore = require('../../lib/xpStore')
+const names = require('../../lib/names')
 
 const GENDERS = { m: 'Male', f: 'Female' }
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : 'unknown')
@@ -21,6 +22,7 @@ module.exports = {
         if (!userDb) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
 
         const [own, xp, invites] = await Promise.all([xpStore.getOwnXp(member.id), getXp(member.id), xpStore.getInvites(member.id)])
+        const shown = await names.who(message.client, [invites.inviter, userDb.accFrom]) // people who left: by name
         const stat = (label, key) => `**> ${label}:** ${numberWithSpaces(own.n[key])} (${numberWithSpaces(own.chat[key])} xp)`
         const totalMessages = Object.values(own.n).reduce((total, n) => total + (n || 0), 0)
 
@@ -39,10 +41,10 @@ module.exports = {
                     inline: true,
                 },
                 { name: 'Member since:', value: date(userDb.firstJoin), inline: true },
-                { name: 'Invited by:', value: invites.inviter ? `<@${invites.inviter}>` : '-', inline: true },
+                { name: 'Invited by:', value: invites.inviter ? shown.get(invites.inviter) ?? `<@${invites.inviter}>` : '-', inline: true },
                 { name: 'About me:', value: (userDb.description || 'nothing yet').slice(0, 1024) },
             )
-        if (userDb.accFrom) info.addFields({ name: 'Secondary account of:', value: `<@${userDb.accFrom}>` })
+        if (userDb.accFrom) info.addFields({ name: 'Secondary account of:', value: shown.get(userDb.accFrom) ?? `<@${userDb.accFrom}>` })
 
         const stats = new EmbedBuilder()
             .setColor(memberColor(member))

@@ -5,6 +5,7 @@ const { rankRequirements } = require('../../config')
 const { getMember, numberWithSpaces, memberColor } = require('../../lib/utils')
 const { getXp } = require('../../lib/xp')
 const { startOfDay, checkRequirements } = require('../../lib/ranks')
+const names = require('../../lib/names')
 
 const list = (checks) =>
     checks.map((c) => `${c.ok ? '✅' : '❌'} **${c.label}:** ${numberWithSpaces(c.have)} / ${numberWithSpaces(c.need)}`).join('\n')
@@ -27,7 +28,7 @@ module.exports = {
         if (!userDb?.rank) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
         if (userDb.accFrom) {
             return message.reply({
-                content: `${member.displayName} is a secondary account: its XP counts for <@${userDb.accFrom}>, which has the rank.`,
+                content: `${member.displayName} is a secondary account: its XP counts for ${await names.whoOne(message.client, userDb.accFrom)}, which has the rank.`,
                 allowedMentions: { parse: [] },
             })
         }

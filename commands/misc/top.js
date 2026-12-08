@@ -1,11 +1,10 @@
 const { EmbedBuilder } = require('discord.js')
-const XpSnapshot = require('../../models/xpSnapshot-schema')
-const User = require('../../models/user-schema')
+const xpStore = require('../../lib/xpStore')
 const { color } = require('../../config')
 const { numberWithSpaces } = require('../../lib/utils')
 const { fetchAllMembers } = require('../../lib/members')
 
-// Uses the daily XP snapshots (saved by the rank update), so it costs a single query.
+// Live: everyone's XP comes from the XP store's memory (lib/xpStore.js), so it costs no query.
 const TYPES = {
     total: { field: 'totalXp', label: 'Total XP' },
     chat: { field: 'chatXp', label: 'Chat XP' },
@@ -14,7 +13,6 @@ const TYPES = {
 const ALIASES = { xp: 'total', all: 'total', messages: 'chat', voice: 'call' }
 const MEDALS = ['🥇', '🥈', '🥉']
 const SHOWN = 10
-const RECENT = 3 * 86_400_000
 
 module.exports = {
     description: 'Shows the members with the most XP',
@@ -26,36 +24,23 @@ module.exports = {
         const type = TYPES[ALIASES[arg] ?? arg]
         if (!type) return message.reply('Choose `total`, `chat` or `call`.')
 
-        const latest = await XpSnapshot.findOne({}, { date: 1 }).sort({ date: -1 }).lean()
-        if (!latest) return message.reply('There is no leaderboard yet, it is made once a day.')
+        const [users, members] = await Promise.all([xpStore.getUsers(), fetchAllMembers(message.guild)])
+        // Members still in the server who finished the survey, main accounts only (a secondary
+        // account's XP already counts for its main)
+        const ids = [...users.values()].filter((u) => u.rank >= 1 && !u.accFrom && members.has(u.discordId)).map((u) => u.discordId)
+        const xps = await xpStore.getAllXp(ids)
+        const ranking = ids.map((id) => ({ id, xp: xps.get(id)[type.field] })).sort((a, b) => b.xp - a.xp)
 
-        // Each member's latest snapshot from the last few days, so a daily update still running doesn't cut the list short
-        const [snapshots, members, alts] = await Promise.all([
-            XpSnapshot.aggregate([
-                { $match: { date: { $gte: new Date(latest.date - RECENT) } } },
-                { $sort: { date: -1 } },
-                { $group: { _id: '$discordId', [type.field]: { $first: `$${type.field}` } } },
-                { $sort: { [type.field]: -1 } },
-                { $project: { _id: 0, discordId: '$_id', [type.field]: 1 } },
-            ]),
-            fetchAllMembers(message.guild),
-            User.find({ accFrom: { $nin: [null, ''] } }, { discordId: 1 }).lean(),
-        ])
-        // Only people still in the server, and only main accounts (a secondary account's XP already counts for its main)
-        const secondary = new Set(alts.map((a) => a.discordId))
-        const ranking = snapshots.filter((s) => members.has(s.discordId) && !secondary.has(s.discordId))
-
-        const line = (s, i) => `${MEDALS[i] ?? `**${i + 1}.**`} <@${s.discordId}> - ${numberWithSpaces(s[type.field])} xp`
+        const line = (r, i) => `${MEDALS[i] ?? `**${i + 1}.**`} <@${r.id}> - ${numberWithSpaces(r.xp)} xp`
         const lines = ranking.slice(0, SHOWN).map(line)
-        const own = ranking.findIndex((s) => s.discordId === message.author.id)
+        const own = ranking.findIndex((r) => r.id === message.author.id)
         if (own >= SHOWN) lines.push('...', line(ranking[own], own))
 
         const embed = new EmbedBuilder()
             .setColor(color)
             .setTitle(`Leaderboard - ${type.label}`)
             .setDescription(lines.join('\n') || 'Nobody yet.')
-            .setFooter({ text: 'Updated once a day' })
-            .setTimestamp(latest.date)
+            .setTimestamp()
         return message.channel.send({ embeds: [embed], allowedMentions: { parse: [] } })
     },
 }

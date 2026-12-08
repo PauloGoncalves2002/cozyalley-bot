@@ -18,7 +18,8 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **XP** | XP por mensagem (o valor depende do canal) e por tempo em chamada (com bónus de grupo). Membros novos ganham x5 durante a primeira semana. Quem já está em chamada quando o bot arranca continua a ganhar XP. | `XP` |
 | **Ranks** | Uma vez por dia o bot guarda o XP de cada membro e atualiza o rank (copper → diamond). Cada rank exige XP total, XP de chamada, XP de chat e XP ganho num período recente (ver `rankRequirements` no `config.js`). Sobe-se logo; desce-se no máximo 1 rank por semana. As mudanças são anunciadas: subidas no canal *good news* ("atingiu X pela primeira vez" ou "voltou ao rank X", consoante já o tenha tido), descidas no canal *bad news*. | `XP` |
 | **Convites** | Guarda quem convidou cada membro novo (compara os usos de cada convite). Quem convida ganha 1000 XP + 10% do XP do convidado (AffiliateXp) quando este acaba o questionário. Precisa da permissão **Gerir servidor**. | `XP` |
-| **Contas secundárias** | Uma conta ligada a outra com `!alt` dá todo o seu XP à conta principal (OtherAccountsXp) e não conta para o bónus de grupo nas chamadas. | `XP` |
+| **Contas secundárias** | Uma conta ligada a outra com `!alt` dá todo o seu XP à conta principal, categoria a categoria (chat como chat, call como call...), e não conta para o bónus de grupo nas chamadas. Não tem rank nem aparece no `!top`. | `XP` |
+| **Registo de XP** | Cada mensagem, tempo em chamada e `!daily` fica guardado como um evento (`xpEvents`), sem o XP. O XP sai das regras em `lib/xpRules.js`: mudar uma regra (no código ou o XP por canal no painel web) faz o bot recalcular tudo, passado incluído, e também as fotos diárias usadas pelos ranks. Os comandos leem o XP da memória, por isso respondem logo. Ver *Como o XP é guardado* abaixo. | `XP` |
 | **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. | `SLASH_COMMANDS` |
 | **Backups da BD** | Guarda todas as coleções da base de dados num ficheiro (por omissão uma vez por semana, configurável) e permite restaurá-las pelo painel web ou com `!backup`. Ver [Backups](#backups). | `BACKUPS` |
 | **Verificação do config** | Ao arrancar, avisa nos logs se algum canal, categoria ou cargo do `config.js` já não existe no servidor. | sempre ligado |
@@ -41,7 +42,7 @@ command: `/rank`, `/play`, `/award`…
 | `!about [user]` | Mostra informação de um utilizador (`!sobre`) |
 | `!daily` | Recebe 100 XP por dia |
 | `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
-| `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Atualizado uma vez por dia. |
+| `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Ao vivo; só contas principais. |
 | `!linktree <nome \| link \| remove>` | Define o Linktree que aparece no `!about` |
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
@@ -86,6 +87,32 @@ command: `/rank`, `/play`, `/award`…
 | `!backup [now \| restore <n.º \| nome> [confirm]]` | Lista os backups da BD, faz um agora (`now`) ou restaura um (`restore`; sem `confirm` só mostra o que vai fazer). Ver [Backups](#backups). |
 | `!say <texto>` | Escreve uma mensagem como o bot |
 | `!simjoin` / `!simleft` | Simula a entrada/saída de um membro (para testes) |
+
+## Como o XP é guardado
+
+- **`xpEvents`**: o que aconteceu, nunca quanto XP valeu. Um documento por mensagem (canal e
+  categoria), por período numa chamada (duração e quantas pessoas estavam) e por `!daily`.
+- **`xpDaily`**: o XP de cada membro em cada dia, por categoria, calculado a partir dos eventos.
+  Cada evento novo soma-se logo. É uma cache: pode ser apagada e refeita a partir dos eventos.
+- **`xpLegacy`**: o XP de antes do registo de eventos (só havia totais). Se uma regra mudar, estes
+  totais são ajustados na mesma proporção (ex.: um canal passar de 10 para 20 XP por mensagem
+  duplica esse XP de chat). O anti-spam, o x5 e o bónus de grupo dessa altura ficam como estavam.
+- **`xpMeta`**: quando começou o registo e com que versão das regras a cache foi feita.
+- **Memória**: o XP de todos, mais awards, warns, convites e contas secundárias. Os comandos
+  (`!rank`, `!about`, `!xp`, `!top`) leem daqui, sem ir à BD. Awards, warns, convites e contas
+  são relidos no máximo a cada 30 segundos, ou logo quando um comando os muda.
+- **`userxps`**: agora só guarda estado (última mensagem por canal para o anti-spam, quem está em
+  chamada, último `!daily`). Os campos de XP antigos ficaram congelados no momento da mudança.
+
+**Mudar as regras** (`lib/xpRules.js`, ou o XP por canal no painel web): o bot repara que a versão
+mudou (no arranque, ou no máximo um minuto depois de uma mudança no painel), refaz a `xpDaily` a
+partir dos eventos e recalcula as fotos diárias (`xpSnapshots`) com as regras novas. As fotos de
+antes do registo não têm eventos: são deslocadas pelo mesmo valor que a primeira foto depois do
+registo, para o XP ganho entre as duas continuar certo. Durante o recálculo, o XP novo espera e é
+somado no fim.
+
+Restaurar um backup de antes do registo de eventos recomeça o registo a partir dos totais desse
+backup.
 
 ## Requisitos
 

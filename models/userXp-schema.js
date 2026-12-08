@@ -5,6 +5,9 @@ let reqString = {
     required: true,
 }
 
+// Live XP state: when each member's last message per channel key was (anti-spam), call timers
+// and the last !daily. The *Xp, *N and callM fields stopped changing when the XP event log
+// started (see lib/xpStore.js): they were copied to xpLegacy.
 const userXpSchema = new mongoose.Schema({
     discordId: reqString,               //discordID
     lastDaily: Date,                    //imp stuff

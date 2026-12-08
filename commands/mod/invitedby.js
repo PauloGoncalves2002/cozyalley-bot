@@ -1,5 +1,6 @@
 const { PermissionFlagsBits } = require('discord.js')
 const User = require('../../models/user-schema')
+const xpStore = require('../../lib/xpStore')
 const { prefix } = require('../../config')
 
 // Sets or clears who invited a member (users.invitedById), for when the invite tracking got it
@@ -56,6 +57,7 @@ module.exports = {
 
         if (args[1].toLowerCase() === 'remove') {
             const { modifiedCount } = await User.updateOne({ discordId: memberId, invitedById: { $nin: [null, ''] } }, { $unset: { invitedById: 1 } })
+            xpStore.invalidate()
             if (!modifiedCount) return message.reply(`${tag(message, memberId)} has no inviter saved.`)
             console.log(`Invites: ${message.author.tag} cleared who invited ${tag(message, memberId)}`)
             return message.reply(`${tag(message, memberId)} no longer has an inviter.`)
@@ -70,6 +72,7 @@ module.exports = {
 
         const before = (await User.findOne({ discordId: memberId }, { invitedById: 1 }).lean())?.invitedById
         await User.updateOne({ discordId: memberId }, { $set: { invitedById: inviterId } }, { upsert: true })
+        xpStore.invalidate()
         const was = isId(before) ? ` (was ${tag(message, before)})` : ''
         console.log(`Invites: ${message.author.tag} set ${tag(message, inviterId)} as the inviter of ${tag(message, memberId)}${was}`)
         return message.reply(`${tag(message, memberId)} was invited by ${tag(message, inviterId)}${was}.`)

@@ -1,7 +1,8 @@
 const { EmbedBuilder } = require('discord.js')
 const User = require('../../models/user-schema')
 const { getMember, getAge, numberWithSpaces, msToTime, memberColor } = require('../../lib/utils')
-const { getOrCreateUserXp, getXp } = require('../../lib/xp')
+const { getXp } = require('../../lib/xp')
+const xpStore = require('../../lib/xpStore')
 
 const GENDERS = { m: 'Male', f: 'Female' }
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : 'unknown')
@@ -20,13 +21,9 @@ module.exports = {
         const userDb = await User.findOne({ discordId: member.id })
         if (!userDb) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
 
-        const userXp = await getOrCreateUserXp(member.id)
-        const xp = await getXp(member.id)
-        const stat = (label, key) =>
-            `**> ${label}:** ${numberWithSpaces(userXp[`${key}N`])} (${numberWithSpaces(userXp[`${key}Xp`])} xp)`
-        const chatKeys = ['mainChat', 'botChat', 'findAGroup', 'callChat', 'others', 'funny', 'music', 'games', 'tech',
-            'promotion', 'interesting', 'anime', 'movies', 'sports', 'money', 'cars', 'politics']
-        const totalMessages = chatKeys.reduce((total, key) => total + (userXp[`${key}N`] || 0), 0)
+        const [own, xp] = await Promise.all([xpStore.getOwnXp(member.id), getXp(member.id)])
+        const stat = (label, key) => `**> ${label}:** ${numberWithSpaces(own.n[key])} (${numberWithSpaces(own.chat[key])} xp)`
+        const totalMessages = Object.values(own.n).reduce((total, n) => total + (n || 0), 0)
 
         const age = getAge(userDb.birthday)
         const info = new EmbedBuilder()
@@ -90,7 +87,7 @@ module.exports = {
                 },
                 {
                     name: 'Time in call:',
-                    value: `${msToTime(userXp.callM || 0)} (${numberWithSpaces(userXp.callXp)} xp)`,
+                    value: `${msToTime(own.callMs)} (${numberWithSpaces(own.call)} xp)`,
                 },
             )
 

@@ -89,6 +89,9 @@ async function main() {
         await logs.persistTo(mongoose.connection)
         // Settings saved in the web panel go into config before anything reads it.
         await settings.load(mongoose.connection).catch((err) => console.error('Settings: could not load saved values:', err.message))
+        // Every member's XP, from the event log (see lib/xpStore.js). Loads in the background:
+        // XP reads and writes wait for it, everything else can start at once.
+        require('./lib/xpStore').init()
     } else console.warn('MONGO_URI is not set - database features will not work')
 
     console.log(`Starting bot v${version.number} (${version.shortCommit}) in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)

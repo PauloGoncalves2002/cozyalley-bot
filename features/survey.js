@@ -3,6 +3,7 @@ const User = require('../models/user-schema')
 const { categories, roles } = require('../config')
 const { sleep, getAge } = require('../lib/utils')
 const { syncRank } = require('../lib/xp')
+const xpStore = require('../lib/xpStore')
 const { archiveSurvey } = require('../lib/survey-backup')
 
 // New members get a private "welcome-survey" channel (its topic is their user ID)
@@ -84,6 +85,7 @@ async function finish(message, t) {
     }
 
     await User.updateOne({ discordId: message.author.id }, { rank: 1 })
+    xpStore.invalidate() // now counts as an invite
     await message.member.roles.add(roles.ranks[0])
     await archiveSurvey(message.channel, message.author.id, 'completed')
     console.log(`${message.author.tag} completed the welcome survey`)

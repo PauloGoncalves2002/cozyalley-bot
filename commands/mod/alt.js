@@ -1,5 +1,6 @@
 const { PermissionFlagsBits } = require('discord.js')
 const User = require('../../models/user-schema')
+const xpStore = require('../../lib/xpStore')
 const { prefix } = require('../../config')
 
 // Links a secondary account to a member's main account: all of the secondary account's XP
@@ -33,6 +34,7 @@ module.exports = {
 
         if (args[1]?.toLowerCase() === 'remove') {
             const { modifiedCount } = await User.updateOne({ discordId: altId, accFrom: { $nin: [null, ''] } }, { $unset: { accFrom: 1 } })
+            xpStore.invalidate()
             if (!modifiedCount) return message.reply(`${tag(message, altId)} isn't linked to any account.`)
             console.log(`Alt: ${message.author.tag} unlinked ${tag(message, altId)}`)
             return message.reply(`${tag(message, altId)} is no longer a secondary account.`)
@@ -48,6 +50,7 @@ module.exports = {
         if (altsOfAlt) return message.reply(`${tag(message, altId)} has secondary accounts of its own, so it can't be one.`)
 
         await User.updateOne({ discordId: altId }, { $set: { accFrom: mainId } }, { upsert: true })
+        xpStore.invalidate()
         console.log(`Alt: ${message.author.tag} linked ${tag(message, altId)} as a secondary account of ${tag(message, mainId)}`)
         return message.reply(`${tag(message, altId)} is now a secondary account of ${tag(message, mainId)}: its XP counts for the main account.`)
     },

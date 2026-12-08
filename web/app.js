@@ -1042,36 +1042,88 @@ async function invitesStats(container) {
     const stat = (label, value, extra) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), extra)
 
     const search = h('input', { class: 'grow', placeholder: 'Procurar membro (nome ou ID)…' })
-    const tree = h('div', { class: 'tree' })
-    let openAll = null // null: default (first level open)
+    const tree = h('div', { class: 'org-forest' })
+    const viewport = h('div', { class: 'org-viewport' }, tree)
+    let openAll = null // null: default (first two levels open)
+    const toggled = new Map() // id -> open, set by clicking a node's toggle
+    let zoom = 1
+    const LEAF_GROUP = 4 // more childless invitees than this: shown as a compact block
 
-    function row(node) {
+    const initial = (name) => (name?.trim()?.[0] ?? '?').toUpperCase()
+    function avatar(id, size) {
+        const m = members[id]
+        return m?.avatar
+            ? h('img', { class: `org-avatar ${size}`, src: m.avatar, alt: '' })
+            : h('span', { class: `org-avatar ${size} empty`, 'aria-hidden': 'true' }, initial(m?.name ?? m?.username))
+    }
+    function flags(node) {
         const m = members[node.id]
-        return h('div', { class: 'tree-row' },
-            h('span', { class: 'member', title: `${m?.username ?? ''} · ${node.id}` },
-                m?.avatar && h('img', { src: m.avatar, alt: '' }),
-                m?.name ? m.name : h('span', { class: 'muted' }, node.id)),
-            m && !m.inServer && h('span', { class: 'badge' }, 'saiu'),
-            node.rank ? h('span', { class: 'badge accent' }, node.rank) : h('span', { class: 'badge warn', title: 'Não acabou o questionário: não conta para o XP de afiliado' }, 'sem questionário'),
-            node.alt && h('span', { class: 'badge', title: 'Conta secundária: não conta para o XP de afiliado' }, 'secundária'),
+        return [
+            m && !m.inServer && h('span', { class: 'badge', title: 'Já saiu do servidor' }, 'saiu'),
+            node.alt && h('span', { class: 'badge', title: `Conta secundária${node.altOf ? ` de ${nameOf(node.altOf)} (${node.altOf})` : ''}: não conta para o XP de afiliado` },
+                node.altOf ? `secundária de ${nameOf(node.altOf)}` : 'secundária'),
+            !node.rank && h('span', { class: 'badge warn', title: 'Não acabou o questionário: não conta para o XP de afiliado' }, 'sem questionário'),
             node.loop && h('span', { class: 'badge error', title: 'Faz parte de um loop de convites' }, 'loop'),
-            node.children.length > 0 && h('span', { class: 'muted small tree-count' },
-                `${node.children.length} convidado${node.children.length === 1 ? '' : 's'}`,
-                node.total > node.children.length ? ` · ${node.total} na árvore` : '',
-                ` · ${node.counted} conta${node.counted === 1 ? '' : 'm'} p/ XP`),
+        ]
+    }
+
+    function card(node, matched) {
+        const m = members[node.id]
+        return h('div', { class: `org-card${matched ? ' match' : ''}${m && !m.inServer ? ' gone' : ''}`, title: `${m?.username ?? ''} · ${node.id}`, 'data-id': node.id },
+            avatar(node.id, 'big'),
+            h('div', { class: 'org-name' }, m?.name ?? h('span', { class: 'muted' }, node.id)),
+            node.rank && h('span', { class: 'badge accent' }, node.rank),
+            h('div', { class: 'org-flags' }, flags(node)),
+            node.children.length > 0 && h('div', { class: 'org-stats' },
+                h('span', { title: 'Convidados diretos' }, h('strong', {}, node.children.length), 'convidou'),
+                h('span', { title: 'Convidados que contam para o XP de afiliado' }, h('strong', {}, node.counted), 'p/ XP'),
+                node.total > node.children.length && h('span', { title: 'Todos os que estão por baixo na árvore' }, h('strong', {}, node.total), 'no ramo'),
+            ),
         )
     }
 
-    function branch(node, depth, keep) {
-        const children = keep ? node.children.filter((c) => keep.has(c.id)) : node.children
-        if (!children.length) return h('li', {}, h('div', { class: 'tree-leaf' }, row(node)))
-        const open = openAll ?? (keep ? true : depth === 0)
-        return h('li', {}, h('details', { open }, h('summary', {}, row(node)), h('ul', {}, children.map((c) => branch(c, depth + 1, keep)))))
+    function chip(node, matched) {
+        const m = members[node.id]
+        const owner = node.altOf ? ` · secundária de ${nameOf(node.altOf)}` : ''
+        return h('div', { class: `org-chip${matched ? ' match' : ''}${m && !m.inServer ? ' gone' : ''}`, title: `${m?.username ?? ''} · ${node.id}${node.rank ? ` · ${node.rank}` : ''}${owner}${m && !m.inServer ? ' · saiu' : ''}${node.rank ? '' : ' · sem questionário'}`, 'data-id': node.id },
+            avatar(node.id, 'small'),
+            h('span', { class: 'org-chip-name' }, m?.name ?? node.id),
+            node.altOf && h('span', { class: 'muted org-chip-alt' }, `↪ ${nameOf(node.altOf)}`),
+            ((m && !m.inServer) || !node.rank || node.loop) && h('span', { class: 'org-dot', 'aria-hidden': 'true' }),
+        )
     }
 
-    function render() {
+    function branch(node, depth, keep, matches) {
+        const children = keep ? node.children.filter((c) => keep.has(c.id)) : node.children
+        const open = toggled.get(node.id) ?? openAll ?? (keep ? true : depth < 2)
+        const toggle = children.length > 0 && h('button', {
+            class: 'org-toggle',
+            'aria-expanded': String(open),
+            title: open ? 'Fechar' : 'Abrir',
+            onclick: () => {
+                toggled.set(node.id, !open)
+                render(false)
+            },
+        }, open ? '−' : `+${node.total}`)
+        const li = h('li', {}, h('div', { class: 'org-node' }, card(node, matches.has(node.id)), toggle))
+        if (!open || !children.length) return li
+        const leaves = children.filter((c) => !c.children.length)
+        const grouped = leaves.length > LEAF_GROUP
+        const items = (grouped ? children.filter((c) => c.children.length) : children).map((c) => branch(c, depth + 1, keep, matches))
+        if (grouped) {
+            items.push(h('li', {}, h('div', { class: 'org-leaves' },
+                h('div', { class: 'muted small org-leaves-title' }, `${leaves.length} convidados sem convidados`),
+                h('div', { class: 'org-chips' }, leaves.map((c) => chip(c, matches.has(c.id)))),
+            )))
+        }
+        li.append(h('ul', {}, items))
+        return li
+    }
+
+    function render(scrollToMatch = true) {
         const q = search.value.trim().toLowerCase()
         let keep = null
+        const matches = new Set()
         if (q) {
             // Keep every match, its whole chain of inviters and everyone below it
             keep = new Set()
@@ -1082,19 +1134,74 @@ async function invitesStats(container) {
             for (const n of all) {
                 const m = members[n.id]
                 if (![n.id, m?.name, m?.username].some((v) => v?.toLowerCase().includes(q))) continue
+                matches.add(n.id)
                 addDown(n)
                 for (let up = n; up?.invitedBy && !keep.has(up.invitedBy); up = byId.get(up.invitedBy)) keep.add(up.invitedBy)
             }
         }
         const shown = keep ? roots.filter((r) => keep.has(r.id)) : roots
+        // Trees with someone below them, big ones first; then the lone inviters' small trees
         tree.replaceChildren(
-            shown.length
-                ? h('ul', {}, shown.map((r) => branch(r, 0, keep)))
-                : h('p', { class: 'muted' }, q ? 'Ninguém encontrado.' : 'Ainda não há convites registados.'),
+            ...(shown.length
+                ? shown.map((r) => h('div', { class: 'org-tree' }, h('ul', {}, branch(r, 0, keep, matches))))
+                : [h('p', { class: 'muted' }, q ? 'Ninguém encontrado.' : 'Ainda não há convites registados.')]),
         )
+        // Bring the match, or else the biggest tree's top, into the middle of the view
+        requestAnimationFrame(() => {
+            const target = (scrollToMatch && matches.size && tree.querySelector('.match')) || (scrollToMatch && tree.querySelector('.org-card'))
+            if (!target) return
+            const view = viewport.getBoundingClientRect()
+            const box = target.getBoundingClientRect()
+            viewport.scrollTo({
+                left: viewport.scrollLeft + box.left - view.left - (view.width - box.width) / 2,
+                top: matches.size ? viewport.scrollTop + box.top - view.top - (view.height - box.height) / 2 : 0,
+                behavior: matches.size ? 'smooth' : 'auto',
+            })
+        })
     }
+
+    function setZoom(z) {
+        zoom = Math.min(1.5, Math.max(0.3, Math.round(z * 10) / 10))
+        tree.style.zoom = String(zoom)
+        zoomLabel.textContent = `${Math.round(zoom * 100)}%`
+    }
+    const zoomLabel = h('span', { class: 'muted small', style: 'min-width:38px;text-align:center' }, '100%')
+    viewport.addEventListener('wheel', (e) => {
+        if (!e.ctrlKey) return
+        e.preventDefault()
+        setZoom(zoom - Math.sign(e.deltaY) * 0.1)
+    }, { passive: false })
+    // Drag the empty space to move around
+    let drag = null
+    viewport.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || e.target.closest('button, .org-card, .org-chip, input')) return
+        drag = { x: e.clientX, y: e.clientY, left: viewport.scrollLeft, top: viewport.scrollTop }
+        viewport.setPointerCapture(e.pointerId)
+        viewport.classList.add('dragging')
+    })
+    viewport.addEventListener('pointermove', (e) => {
+        if (!drag) return
+        viewport.scrollLeft = drag.left - (e.clientX - drag.x)
+        viewport.scrollTop = drag.top - (e.clientY - drag.y)
+    })
+    const endDrag = () => {
+        drag = null
+        viewport.classList.remove('dragging')
+    }
+    viewport.addEventListener('pointerup', endDrag)
+    viewport.addEventListener('pointercancel', endDrag)
+    // Clicking someone searches for them (their chain and everyone below)
+    tree.addEventListener('click', (e) => {
+        const el = e.target.closest('.org-card, .org-chip')
+        if (!el || drag) return
+        search.value = el.dataset.id
+        toggled.clear()
+        render()
+    })
+
     search.addEventListener('input', () => {
         openAll = null
+        toggled.clear()
         render()
     })
 
@@ -1113,8 +1220,9 @@ async function invitesStats(container) {
                     onclick: () => {
                         search.value = n.id
                         openAll = null
+                        toggled.clear()
                         render()
-                        tree.scrollIntoView({ behavior: 'smooth' })
+                        viewport.scrollIntoView({ behavior: 'smooth' })
                     },
                 },
                 h('td', { class: 'num' }, i + 1),
@@ -1129,12 +1237,18 @@ async function invitesStats(container) {
                 h('h2', { style: 'margin:0' }, 'Árvore'),
                 h('div', { class: 'row grow', style: 'justify-content:flex-end' },
                     search,
-                    h('button', { onclick: () => ((openAll = true), render()) }, 'Abrir tudo'),
-                    h('button', { onclick: () => ((openAll = false), render()) }, 'Fechar tudo'),
+                    h('button', { onclick: () => ((search.value = ''), toggled.clear(), (openAll = null), render()) }, 'Limpar'),
+                    h('button', { onclick: () => ((openAll = true), toggled.clear(), render(false)) }, 'Abrir tudo'),
+                    h('button', { onclick: () => ((openAll = false), toggled.clear(), render(false)) }, 'Fechar tudo'),
+                    h('div', { class: 'segmented' },
+                        h('button', { title: 'Afastar (Ctrl + roda)', onclick: () => setZoom(zoom - 0.1) }, '−'),
+                        zoomLabel,
+                        h('button', { title: 'Aproximar (Ctrl + roda)', onclick: () => setZoom(zoom + 0.1) }, '+'),
+                    ),
                 ),
             ),
-            h('p', { class: 'muted small' }, 'Cada membro aparece por baixo de quem o convidou. Só contam para o XP de afiliado os convidados que acabaram o questionário e não são contas secundárias. Para corrigir um convidante usa ', h('code', {}, '!invitedby'), '.'),
-            tree,
+            h('p', { class: 'muted small' }, 'De cima para baixo: cada membro por baixo de quem o convidou. Clica num membro para ver só o ramo dele; arrasta o fundo para mexer, Ctrl + roda para zoom. Só contam para o XP de afiliado os convidados que acabaram o questionário e não são contas secundárias. Para corrigir um convidante usa ', h('code', {}, '!invitedby'), '.'),
+            viewport,
         ),
     )
     render()
@@ -1154,9 +1268,9 @@ function svg(tag, attrs = {}, ...children) {
 }
 
 const TIMELINE_SERIES = [
-    { key: 'active', label: 'Membros ativos', hint: 'Contas principais com mensagens, chamadas ou !daily no período (as secundárias contam como a principal)', kind: 'area', height: 170 },
-    { key: 'messages', label: 'Mensagens', kind: 'area', height: 110 },
-    { key: 'callHours', label: 'Horas em chamada', kind: 'area', height: 110, unit: ' h' },
+    { key: 'active', label: 'Membros ativos', hint: 'Contas principais com mensagens, chamadas ou !daily no período (as secundárias contam como a principal)', kind: 'area', height: 170, smooth: true },
+    { key: 'messages', label: 'Mensagens', kind: 'area', height: 110, smooth: true },
+    { key: 'callHours', label: 'Horas em chamada', kind: 'area', height: 110, unit: ' h', smooth: true },
     { key: 'inServer', label: 'Membros no servidor', hint: 'Contas principais no servidor no fim do período, pelo log de entradas e saídas', kind: 'area', height: 110 },
     { key: 'joins', label: 'Novos membros', hint: 'Primeira entrada no servidor (só contas principais)', kind: 'bar', height: 110 },
     { key: 'leaves', label: 'Saídas', hint: 'Contas principais que saíram, pelo log de entradas e saídas', kind: 'bar', height: 110 },
@@ -1166,7 +1280,29 @@ const TIMELINE_SERIES = [
 const shownSeries = (buckets) => TIMELINE_SERIES.filter((s) => buckets.some((b) => b[s.key] != null))
 const TIMELINE_BUCKETS = [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']]
 const TIMELINE_RANGES = [['all', 'Tudo'], ['730', '2 anos'], ['365', '1 ano'], ['90', '90 dias']]
-const timelineState = { bucket: 'week', range: 'all', table: false, metric: 'active', picked: null }
+const TIMELINE_SMOOTH = [['1', 'Não'], ['3', '3'], ['7', '7'], ['30', '30']]
+const timelineState = { bucket: 'week', range: 'all', table: false, metric: 'active', picked: null, smooth: '1' }
+
+/**
+ * Centred moving average over `window` periods, for the "Suavizar" option. Periods with no data
+ * stay empty and are left out of their neighbours' averages, and so is the current period (it
+ * isn't over, so it would pull the curve down); it keeps its own value.
+ */
+function smoothValues(values, window) {
+    if (!(window > 1)) return values
+    const half = Math.floor(window / 2)
+    const last = values.length - 1
+    return values.map((v, i) => {
+        if (v == null || i === last) return v
+        let sum = 0
+        let count = 0
+        for (let j = Math.max(0, i - half); j <= Math.min(last - 1, i + half); j++) {
+            if (values[j] != null) (sum += values[j]), count++
+        }
+        return count ? sum / count : v
+    })
+}
+const fmtSmooth = (v) => fmtNumber(Math.round(v * 10) / 10)
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 function fmtPeriod(t, bucket) {
@@ -1209,7 +1345,7 @@ function timelineChart(series, buckets, width, x, hover, ticks, markers, showAxi
     const height = series.height + pad.bottom
     const plotH = series.height - pad.top
     const values = buckets.map((b) => b[series.key])
-    const max = niceMax(Math.max(0, ...values.filter((v) => v != null)))
+    const max = niceMax(values.reduce((m, v) => (v != null && v > m ? v : m), 0))
     const y = (v) => pad.top + plotH - (v / max) * plotH
     const base = pad.top + plotH
     const step = buckets.length > 1 ? x(1) - x(0) : width - pad.left - pad.right
@@ -1286,7 +1422,7 @@ function timelineChart(series, buckets, width, x, hover, ticks, markers, showAxi
     const last = known.at(-1)
     return h('div', { class: 'tl-chart' },
         h('div', { class: 'tl-head' },
-            h('span', { class: 'tl-title', title: series.hint ?? null }, series.label, series.hint && h('span', { class: 'muted' }, ' ⓘ')),
+            h('span', { class: 'tl-title', title: series.hint ?? null }, series.label, series.hint && h('span', { class: 'muted' }, ' ⓘ'), series.note && h('span', { class: 'muted' }, ` (${series.note})`)),
             last != null && h('span', { class: 'muted small' }, `${values.at(-1) != null ? 'período atual (em curso)' : 'último período'}: ${fmtNumber(last)}${series.unit ?? ''}`),
         ),
         svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${series.label} ao longo do tempo` },
@@ -1317,7 +1453,7 @@ function memberChart(data, buckets, geo, state, onChange) {
     const series = data.members.map((m) => {
         const values = known.map((k) => (k ? 0 : null))
         for (const p of m.points) if (p[0] >= offset && known[p[0] - offset]) values[p[0] - offset] = p[column]
-        return { id: m.id, values, total: values.reduce((a, v) => a + (v ?? 0), 0) }
+        return { id: m.id, raw: values, values: smoothValues(values, Number(state.smooth)), total: values.reduce((a, v) => a + (v ?? 0), 0) }
     }).filter((s) => s.total > 0)
     const byId = new Map(series.map((s) => [s.id, s]))
     const ranked = [...series].sort((a, b) => b.total - a.total)
@@ -1329,7 +1465,8 @@ function memberChart(data, buckets, geo, state, onChange) {
     const plotH = 220
     const height = pad.top + plotH + pad.bottom
     const base = pad.top + plotH
-    const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values.filter((v) => v != null))))
+    // a loop, not Math.max(...): days × members can be more values than a call takes
+    const max = niceMax(series.reduce((m, s) => s.values.reduce((mm, v) => (v != null && v > mm ? v : mm), m), 0))
     const y = (v) => base - (v / max) * plotH
     const path = (values) => {
         let d = ''
@@ -1376,14 +1513,16 @@ function memberChart(data, buckets, geo, state, onChange) {
             dots[k].setAttribute('visibility', v == null ? 'hidden' : 'visible')
             if (v != null) dots[k].setAttribute('cx', x(i)), dots[k].setAttribute('cy', y(v))
         })
-        const top = series.filter((s) => s.values[i] > 0).sort((a, b) => b.values[i] - a.values[i])
-        const rows = picked.map((id) => [id, byId.get(id).values[i]]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
+        // the real values, sorted; with smoothing on, the average shown next to them
+        const smoothing = Number(state.smooth) > 1
+        const top = series.filter((s) => s.raw[i] > 0).sort((a, b) => b.raw[i] - a.raw[i])
+        const rows = picked.map((id) => [id, byId.get(id).raw[i], byId.get(id).values[i]]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
         tip.replaceChildren(
             h('div', { class: 'tl-tip-title' }, fmtPeriod(buckets[i].t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
-            ...rows.map(([id, v]) => h('div', { class: 'tl-tip-row' },
+            ...rows.map(([id, v, avg]) => h('div', { class: 'tl-tip-row' },
                 h('span', {}, h('span', { class: 'swatch', style: `background:${colorOf.get(id)}` }), name(id)),
-                h('strong', {}, v == null ? 'sem dados' : fmtNumber(v)))),
-            top[0] && !colorOf.has(top[0].id) && h('div', { class: 'tl-tip-row muted' }, h('span', {}, `Mais: ${name(top[0].id)}`), h('span', {}, fmtNumber(top[0].values[i]))),
+                h('span', {}, h('strong', {}, v == null ? 'sem dados' : fmtNumber(v)), smoothing && avg != null && h('span', { class: 'muted' }, ` · média ${fmtSmooth(avg)}`)))),
+            top[0] && !colorOf.has(top[0].id) && h('div', { class: 'tl-tip-row muted' }, h('span', {}, `Mais: ${name(top[0].id)}`), h('span', {}, fmtNumber(top[0].raw[i]))),
             h('div', { class: 'muted small', style: 'margin-top:4px' }, `${top.length} ${top.length === 1 ? 'membro' : 'membros'} com atividade`),
         )
         tip.hidden = false
@@ -1424,7 +1563,7 @@ function memberChart(data, buckets, geo, state, onChange) {
 
     return h('div', { class: 'tl-stack', style: 'margin-top:16px' },
         h('div', { class: 'tl-head', style: 'flex-wrap:wrap' },
-            h('span', { class: 'tl-title' }, `Atividade por membro · ${metricLabel.toLowerCase()} por período`),
+            h('span', { class: 'tl-title' }, `Atividade por membro · ${metricLabel.toLowerCase()} por período`, Number(state.smooth) > 1 ? h('span', { class: 'muted' }, ` (média de ${state.smooth})`) : ''),
             h('div', { class: 'segmented', role: 'group' }, MEMBER_METRICS.map(([key, label]) =>
                 h('button', { class: key === metric ? 'active' : null, 'aria-pressed': String(key === metric), onclick: () => onChange({ metric: key }) }, label))),
         ),
@@ -1483,6 +1622,10 @@ async function timelineStats(container) {
         controls.replaceChildren(
             segmented(TIMELINE_RANGES, timelineState.range, (v) => ((timelineState.range = v), renderControls(), render())),
             segmented(TIMELINE_BUCKETS, timelineState.bucket, (v) => ((timelineState.bucket = v), renderControls(), load())),
+            h('div', { class: 'row', style: 'gap:6px', title: 'Média móvel de N períodos, para ver a tendência em vez do ruído' },
+                h('span', { class: 'muted small' }, 'Suavizar'),
+                segmented(TIMELINE_SMOOTH, timelineState.smooth, (v) => ((timelineState.smooth = v), renderControls(), render())),
+            ),
             h('div', { class: 'grow' }),
             h('button', { onclick: () => ((timelineState.table = !timelineState.table), renderControls(), render()) }, timelineState.table ? 'Ver gráficos' : 'Ver tabela'),
         )
@@ -1542,7 +1685,13 @@ async function timelineStats(container) {
         const listeners = new Set()
         const hover = { add: (fn) => listeners.add(fn) }
         const series = shownSeries(buckets)
-        const charts = series.map((s, k) => timelineChart(s, buckets, width, x, hover, ticks, markers, k === series.length - 1))
+        const window = Number(timelineState.smooth)
+        // what the charts draw: the smoothed values where smoothing applies, the real ones elsewhere
+        const drawn = buckets.map((b) => ({ ...b }))
+        if (window > 1) {
+            for (const s of series.filter((x) => x.smooth)) smoothValues(buckets.map((b) => b[s.key]), window).forEach((v, i) => (drawn[i][s.key] = v))
+        }
+        const charts = series.map((s, k) => timelineChart(window > 1 && s.smooth ? { ...s, note: `média de ${window}` } : s, drawn, width, x, hover, ticks, markers, k === series.length - 1))
         const tip = h('div', { class: 'tl-tip', hidden: true })
         const stack = h('div', { class: 'tl-stack' }, charts, tip)
 
@@ -1552,7 +1701,10 @@ async function timelineStats(container) {
             const b = buckets[i]
             tip.replaceChildren(
                 h('div', { class: 'tl-tip-title' }, fmtPeriod(b.t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
-                ...series.map((s) => h('div', { class: 'tl-tip-row' }, h('span', { class: 'muted' }, s.label), h('strong', {}, b[s.key] == null ? 'sem dados' : `${fmtNumber(b[s.key])}${s.unit ?? ''}`))),
+                ...series.map((s) => h('div', { class: 'tl-tip-row' }, h('span', { class: 'muted' }, s.label),
+                    h('span', {},
+                        h('strong', {}, b[s.key] == null ? 'sem dados' : `${fmtNumber(b[s.key])}${s.unit ?? ''}`),
+                        window > 1 && s.smooth && drawn[i][s.key] != null && h('span', { class: 'muted' }, ` · média ${fmtSmooth(drawn[i][s.key])}`)))),
             )
             tip.hidden = false
             const px = x(i)

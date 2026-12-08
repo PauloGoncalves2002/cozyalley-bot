@@ -199,12 +199,15 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   reiniciar e não mexe no XP nem nos ranks (fica em `historyActivity`, `historyMembers` e
   `historyMeta`). Daí em diante as entradas e saídas ficam registadas na hora. Sem
   importação, os membros ativos de antes vêm dos snapshots diários de XP (guardados ~400
-  dias), e o resto aparece como "sem dados". Também há uma vista em tabela. Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
+  dias), e o resto aparece como "sem dados". Também há uma vista em tabela e a opção **Suavizar** (média móvel de 3, 7 ou 30 períodos nos membros
+  ativos, mensagens e horas em chamada; o valor real continua no hover). Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
   mensagens ou horas em chamada por período), todos a cinzento e até 8 escolhidos a cores
   (por omissão os 5 mais ativos; adicionam-se pelo nome).
-  **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
-  convidou), com o rank, contas secundárias, quem saiu ou não acabou o questionário e quantos
-  convidados contam para o XP de afiliado; os 10 que mais convidaram; procura por membro; e
+  **Árvore de convites**: desenhada de cima para baixo, com um cartão por membro (avatar,
+  rank, quem saiu, se é conta secundária e de quem, se não acabou o questionário, quantos
+  convidou e quantos contam para o XP de afiliado). Os convidados que não convidaram ninguém
+  ficam num bloco compacto por baixo de quem os convidou. Dá para abrir/fechar ramos, fazer
+  zoom e arrastar; clicar num membro mostra só o ramo dele. Também tem os 10 que mais convidaram; procura por membro; e
   quantos têm o convidante desconhecido. Corrige-se com `!invitedby`.
 - **Configurações** – todas as secções do `config.js`, em separadores (Geral,
   Canais e cargos, XP e ranks, Backups, Ambiente) e com campos próprios: interruptores

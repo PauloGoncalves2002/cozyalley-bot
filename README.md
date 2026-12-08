@@ -199,7 +199,8 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   reiniciar e não mexe no XP nem nos ranks (fica em `historyActivity`, `historyMembers` e
   `historyMeta`). Daí em diante as entradas e saídas ficam registadas na hora. Sem
   importação, os membros ativos de antes vêm dos snapshots diários de XP (guardados ~400
-  dias), e o resto aparece como "sem dados". Também há uma vista em tabela. Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
+  dias), e o resto aparece como "sem dados". Também há uma vista em tabela e a opção **Suavizar** (média móvel de 3, 7 ou 30 períodos nos membros
+  ativos, mensagens e horas em chamada; o valor real continua no hover). Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
   mensagens ou horas em chamada por período), todos a cinzento e até 8 escolhidos a cores
   (por omissão os 5 mais ativos; adicionam-se pelo nome).
   **Árvore de convites**: desenhada de cima para baixo, com um cartão por membro (avatar,

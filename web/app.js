@@ -1268,9 +1268,9 @@ function svg(tag, attrs = {}, ...children) {
 }
 
 const TIMELINE_SERIES = [
-    { key: 'active', label: 'Membros ativos', hint: 'Contas principais com mensagens, chamadas ou !daily no período (as secundárias contam como a principal)', kind: 'area', height: 170 },
-    { key: 'messages', label: 'Mensagens', kind: 'area', height: 110 },
-    { key: 'callHours', label: 'Horas em chamada', kind: 'area', height: 110, unit: ' h' },
+    { key: 'active', label: 'Membros ativos', hint: 'Contas principais com mensagens, chamadas ou !daily no período (as secundárias contam como a principal)', kind: 'area', height: 170, smooth: true },
+    { key: 'messages', label: 'Mensagens', kind: 'area', height: 110, smooth: true },
+    { key: 'callHours', label: 'Horas em chamada', kind: 'area', height: 110, unit: ' h', smooth: true },
     { key: 'inServer', label: 'Membros no servidor', hint: 'Contas principais no servidor no fim do período, pelo log de entradas e saídas', kind: 'area', height: 110 },
     { key: 'joins', label: 'Novos membros', hint: 'Primeira entrada no servidor (só contas principais)', kind: 'bar', height: 110 },
     { key: 'leaves', label: 'Saídas', hint: 'Contas principais que saíram, pelo log de entradas e saídas', kind: 'bar', height: 110 },
@@ -1280,7 +1280,29 @@ const TIMELINE_SERIES = [
 const shownSeries = (buckets) => TIMELINE_SERIES.filter((s) => buckets.some((b) => b[s.key] != null))
 const TIMELINE_BUCKETS = [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']]
 const TIMELINE_RANGES = [['all', 'Tudo'], ['730', '2 anos'], ['365', '1 ano'], ['90', '90 dias']]
-const timelineState = { bucket: 'week', range: 'all', table: false, metric: 'active', picked: null }
+const TIMELINE_SMOOTH = [['1', 'Não'], ['3', '3'], ['7', '7'], ['30', '30']]
+const timelineState = { bucket: 'week', range: 'all', table: false, metric: 'active', picked: null, smooth: '1' }
+
+/**
+ * Centred moving average over `window` periods, for the "Suavizar" option. Periods with no data
+ * stay empty and are left out of their neighbours' averages, and so is the current period (it
+ * isn't over, so it would pull the curve down); it keeps its own value.
+ */
+function smoothValues(values, window) {
+    if (!(window > 1)) return values
+    const half = Math.floor(window / 2)
+    const last = values.length - 1
+    return values.map((v, i) => {
+        if (v == null || i === last) return v
+        let sum = 0
+        let count = 0
+        for (let j = Math.max(0, i - half); j <= Math.min(last - 1, i + half); j++) {
+            if (values[j] != null) (sum += values[j]), count++
+        }
+        return count ? sum / count : v
+    })
+}
+const fmtSmooth = (v) => fmtNumber(Math.round(v * 10) / 10)
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 function fmtPeriod(t, bucket) {
@@ -1323,7 +1345,7 @@ function timelineChart(series, buckets, width, x, hover, ticks, markers, showAxi
     const height = series.height + pad.bottom
     const plotH = series.height - pad.top
     const values = buckets.map((b) => b[series.key])
-    const max = niceMax(Math.max(0, ...values.filter((v) => v != null)))
+    const max = niceMax(values.reduce((m, v) => (v != null && v > m ? v : m), 0))
     const y = (v) => pad.top + plotH - (v / max) * plotH
     const base = pad.top + plotH
     const step = buckets.length > 1 ? x(1) - x(0) : width - pad.left - pad.right
@@ -1400,7 +1422,7 @@ function timelineChart(series, buckets, width, x, hover, ticks, markers, showAxi
     const last = known.at(-1)
     return h('div', { class: 'tl-chart' },
         h('div', { class: 'tl-head' },
-            h('span', { class: 'tl-title', title: series.hint ?? null }, series.label, series.hint && h('span', { class: 'muted' }, ' ⓘ')),
+            h('span', { class: 'tl-title', title: series.hint ?? null }, series.label, series.hint && h('span', { class: 'muted' }, ' ⓘ'), series.note && h('span', { class: 'muted' }, ` (${series.note})`)),
             last != null && h('span', { class: 'muted small' }, `${values.at(-1) != null ? 'período atual (em curso)' : 'último período'}: ${fmtNumber(last)}${series.unit ?? ''}`),
         ),
         svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${series.label} ao longo do tempo` },
@@ -1431,7 +1453,7 @@ function memberChart(data, buckets, geo, state, onChange) {
     const series = data.members.map((m) => {
         const values = known.map((k) => (k ? 0 : null))
         for (const p of m.points) if (p[0] >= offset && known[p[0] - offset]) values[p[0] - offset] = p[column]
-        return { id: m.id, values, total: values.reduce((a, v) => a + (v ?? 0), 0) }
+        return { id: m.id, raw: values, values: smoothValues(values, Number(state.smooth)), total: values.reduce((a, v) => a + (v ?? 0), 0) }
     }).filter((s) => s.total > 0)
     const byId = new Map(series.map((s) => [s.id, s]))
     const ranked = [...series].sort((a, b) => b.total - a.total)
@@ -1443,7 +1465,8 @@ function memberChart(data, buckets, geo, state, onChange) {
     const plotH = 220
     const height = pad.top + plotH + pad.bottom
     const base = pad.top + plotH
-    const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values.filter((v) => v != null))))
+    // a loop, not Math.max(...): days × members can be more values than a call takes
+    const max = niceMax(series.reduce((m, s) => s.values.reduce((mm, v) => (v != null && v > mm ? v : mm), m), 0))
     const y = (v) => base - (v / max) * plotH
     const path = (values) => {
         let d = ''
@@ -1490,14 +1513,16 @@ function memberChart(data, buckets, geo, state, onChange) {
             dots[k].setAttribute('visibility', v == null ? 'hidden' : 'visible')
             if (v != null) dots[k].setAttribute('cx', x(i)), dots[k].setAttribute('cy', y(v))
         })
-        const top = series.filter((s) => s.values[i] > 0).sort((a, b) => b.values[i] - a.values[i])
-        const rows = picked.map((id) => [id, byId.get(id).values[i]]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
+        // the real values, sorted; with smoothing on, the average shown next to them
+        const smoothing = Number(state.smooth) > 1
+        const top = series.filter((s) => s.raw[i] > 0).sort((a, b) => b.raw[i] - a.raw[i])
+        const rows = picked.map((id) => [id, byId.get(id).raw[i], byId.get(id).values[i]]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
         tip.replaceChildren(
             h('div', { class: 'tl-tip-title' }, fmtPeriod(buckets[i].t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
-            ...rows.map(([id, v]) => h('div', { class: 'tl-tip-row' },
+            ...rows.map(([id, v, avg]) => h('div', { class: 'tl-tip-row' },
                 h('span', {}, h('span', { class: 'swatch', style: `background:${colorOf.get(id)}` }), name(id)),
-                h('strong', {}, v == null ? 'sem dados' : fmtNumber(v)))),
-            top[0] && !colorOf.has(top[0].id) && h('div', { class: 'tl-tip-row muted' }, h('span', {}, `Mais: ${name(top[0].id)}`), h('span', {}, fmtNumber(top[0].values[i]))),
+                h('span', {}, h('strong', {}, v == null ? 'sem dados' : fmtNumber(v)), smoothing && avg != null && h('span', { class: 'muted' }, ` · média ${fmtSmooth(avg)}`)))),
+            top[0] && !colorOf.has(top[0].id) && h('div', { class: 'tl-tip-row muted' }, h('span', {}, `Mais: ${name(top[0].id)}`), h('span', {}, fmtNumber(top[0].raw[i]))),
             h('div', { class: 'muted small', style: 'margin-top:4px' }, `${top.length} ${top.length === 1 ? 'membro' : 'membros'} com atividade`),
         )
         tip.hidden = false
@@ -1538,7 +1563,7 @@ function memberChart(data, buckets, geo, state, onChange) {
 
     return h('div', { class: 'tl-stack', style: 'margin-top:16px' },
         h('div', { class: 'tl-head', style: 'flex-wrap:wrap' },
-            h('span', { class: 'tl-title' }, `Atividade por membro · ${metricLabel.toLowerCase()} por período`),
+            h('span', { class: 'tl-title' }, `Atividade por membro · ${metricLabel.toLowerCase()} por período`, Number(state.smooth) > 1 ? h('span', { class: 'muted' }, ` (média de ${state.smooth})`) : ''),
             h('div', { class: 'segmented', role: 'group' }, MEMBER_METRICS.map(([key, label]) =>
                 h('button', { class: key === metric ? 'active' : null, 'aria-pressed': String(key === metric), onclick: () => onChange({ metric: key }) }, label))),
         ),
@@ -1597,6 +1622,10 @@ async function timelineStats(container) {
         controls.replaceChildren(
             segmented(TIMELINE_RANGES, timelineState.range, (v) => ((timelineState.range = v), renderControls(), render())),
             segmented(TIMELINE_BUCKETS, timelineState.bucket, (v) => ((timelineState.bucket = v), renderControls(), load())),
+            h('div', { class: 'row', style: 'gap:6px', title: 'Média móvel de N períodos, para ver a tendência em vez do ruído' },
+                h('span', { class: 'muted small' }, 'Suavizar'),
+                segmented(TIMELINE_SMOOTH, timelineState.smooth, (v) => ((timelineState.smooth = v), renderControls(), render())),
+            ),
             h('div', { class: 'grow' }),
             h('button', { onclick: () => ((timelineState.table = !timelineState.table), renderControls(), render()) }, timelineState.table ? 'Ver gráficos' : 'Ver tabela'),
         )
@@ -1656,7 +1685,13 @@ async function timelineStats(container) {
         const listeners = new Set()
         const hover = { add: (fn) => listeners.add(fn) }
         const series = shownSeries(buckets)
-        const charts = series.map((s, k) => timelineChart(s, buckets, width, x, hover, ticks, markers, k === series.length - 1))
+        const window = Number(timelineState.smooth)
+        // what the charts draw: the smoothed values where smoothing applies, the real ones elsewhere
+        const drawn = buckets.map((b) => ({ ...b }))
+        if (window > 1) {
+            for (const s of series.filter((x) => x.smooth)) smoothValues(buckets.map((b) => b[s.key]), window).forEach((v, i) => (drawn[i][s.key] = v))
+        }
+        const charts = series.map((s, k) => timelineChart(window > 1 && s.smooth ? { ...s, note: `média de ${window}` } : s, drawn, width, x, hover, ticks, markers, k === series.length - 1))
         const tip = h('div', { class: 'tl-tip', hidden: true })
         const stack = h('div', { class: 'tl-stack' }, charts, tip)
 
@@ -1666,7 +1701,10 @@ async function timelineStats(container) {
             const b = buckets[i]
             tip.replaceChildren(
                 h('div', { class: 'tl-tip-title' }, fmtPeriod(b.t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
-                ...series.map((s) => h('div', { class: 'tl-tip-row' }, h('span', { class: 'muted' }, s.label), h('strong', {}, b[s.key] == null ? 'sem dados' : `${fmtNumber(b[s.key])}${s.unit ?? ''}`))),
+                ...series.map((s) => h('div', { class: 'tl-tip-row' }, h('span', { class: 'muted' }, s.label),
+                    h('span', {},
+                        h('strong', {}, b[s.key] == null ? 'sem dados' : `${fmtNumber(b[s.key])}${s.unit ?? ''}`),
+                        window > 1 && s.smooth && drawn[i][s.key] != null && h('span', { class: 'muted' }, ` · média ${fmtSmooth(drawn[i][s.key])}`)))),
             )
             tip.hidden = false
             const px = x(i)

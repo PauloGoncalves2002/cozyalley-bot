@@ -114,6 +114,13 @@ somado no fim.
 Restaurar um backup de antes do registo de eventos recomeça o registo a partir dos totais desse
 backup.
 
+**Limpeza no arranque** (`lib/dbCleanup.js`): antes de o XP carregar, o bot junta os membros
+guardados duas vezes (em `users` e em `userxps`; versões antigas do bot faziam isso) e cria índices
+únicos para não voltar a acontecer. Também corrige ligações sem sentido: um membro convidado por si
+próprio ou por uma das suas contas, conta secundária de si própria, conta secundária de uma conta
+secundária (passa para a principal) e loops de contas secundárias. Cada correção fica no log. As
+contas secundárias nunca contam como convite para o XP de afiliado.
+
 ## Requisitos
 
 - **Node.js 22** ou mais recente (ou Docker)

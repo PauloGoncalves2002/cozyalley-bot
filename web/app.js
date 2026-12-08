@@ -1162,7 +1162,7 @@ const TIMELINE_SERIES = [
 ]
 const TIMELINE_BUCKETS = [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']]
 const TIMELINE_RANGES = [['all', 'Tudo'], ['730', '2 anos'], ['365', '1 ano'], ['90', '90 dias']]
-const timelineState = { bucket: 'week', range: 'all', table: false }
+const timelineState = { bucket: 'week', range: 'all', table: false, metric: 'active', picked: null }
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 function fmtPeriod(t, bucket) {
@@ -1291,6 +1291,145 @@ function timelineChart(series, buckets, width, x, hover, ticks, markers, showAxi
     )
 }
 
+// One line per member (main accounts; secondary accounts count as their main). Every member is a
+// faint grey line for context; up to 8 picked ones get a colour, a legend and the tooltip.
+// Categorical colours, fixed order, checked for colour blindness against the panel's background.
+const MEMBER_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
+const MEMBER_METRICS = [
+    ['active', 'Dias ativos', 1, 'activeFrom'],
+    ['messages', 'Mensagens', 2, 'detailedFrom'],
+    ['callHours', 'Horas em chamada', 3, 'detailedFrom'],
+]
+
+function memberChart(data, buckets, geo, state, onChange) {
+    const [metric, metricLabel, column, from] = MEMBER_METRICS.find(([key]) => key === state.metric) ?? MEMBER_METRICS[0]
+    const { width, x, ticks, markers, left, right, plotW } = geo
+    const n = buckets.length
+    const offset = data.buckets.length - n
+    const known = buckets.map((b, i) => data[from] != null && (data.buckets[offset + i + 1]?.t ?? Infinity) > data[from])
+    const name = (id) => data.names?.[id]?.name ?? data.names?.[id]?.username ?? id
+
+    // dense series over the visible periods: 0 when nothing, null when there's no data at all
+    const series = data.members.map((m) => {
+        const values = known.map((k) => (k ? 0 : null))
+        for (const p of m.points) if (p[0] >= offset && known[p[0] - offset]) values[p[0] - offset] = p[column]
+        return { id: m.id, values, total: values.reduce((a, v) => a + (v ?? 0), 0) }
+    }).filter((s) => s.total > 0)
+    const byId = new Map(series.map((s) => [s.id, s]))
+    const ranked = [...series].sort((a, b) => b.total - a.total)
+    const picked = (state.picked ?? ranked.slice(0, 5).map((s) => s.id)).filter((id) => byId.has(id)).slice(0, MEMBER_COLORS.length)
+    // a member keeps their colour while picked: the slot follows the order they were added
+    const colorOf = new Map(picked.map((id, i) => [id, MEMBER_COLORS[i]]))
+
+    const pad = { top: 10, bottom: 24 }
+    const plotH = 220
+    const height = pad.top + plotH + pad.bottom
+    const base = pad.top + plotH
+    const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values.filter((v) => v != null))))
+    const y = (v) => base - (v / max) * plotH
+    const path = (values) => {
+        let d = ''
+        let open = false
+        values.forEach((v, i) => {
+            if (v == null) return (open = false)
+            d += `${open ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`
+            open = true
+        })
+        return d
+    }
+
+    const grid = [0, 1, 2, 3].map((k) => svg('g', {},
+        svg('line', { class: k ? 'grid' : 'baseline', x1: left, x2: width - right, y1: y((max / 3) * k), y2: y((max / 3) * k) }),
+        svg('text', { class: 'axis-label', x: left - 8, y: y((max / 3) * k) + 4, 'text-anchor': 'end' }, fmtCompact((max / 3) * k)),
+    ))
+    const step = n > 1 ? x(1) - x(0) : plotW
+    const firstKnown = known.indexOf(true)
+    const noData = firstKnown !== 0
+        ? svg('rect', { class: 'no-data', x: left, y: pad.top, width: Math.max(0, (firstKnown < 0 ? n : firstKnown) * step), height: plotH })
+        : null
+    const context = series.filter((s) => !colorOf.has(s.id)).map((s) => svg('path', { class: 'member-context', d: path(s.values) }))
+    const lines = picked.map((id) => svg('path', { class: 'member-line', d: path(byId.get(id).values), stroke: colorOf.get(id) }))
+    const axis = ticks.map(({ i, label }) => svg('text', { class: 'axis-label', x: x(i), y: base + 17, 'text-anchor': 'middle' }, label))
+    const markerEls = markers.map((m) => svg('line', { class: 'marker', x1: m.x, x2: m.x, y1: pad.top, y2: base }))
+    const cross = svg('line', { class: 'crosshair', y1: pad.top, y2: base, visibility: 'hidden' })
+    const dots = picked.map((id) => svg('circle', { class: 'hover-dot', r: 4, fill: colorOf.get(id), visibility: 'hidden' }))
+    const chart = svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${metricLabel} por membro ao longo do tempo` },
+        noData, grid, markerEls, context, lines, axis, cross, dots)
+
+    const tip = h('div', { class: 'tl-tip', hidden: true })
+    const wrap = h('div', { class: 'tl-chart', style: 'position:relative' }, chart, tip)
+    const show = (i) => {
+        if (i == null) {
+            tip.hidden = true
+            cross.setAttribute('visibility', 'hidden')
+            return dots.forEach((d) => d.setAttribute('visibility', 'hidden'))
+        }
+        cross.setAttribute('x1', x(i))
+        cross.setAttribute('x2', x(i))
+        cross.setAttribute('visibility', 'visible')
+        picked.forEach((id, k) => {
+            const v = byId.get(id).values[i]
+            dots[k].setAttribute('visibility', v == null ? 'hidden' : 'visible')
+            if (v != null) dots[k].setAttribute('cx', x(i)), dots[k].setAttribute('cy', y(v))
+        })
+        const top = series.filter((s) => s.values[i] > 0).sort((a, b) => b.values[i] - a.values[i])
+        const rows = picked.map((id) => [id, byId.get(id).values[i]]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
+        tip.replaceChildren(
+            h('div', { class: 'tl-tip-title' }, fmtPeriod(buckets[i].t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
+            ...rows.map(([id, v]) => h('div', { class: 'tl-tip-row' },
+                h('span', {}, h('span', { class: 'swatch', style: `background:${colorOf.get(id)}` }), name(id)),
+                h('strong', {}, v == null ? 'sem dados' : fmtNumber(v)))),
+            top[0] && !colorOf.has(top[0].id) && h('div', { class: 'tl-tip-row muted' }, h('span', {}, `Mais: ${name(top[0].id)}`), h('span', {}, fmtNumber(top[0].values[i]))),
+            h('div', { class: 'muted small', style: 'margin-top:4px' }, `${top.length} ${top.length === 1 ? 'membro' : 'membros'} com atividade`),
+        )
+        tip.hidden = false
+        const px = x(i)
+        tip.style.left = `${px + 12 + 240 > width ? px - 12 - tip.offsetWidth : px + 12}px`
+    }
+    wrap.addEventListener('pointermove', (e) => {
+        const px = e.clientX - wrap.getBoundingClientRect().left
+        if (px < left || px > width - right) return show(null)
+        show(Math.min(n - 1, Math.max(0, Math.floor(((px - left) / plotW) * n))))
+    })
+    wrap.addEventListener('pointerleave', () => show(null))
+
+    // Picking members: legend chips (× removes), a search box, and shortcuts
+    const setPicked = (ids) => onChange({ picked: ids })
+    const listId = `members-${Math.random().toString(36).slice(2)}`
+    const search = h('input', { type: 'search', list: listId, placeholder: picked.length >= MEMBER_COLORS.length ? 'Máximo de 8 membros' : 'Adicionar membro…', disabled: picked.length >= MEMBER_COLORS.length })
+    const options = h('datalist', { id: listId }, ranked.filter((s) => !colorOf.has(s.id)).map((s) => h('option', { value: name(s.id) }, `${fmtNumber(s.total)} ${metricLabel.toLowerCase()}`)))
+    search.addEventListener('change', () => {
+        const q = search.value.trim().toLowerCase()
+        if (!q) return
+        const found = ranked.find((s) => name(s.id).toLowerCase() === q || s.id === q) ?? ranked.find((s) => !colorOf.has(s.id) && name(s.id).toLowerCase().includes(q))
+        if (found && !colorOf.has(found.id)) setPicked([...picked, found.id])
+        else if (!found) toast('Membro não encontrado', 'error')
+    })
+    const legend = h('div', { class: 'member-legend' },
+        picked.map((id) => h('span', { class: 'member-chip' },
+            h('span', { class: 'swatch', style: `background:${colorOf.get(id)}` }),
+            name(id),
+            h('span', { class: 'muted small' }, fmtNumber(byId.get(id).total)),
+            h('button', { class: 'chip-x', title: 'Tirar do gráfico', 'aria-label': `Tirar ${name(id)}`, onclick: () => setPicked(picked.filter((p) => p !== id)) }, '×'),
+        )),
+        search, options,
+        h('button', { class: 'small-btn', onclick: () => setPicked(ranked.slice(0, 5).map((s) => s.id)) }, 'Top 5'),
+        h('button', { class: 'small-btn', onclick: () => setPicked(ranked.slice(0, 8).map((s) => s.id)) }, 'Top 8'),
+        picked.length > 0 && h('button', { class: 'small-btn', onclick: () => setPicked([]) }, 'Limpar'),
+    )
+
+    return h('div', { class: 'tl-stack', style: 'margin-top:16px' },
+        h('div', { class: 'tl-head', style: 'flex-wrap:wrap' },
+            h('span', { class: 'tl-title' }, `Atividade por membro · ${metricLabel.toLowerCase()} por período`),
+            h('div', { class: 'segmented', role: 'group' }, MEMBER_METRICS.map(([key, label]) =>
+                h('button', { class: key === metric ? 'active' : null, 'aria-pressed': String(key === metric), onclick: () => onChange({ metric: key }) }, label))),
+        ),
+        h('p', { class: 'muted small tl-sub' }, `${series.length} membros com atividade neste intervalo (linhas cinzentas). As contas secundárias contam como a principal.`),
+        legend,
+        wrap,
+    )
+}
+
 async function timelineStats(container) {
     let data = null
     let lastWidth = 0
@@ -1385,7 +1524,14 @@ async function timelineStats(container) {
             show(Math.min(n - 1, Math.max(0, Math.floor(((px - left) / plotW) * n))))
         })
         stack.addEventListener('pointerleave', () => show(null))
-        body.replaceChildren(notes, stack)
+        const geo = { width, x, ticks, markers, left, right, plotW }
+        const members = h('div')
+        const drawMembers = () => members.replaceChildren(memberChart(data, buckets, geo, timelineState, (change) => {
+            Object.assign(timelineState, change)
+            drawMembers()
+        }))
+        drawMembers()
+        body.replaceChildren(notes, stack, members)
         lastWidth = body.clientWidth
     }
 

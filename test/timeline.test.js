@@ -33,6 +33,8 @@ test('secondary accounts count as their main: one active member, no extra join',
     assert.equal(mar.active, 1)
     assert.equal(mar.messages, 5)
     assert.equal(mar.callHours, 2)
+    // each member's own series: the secondary account's activity is the main account's
+    assert.deepEqual(t.members, [{ id: MAIN, points: [[3, 2, 5, 2]] }])
     // before the event log there is nothing: no data, not zero
     assert.equal(feb.active, null)
     assert.equal(feb.messages, null)

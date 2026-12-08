@@ -194,7 +194,9 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   total de membros. As contas secundárias contam como a conta principal. Mensagens e chamadas
   existem desde o início do registo de eventos do XP; os membros ativos de antes vêm dos
   snapshots diários de XP (guardados ~400 dias); o resto aparece como "sem dados". Também há
-  uma vista em tabela.
+  uma vista em tabela. Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
+  mensagens ou horas em chamada por período), todos a cinzento e até 8 escolhidos a cores
+  (por omissão os 5 mais ativos; adicionam-se pelo nome).
   **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
   convidou), com o rank, contas secundárias, quem saiu ou não acabou o questionário e quantos
   convidados contam para o XP de afiliado; os 10 que mais convidaram; procura por membro; e

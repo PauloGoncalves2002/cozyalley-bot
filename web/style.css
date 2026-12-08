@@ -197,6 +197,16 @@ input[type=color] { padding: 2px; width: 44px; height: 32px; cursor: pointer; }
 .tl-chart .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
 .tl-chart .crosshair { stroke: var(--text); stroke-width: 1; opacity: .45; pointer-events: none; }
 .tl-chart .hover-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; pointer-events: none; }
+.tl-sub { margin: 2px 12px 8px 48px; }
+.member-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 12px 10px 48px; }
+.member-legend input[type=search] { width: 200px; padding: 3px 8px; }
+.member-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 99px; padding: 2px 4px 2px 10px; font-size: 12px; }
+.chip-x { border: 0; background: none; padding: 0 6px; color: var(--muted); line-height: 1; font-size: 14px; }
+.chip-x:hover { color: var(--text); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.member-chip .swatch { margin-right: 0; }
+.tl-chart .member-context { fill: none; stroke: var(--muted); stroke-width: 1; opacity: .18; }
+.tl-chart .member-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .tl-tip { position: absolute; top: 12px; min-width: 200px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; font-size: 12px; pointer-events: none; box-shadow: 0 6px 20px rgb(0 0 0 / .4); z-index: 2; }
 .tl-tip-title { font-weight: 600; margin-bottom: 4px; }
 .tl-tip-row { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }

@@ -169,3 +169,41 @@ test('the rules version changes with the XP settings', () => {
         config.thematicXp = before
     }
 })
+
+test('members saved twice: userxps totals are added up, and an invite counts once', () => {
+    const merged = xpStore.mergeUserXps([
+        { discordId: 'a', othersXp: 2, othersN: 8, othersLast: new Date('2021-01-01') },
+        { discordId: 'a', othersXp: 1, othersN: 2, othersLast: new Date('2022-01-01'), callXp: 5 },
+        { discordId: 'b', mainChatXp: 10 },
+    ])
+    assert.equal(merged.length, 2)
+    assert.deepEqual(
+        { xp: merged[0].othersXp, n: merged[0].othersN, last: merged[0].othersLast, call: merged[0].callXp },
+        { xp: 3, n: 10, last: new Date('2022-01-01'), call: 5 },
+    )
+
+    const users = [
+        { discordId: 'c', invitedById: 'a', rank: 1 },
+        { discordId: 'c', invitedById: 'a', rank: 2 }, // the same member twice: one invite
+        { discordId: 'd', rank: 1 },
+        { discordId: 'd', invitedById: 'b' }, // inviter and rank in different documents: never counted
+    ]
+    const { invited } = xpStore.relations(users)
+    assert.deepEqual(invited.get('a'), ['c'])
+    assert.equal(invited.has('b'), false)
+    assert.deepEqual(
+        xpStore.mergeUsers(users).map((u) => [u.discordId, u.rank]),
+        [
+            ['c', 2],
+            ['d', 1],
+        ],
+    )
+})
+
+test('legacy totals read BSON numbers too (as in backup files)', () => {
+    const { Double, Int32 } = require('mongoose').mongo.BSON
+    const legacy = xpStore.legacyFrom({ discordId: 'a', mainChatXp: new Double(12.5), mainChatN: new Int32(3), callXp: new Double(7), callM: new Int32(1000) }, new Date())
+    assert.deepEqual(legacy.chat.mainChat.xp, 12.5)
+    assert.deepEqual(legacy.chat.mainChat.n, 3)
+    assert.deepEqual(legacy.call, { xp: 7, ms: 1000, rate: rules.CALL_XP_PER_MS })
+})

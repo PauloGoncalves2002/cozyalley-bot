@@ -986,7 +986,10 @@ async function configPage([tab]) {
 
 // ---- Statistics ----------------------------------------------------------------------------
 
-const STATS = [['invites', 'Árvore de convites', invitesStats]]
+const STATS = [
+    ['timeline', 'Timeline', timelineStats],
+    ['invites', 'Árvore de convites', invitesStats],
+]
 
 async function statsPage([tab]) {
     const current = STATS.find(([id]) => id === tab) ?? STATS[0]
@@ -1135,6 +1138,265 @@ async function invitesStats(container) {
         ),
     )
     render()
+}
+
+// ---- Timeline ------------------------------------------------------------------------------
+
+// Small charts stacked on one time axis, from the server's start until now. Hovering any of
+// them shows the same period in all of them. Data: /api/stats/timeline (lib/timeline.js).
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+function svg(tag, attrs = {}, ...children) {
+    const el = document.createElementNS(SVG_NS, tag)
+    for (const [key, value] of Object.entries(attrs)) if (value != null && value !== false) el.setAttribute(key, value)
+    for (const child of children.flat(Infinity)) if (child != null && child !== false) el.append(child instanceof Node ? child : document.createTextNode(String(child)))
+    return el
+}
+
+const TIMELINE_SERIES = [
+    { key: 'active', label: 'Membros ativos', hint: 'Contas principais com mensagens, chamadas ou !daily no período (as secundárias contam como a principal)', kind: 'area', height: 170 },
+    { key: 'messages', label: 'Mensagens', kind: 'area', height: 110 },
+    { key: 'callHours', label: 'Horas em chamada', kind: 'area', height: 110, unit: ' h' },
+    { key: 'joins', label: 'Novos membros', hint: 'Primeira entrada no servidor (só contas principais)', kind: 'bar', height: 110 },
+    { key: 'members', label: 'Total de membros', hint: 'Soma das entradas; quem saiu continua a contar', kind: 'line', height: 110 },
+]
+const TIMELINE_BUCKETS = [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']]
+const TIMELINE_RANGES = [['all', 'Tudo'], ['730', '2 anos'], ['365', '1 ano'], ['90', '90 dias']]
+const timelineState = { bucket: 'week', range: 'all', table: false }
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+function fmtPeriod(t, bucket) {
+    const d = new Date(t)
+    const month = `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+    if (bucket === 'month') return month
+    if (bucket === 'week') return `semana de ${d.getUTCDate()} ${month}`
+    return `${d.getUTCDate()} ${month}`
+}
+const fmtCompact = (n) => new Intl.NumberFormat('pt-PT', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+
+/** A round maximum for the y axis and its 3 steps. */
+function niceMax(max) {
+    if (!(max > 3)) return 3 // counts: no 0,3 / 0,7 steps
+    const step = max / 3
+    const pow = 10 ** Math.floor(Math.log10(step))
+    const nice = (pow >= 10 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]).map((m) => m * pow).find((s) => s >= step)
+    return nice * 3
+}
+
+/** Bucket indexes to label on the x axis: the first of each year, or of each month, ~8 at most. */
+function xTicks(buckets) {
+    const n = buckets.length
+    if (!n) return []
+    const years = new Set(buckets.map((b) => new Date(b.t).getUTCFullYear())).size
+    const keyOf = years >= 3 ? (t) => new Date(t).getUTCFullYear() : (t) => `${new Date(t).getUTCFullYear()}-${new Date(t).getUTCMonth()}`
+    let ticks = []
+    for (let i = 0; i < n; i++) if (i === 0 || keyOf(buckets[i].t) !== keyOf(buckets[i - 1].t)) ticks.push(i)
+    if (ticks.length > 1 && ticks[1] - ticks[0] < (ticks[2] - ticks[1] || Infinity) / 2) ticks.shift() // a cut-off first period
+    const every = Math.ceil(ticks.length / 8)
+    ticks = ticks.filter((_, i) => i % every === 0)
+    return ticks.map((i) => {
+        const d = new Date(buckets[i].t)
+        return { i, label: years >= 3 ? String(d.getUTCFullYear()) : `${MONTHS[d.getUTCMonth()]}${d.getUTCMonth() === 0 || i === ticks[0] ? ` ${d.getUTCFullYear()}` : ''}` }
+    })
+}
+
+function timelineChart(series, buckets, width, x, hover, ticks, markers, showAxis) {
+    const pad = { top: 10, right: 12, bottom: showAxis ? 24 : 6, left: 48 }
+    const height = series.height + pad.bottom
+    const plotH = series.height - pad.top
+    const values = buckets.map((b) => b[series.key])
+    const max = niceMax(Math.max(0, ...values.filter((v) => v != null)))
+    const y = (v) => pad.top + plotH - (v / max) * plotH
+    const base = pad.top + plotH
+    const step = buckets.length > 1 ? x(1) - x(0) : width - pad.left - pad.right
+
+    const grid = [0, 1, 2, 3].map((k) => {
+        const v = (max / 3) * k
+        return svg('g', {},
+            svg('line', { class: k ? 'grid' : 'baseline', x1: pad.left, x2: width - pad.right, y1: y(v), y2: y(v) }),
+            svg('text', { class: 'axis-label', x: pad.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, fmtCompact(v)),
+        )
+    })
+
+    // Periods with no data: shaded, so they don't read as zero
+    const noData = []
+    for (let i = 0; i < buckets.length; i++) {
+        if (values[i] != null) continue
+        let j = i
+        while (j + 1 < buckets.length && values[j + 1] == null) j++
+        const x1 = Math.max(pad.left, x(i) - step / 2)
+        const x2 = Math.min(width - pad.right, x(j) + step / 2)
+        noData.push(svg('rect', { class: 'no-data', x: x1, y: pad.top, width: Math.max(0, x2 - x1), height: plotH }))
+        if (x2 - x1 > 90) noData.push(svg('text', { class: 'no-data-label', x: (x1 + x2) / 2, y: pad.top + plotH / 2 + 4, 'text-anchor': 'middle' }, 'sem dados'))
+        i = j
+    }
+
+    let marks
+    if (series.kind === 'bar') {
+        const w = Math.max(1, step - (step > 4 ? 2 : 0))
+        marks = values.map((v, i) => (v ? svg('rect', { class: 'mark-bar', x: x(i) - w / 2, y: y(v), width: w, height: Math.max(0, base - y(v)), rx: Math.min(2, w / 2) }) : null))
+    } else {
+        // one path per run of known values
+        const runs = []
+        let run = null
+        values.forEach((v, i) => {
+            if (v == null) return (run = null)
+            if (!run) runs.push((run = []))
+            run.push([x(i), y(v)])
+        })
+        const lastIndex = values.length - 1
+        marks = runs.map((pts) => {
+            const path = (list) => list.map(([px, py], k) => `${k ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join('')
+            const line = path(pts)
+            const area = series.kind === 'area' ? svg('path', { class: 'mark-area', d: `${line}L${pts.at(-1)[0].toFixed(1)},${base}L${pts[0][0].toFixed(1)},${base}Z` }) : null
+            // the run that reaches the current period: its last step is dashed, the period isn't over
+            const current = pts.length > 1 && pts.at(-1)[0] === x(lastIndex)
+            const solid = current ? pts.slice(0, -1) : pts
+            return [
+                area,
+                svg('path', { class: 'mark-line', d: solid.length > 1 ? path(solid) : `${path(solid)}h0.01` }),
+                current && svg('path', { class: 'mark-line partial', d: path(pts.slice(-2)) }),
+            ]
+        })
+    }
+
+    const markerEls = markers.map((m) => svg('line', { class: 'marker', x1: m.x, x2: m.x, y1: pad.top, y2: base }))
+    const axis = showAxis
+        ? ticks.map(({ i, label }) => svg('text', { class: 'axis-label', x: x(i), y: base + 17, 'text-anchor': 'middle' }, label))
+        : []
+    const cross = svg('line', { class: 'crosshair', y1: pad.top, y2: base, visibility: 'hidden' })
+    const dot = svg('circle', { class: 'hover-dot', r: 4, visibility: 'hidden' })
+    hover.add((i) => {
+        if (i == null) return cross.setAttribute('visibility', 'hidden'), dot.setAttribute('visibility', 'hidden')
+        cross.setAttribute('x1', x(i))
+        cross.setAttribute('x2', x(i))
+        cross.setAttribute('visibility', 'visible')
+        const v = values[i]
+        if (v == null || series.kind === 'bar') return dot.setAttribute('visibility', 'hidden')
+        dot.setAttribute('cx', x(i))
+        dot.setAttribute('cy', y(v))
+        dot.setAttribute('visibility', 'visible')
+    })
+
+    const known = values.filter((v) => v != null)
+    const last = known.at(-1)
+    return h('div', { class: 'tl-chart' },
+        h('div', { class: 'tl-head' },
+            h('span', { class: 'tl-title', title: series.hint ?? null }, series.label, series.hint && h('span', { class: 'muted' }, ' ⓘ')),
+            last != null && h('span', { class: 'muted small' }, `${values.at(-1) != null ? 'período atual (em curso)' : 'último período'}: ${fmtNumber(last)}${series.unit ?? ''}`),
+        ),
+        svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${series.label} ao longo do tempo` },
+            noData, grid, markerEls, marks, axis, cross, dot,
+        ),
+    )
+}
+
+async function timelineStats(container) {
+    let data = null
+    let lastWidth = 0
+    const controls = h('div', { class: 'row tl-controls' })
+    const body = h('div', { class: 'tl-body' })
+    container.replaceChildren(controls, body)
+
+    function segmented(options, current, onPick) {
+        return h('div', { class: 'segmented', role: 'group' }, options.map(([value, label]) =>
+            h('button', { class: value === current ? 'active' : null, 'aria-pressed': String(value === current), onclick: () => onPick(value) }, label)))
+    }
+    function renderControls() {
+        controls.replaceChildren(
+            segmented(TIMELINE_RANGES, timelineState.range, (v) => ((timelineState.range = v), renderControls(), render())),
+            segmented(TIMELINE_BUCKETS, timelineState.bucket, (v) => ((timelineState.bucket = v), renderControls(), load())),
+            h('div', { class: 'grow' }),
+            h('button', { onclick: () => ((timelineState.table = !timelineState.table), renderControls(), render()) }, timelineState.table ? 'Ver gráficos' : 'Ver tabela'),
+        )
+    }
+
+    async function load() {
+        body.replaceChildren(h('p', { class: 'muted' }, 'A carregar…'))
+        try {
+            data = await api('GET', `/api/stats/timeline?bucket=${timelineState.bucket}`)
+        } catch (err) {
+            return body.replaceChildren(h('p', { class: 'error-text' }, err.message))
+        }
+        render()
+    }
+
+    function visibleBuckets() {
+        if (timelineState.range === 'all') return data.buckets
+        const from = Date.now() - Number(timelineState.range) * 86_400_000
+        return data.buckets.filter((b, i) => (data.buckets[i + 1]?.t ?? Infinity) > from)
+    }
+
+    function renderTable(buckets) {
+        return h('div', { class: 'table-wrap', style: 'max-height:70vh' },
+            h('table', {},
+                h('thead', {}, h('tr', {}, h('th', {}, 'Período'), TIMELINE_SERIES.map((s) => h('th', { class: 'num' }, s.label)))),
+                h('tbody', {}, [...buckets].reverse().map((b) => h('tr', { style: 'cursor:default' },
+                    h('td', {}, fmtPeriod(b.t, data.bucket)),
+                    TIMELINE_SERIES.map((s) => h('td', { class: 'num' }, b[s.key] == null ? h('span', { class: 'muted' }, '—') : fmtNumber(b[s.key]))),
+                ))),
+            ),
+        )
+    }
+
+    function render() {
+        if (!data) return
+        const buckets = visibleBuckets()
+        if (!buckets.length) return body.replaceChildren(h('p', { class: 'muted' }, 'Sem dados.'))
+        const notes = h('p', { class: 'muted small' },
+            data.serverStart ? `Servidor criado em ${fmtPeriod(data.serverStart, 'day')}. ` : '',
+            data.activeFrom ? `Membros ativos desde ${fmtPeriod(data.activeFrom, 'day')}` : 'Ainda não há dados de atividade',
+            data.detailedFrom ? `; mensagens e chamadas desde ${fmtPeriod(data.detailedFrom, 'day')} (início do registo de eventos, linha tracejada).` : '.',
+        )
+        if (timelineState.table) return body.replaceChildren(notes, renderTable(buckets))
+
+        const width = Math.max(320, body.clientWidth || container.clientWidth || 800)
+        const left = 48
+        const right = 12
+        const n = buckets.length
+        const plotW = width - left - right
+        const x = (i) => left + (n > 1 ? ((i + 0.5) / n) * plotW : plotW / 2)
+        const ticks = xTicks(buckets)
+        const indexOfTime = (t) => buckets.findIndex((b, i) => t >= b.t && t < (buckets[i + 1]?.t ?? Infinity))
+        const markers = [data.detailedFrom].filter(Boolean).map((t) => indexOfTime(t)).filter((i) => i >= 0).map((i) => ({ x: x(i) - plotW / n / 2 }))
+
+        const listeners = new Set()
+        const hover = { add: (fn) => listeners.add(fn) }
+        const charts = TIMELINE_SERIES.map((s, k) => timelineChart(s, buckets, width, x, hover, ticks, markers, k === TIMELINE_SERIES.length - 1))
+        const tip = h('div', { class: 'tl-tip', hidden: true })
+        const stack = h('div', { class: 'tl-stack' }, charts, tip)
+
+        const show = (i) => {
+            listeners.forEach((fn) => fn(i))
+            if (i == null) return (tip.hidden = true)
+            const b = buckets[i]
+            tip.replaceChildren(
+                h('div', { class: 'tl-tip-title' }, fmtPeriod(b.t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
+                ...TIMELINE_SERIES.map((s) => h('div', { class: 'tl-tip-row' }, h('span', { class: 'muted' }, s.label), h('strong', {}, b[s.key] == null ? 'sem dados' : `${fmtNumber(b[s.key])}${s.unit ?? ''}`))),
+            )
+            tip.hidden = false
+            const px = x(i)
+            tip.style.left = `${px + 12 + 220 > width ? px - 12 - tip.offsetWidth : px + 12}px`
+        }
+        stack.addEventListener('pointermove', (e) => {
+            const rect = stack.getBoundingClientRect()
+            const px = e.clientX - rect.left
+            if (px < left || px > width - right) return show(null)
+            show(Math.min(n - 1, Math.max(0, Math.floor(((px - left) / plotW) * n))))
+        })
+        stack.addEventListener('pointerleave', () => show(null))
+        body.replaceChildren(notes, stack)
+        lastWidth = body.clientWidth
+    }
+
+    renderControls()
+    const observer = new ResizeObserver(() => {
+        const w = body.clientWidth
+        if (Math.abs(w - lastWidth) > 4 && data && !timelineState.table) (lastWidth = w), render()
+    })
+    observer.observe(body)
+    cleanup = () => observer.disconnect()
+    await load()
 }
 
 // ---- Backups -------------------------------------------------------------------------------

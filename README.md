@@ -189,7 +189,13 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   membro do Discord ou com filtro JSON, editar, criar e apagar documentos
   (em JSON; datas como `{"$date": "..."}`). Os `discordId` aparecem com o nome
   do membro.
-- **Estatísticas** – **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
+- **Estatísticas** – **Timeline**: gráficos ao longo do tempo, desde a criação do servidor até
+  hoje, por dia, semana ou mês: membros ativos, mensagens, horas em chamada, novos membros e
+  total de membros. As contas secundárias contam como a conta principal. Mensagens e chamadas
+  existem desde o início do registo de eventos do XP; os membros ativos de antes vêm dos
+  snapshots diários de XP (guardados ~400 dias); o resto aparece como "sem dados". Também há
+  uma vista em tabela.
+  **Árvore de convites**: quem convidou quem (cada membro por baixo de quem o
   convidou), com o rank, contas secundárias, quem saiu ou não acabou o questionário e quantos
   convidados contam para o XP de afiliado; os 10 que mais convidaram; procura por membro; e
   quantos têm o convidante desconhecido. Corrige-se com `!invitedby`.
@@ -303,6 +309,7 @@ config.js         IDs do servidor, modo main/dev e interruptores das funcionalid
 commands/         Um ficheiro por comando, agrupados por categoria (a pasta é a categoria)
 features/         Funcionalidades que reagem a eventos (cada pasta/ficheiro pode ser desligado)
 lib/              Código partilhado: carregador, handler de comandos e slash commands, XP, música, moderação
+lib/timeline.js   Dados da timeline das estatísticas do painel
 lib/web/          Servidor do painel web (login, API da BD, configurações, logs)
 web/              Páginas do painel web (HTML/CSS/JS, sem build)
 models/           Schemas do Mongoose (utilizadores, XP, awards, warns)

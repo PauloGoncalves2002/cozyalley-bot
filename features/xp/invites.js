@@ -30,9 +30,21 @@ async function refresh(guild) {
 /** Saves the inviter, unless the member already had one (a returning member keeps the first). */
 async function saveInviter(member, inviterId) {
     const discordId = member.id
-    // `null` also matches a missing field; 'error' was written by an old version of the bot
-    const { matchedCount } = await User.updateOne({ discordId, invitedById: { $in: [null, '', 'error'] } }, { $set: { invitedById: inviterId } })
-    if (!matchedCount) await User.updateOne({ discordId }, { $setOnInsert: { invitedById: inviterId } }, { upsert: true })
+    // One step, so the survey creating the member's document at the same moment can't make the
+    // inviter get lost. `null` also matches a missing field; 'error' was written by an old version.
+    // If the document exists with an inviter, the upsert tries to add a second one and the unique
+    // index refuses it (E11000): they keep the one they had.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            await User.updateOne({ discordId, invitedById: { $in: [null, '', 'error'] } }, { $set: { invitedById: inviterId } }, { upsert: true })
+            return true
+        } catch (err) {
+            if (err?.code !== 11000) throw err
+            const has = await User.findOne({ discordId }, { invitedById: 1 }).lean()
+            if (/^\d{17,20}$/.test(has?.invitedById ?? '')) return false // already had an inviter
+        }
+    }
+    return false
 }
 
 async function onJoin(member) {
@@ -46,9 +58,9 @@ async function onJoin(member) {
     if (!used.inviterId) return console.log(`Invites: ${member.user.tag} joined with invite ${used.code} (no inviter)`)
     if (used.inviterId === member.id) return
 
-    await saveInviter(member, used.inviterId)
+    const saved = await saveInviter(member, used.inviterId)
     const inviter = member.guild.members.cache.get(used.inviterId)?.user.tag ?? used.inviterId
-    console.log(`Invites: ${member.user.tag} joined with invite ${used.code} from ${inviter}`)
+    console.log(`Invites: ${member.user.tag} joined with invite ${used.code} from ${inviter}${saved ? '' : ' (kept the inviter they already had)'}`)
 }
 
 module.exports = (client) => {

@@ -1039,18 +1039,103 @@ function buildInviteTree(list, mode) {
 }
 
 let inviteMode = 'normal'
+const inviteView = { search: '', zoom: 1 } // kept when the tree is drawn again after an edit
 
 async function invitesStats(container) {
     container.replaceChildren(h('p', { class: 'muted' }, 'A carregar…'))
-    const data = await api('GET', '/api/stats/invites')
+    let data = await api('GET', '/api/stats/invites')
     const draw = () => drawInvites(container, data, inviteMode, (mode) => {
         inviteMode = mode
+        draw()
+    }, async () => {
+        data = await api('GET', '/api/stats/invites')
         draw()
     })
     draw()
 }
 
-function drawInvites(container, data, mode, setMode) {
+/** Text box to pick someone by name or ID (a datalist of everyone the tree knows). */
+function personPicker(value, people, nameOf) {
+    const listId = `people-${Math.random().toString(36).slice(2)}`
+    const datalist = h('datalist', { id: listId }, people.map((id) => h('option', { value: `${nameOf(id)} · ${id}` })))
+    const input = h('input', { class: 'grow', list: listId, placeholder: 'Nome ou ID do Discord…', value: value ? `${nameOf(value)} · ${value}` : '' })
+    const byName = new Map()
+    for (const id of people) byName.set(nameOf(id).toLowerCase(), byName.has(nameOf(id).toLowerCase()) ? null : id) // a name two have is ambiguous
+    /** The ID picked, '' for empty, or undefined when it can't tell. */
+    input.pickedId = () => {
+        const text = input.value.trim()
+        if (!text) return ''
+        const id = text.match(/\d{17,20}/)?.[0]
+        if (id) return id
+        return byName.get(text.toLowerCase()) ?? undefined
+    }
+    return h('span', { class: 'row grow person-picker' }, input, datalist)
+}
+
+/**
+ * Someone in the invite tree: who invited them and whose secondary account they are, with
+ * buttons to change either (PUT /api/people/:id/inviter and /main, the !invitedby and !alt rules).
+ */
+function personDialog(node, data, nameOf, onSaved, showBranch) {
+    const m = data.members[node.id]
+    const people = data.nodes.map((n) => n.id).filter((id) => id !== node.id).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
+    const altsHere = data.nodes.filter((n) => n.altOf === node.id)
+    let close
+    const save = async (path, body, done) => {
+        try {
+            await api('PUT', `/api/people/${node.id}/${path}`, body)
+            toast(done)
+            close()
+            await onSaved()
+        } catch (e) {
+            toast(e.message, 'error')
+        }
+    }
+    function row(label, hint, current, path, key, doneSet, doneClear) {
+        const picker = personPicker(current, people, nameOf)
+        const input = picker.querySelector('input')
+        const apply = () => {
+            const id = input.pickedId()
+            if (id === undefined) return toast('Não encontrei essa pessoa: escolhe da lista ou escreve o ID', 'error')
+            if (!id) return current ? save(path, { [key]: null }, doneClear) : null
+            if (id === current) return toast('Já está assim')
+            return save(path, { [key]: id }, doneSet(id))
+        }
+        input.addEventListener('keydown', (e) => e.key === 'Enter' && apply())
+        return h('div', { class: 'person-field' },
+            h('label', {}, h('strong', {}, label), h('span', { class: 'muted small' }, ` ${hint}`)),
+            h('div', { class: 'row' }, picker,
+                h('button', { class: 'primary', onclick: apply }, 'Guardar'),
+                current && h('button', { onclick: () => save(path, { [key]: null }, doneClear) }, 'Remover')),
+        )
+    }
+    const body = h('div', { class: 'person-dialog' },
+        h('div', { class: 'row' },
+            m?.avatar ? h('img', { class: 'org-avatar big', src: m.avatar, alt: '' }) : h('span', { class: 'org-avatar big empty', 'aria-hidden': 'true' }, (nameOf(node.id)[0] ?? '?').toUpperCase()),
+            h('div', {},
+                h('div', { class: 'org-name' }, nameOf(node.id)),
+                h('div', { class: 'muted small mono' }, [m?.username, node.id].filter(Boolean).join(' · ')),
+                m && !m.inServer && h('span', { class: 'badge' }, 'saiu'),
+            ),
+        ),
+        row('Convidado por', node.inviterUnknown ? '(o bot não conseguiu saber)' : node.realInviter ? '' : '(nenhum guardado: conta como convidado pelo dono)',
+            node.realInviter, 'inviter', 'inviter', (id) => `${nameOf(node.id)} foi convidado por ${nameOf(id)}`, 'Convidante removido'),
+        altsHere.length
+            ? h('div', { class: 'person-field' },
+                h('strong', {}, 'Contas secundárias desta conta'),
+                h('div', { class: 'muted small' }, 'Por isso não pode ser ela própria secundária. ', altsHere.map((a) => nameOf(a.id)).join(', ')))
+            : row('Conta secundária de', node.altOf ? '' : '(vazio: é uma conta principal)',
+                node.altOf, 'main', 'main', (id) => `${nameOf(node.id)} é agora conta secundária de ${nameOf(id)}`, 'Voltou a ser conta principal'),
+        h('p', { class: 'muted small' }, 'Uma conta secundária conta para o XP da principal e os convites dela contam para a principal. É o mesmo que ', h('code', {}, '!invitedby'), ' e ', h('code', {}, '!alt'), '.'),
+    )
+    close = modal('Convidante e conta principal', body, (c) => [
+        h('button', { onclick: () => (c(), showBranch(node.id)) }, 'Ver ramo na árvore'),
+        h('button', { onclick: c }, 'Fechar'),
+    ])
+    body.querySelector('input')?.focus()
+}
+
+function drawInvites(container, data, mode, setMode, reload) {
     const real = mode === 'real'
     const { roots: allRoots, byId } = buildInviteTree(data.nodes, mode)
     // Real view: whoever has no inviter saved is listed apart; the trees are those with invitees
@@ -1066,12 +1151,12 @@ function drawInvites(container, data, mode, setMode) {
     const inviters = all.filter((n) => n.children.length && !(n.id === data.owner && !real)).sort((a, b) => b.children.length - a.children.length || b.total - a.total)
     const stat = (label, value, extra) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), extra)
 
-    const search = h('input', { class: 'grow', placeholder: 'Procurar membro (nome ou ID)…' })
+    const search = h('input', { class: 'grow', placeholder: 'Procurar membro (nome ou ID)…', value: inviteView.search })
     const tree = h('div', { class: 'org-forest' })
     const viewport = h('div', { class: 'org-viewport' }, tree)
     let openAll = null // null: default (first two levels open)
     const toggled = new Map() // id -> open, set by clicking a node's toggle
-    let zoom = 1
+    let zoom = inviteView.zoom
     const LEAF_GROUP = 4 // more childless invitees than this: shown as a compact block
 
     const initial = (name) => (name?.trim()?.[0] ?? '?').toUpperCase()
@@ -1191,6 +1276,7 @@ function drawInvites(container, data, mode, setMode) {
 
     function setZoom(z) {
         zoom = Math.min(1.5, Math.max(0.3, Math.round(z * 10) / 10))
+        inviteView.zoom = zoom
         tree.style.zoom = String(zoom)
         zoomLabel.textContent = `${Math.round(zoom * 100)}%`
     }
@@ -1219,22 +1305,31 @@ function drawInvites(container, data, mode, setMode) {
     }
     viewport.addEventListener('pointerup', endDrag)
     viewport.addEventListener('pointercancel', endDrag)
-    // Clicking someone searches for them (their chain and everyone below)
+    // Clicking someone opens them: who invited them, whose secondary account they are
+    const nodeById = new Map(data.nodes.map((n) => [n.id, n]))
+    const showBranch = (id) => {
+        search.value = id
+        inviteView.search = id
+        openAll = null
+        toggled.clear()
+        render()
+        viewport.scrollIntoView({ behavior: 'smooth' })
+    }
+    const open = (id) => nodeById.has(id) ? personDialog(nodeById.get(id), data, nameOf, () => ((inviteView.search = id), reload()), showBranch) : showBranch(id)
     tree.addEventListener('click', (e) => {
         const el = e.target.closest('.org-card, .org-chip')
         if (!el || drag) return
-        search.value = el.dataset.id
-        toggled.clear()
-        render()
+        open(el.dataset.id)
     })
 
     search.addEventListener('input', () => {
+        inviteView.search = search.value
         openAll = null
         toggled.clear()
         render()
     })
 
-    container.replaceChildren(
+    container.replaceChildren(...[
         h('div', { class: 'row between', style: 'margin-bottom:12px' },
             h('div', { class: 'segmented', role: 'group' },
                 [['normal', 'Normal'], ['real', 'Real']].map(([key, label]) => h('button', { class: key === mode ? 'active' : null, 'aria-pressed': String(key === mode), onclick: () => key !== mode && setMode(key) }, label))),
@@ -1256,13 +1351,7 @@ function drawInvites(container, data, mode, setMode) {
             h('div', { class: 'table-wrap' }, h('table', {},
                 h('thead', {}, h('tr', {}, ['#', 'Membro', 'Convidados', ...(real ? [] : ['Contam p/ XP']), 'No ramo'].map((c) => h('th', { class: c === 'Membro' ? null : 'num' }, c)))),
                 h('tbody', {}, inviters.slice(0, 10).map((n, i) => h('tr', {
-                    onclick: () => {
-                        search.value = n.id
-                        openAll = null
-                        toggled.clear()
-                        render()
-                        viewport.scrollIntoView({ behavior: 'smooth' })
-                    },
+                    onclick: () => showBranch(n.id),
                 },
                 h('td', { class: 'num' }, i + 1),
                 h('td', {}, memberCell(n.id, members)),
@@ -1276,7 +1365,7 @@ function drawInvites(container, data, mode, setMode) {
                 h('h2', { style: 'margin:0' }, 'Árvore'),
                 h('div', { class: 'row grow', style: 'justify-content:flex-end' },
                     search,
-                    h('button', { onclick: () => ((search.value = ''), toggled.clear(), (openAll = null), render()) }, 'Limpar'),
+                    h('button', { onclick: () => ((search.value = ''), (inviteView.search = ''), toggled.clear(), (openAll = null), render()) }, 'Limpar'),
                     h('button', { onclick: () => ((openAll = true), toggled.clear(), render(false)) }, 'Abrir tudo'),
                     h('button', { onclick: () => ((openAll = false), toggled.clear(), render(false)) }, 'Fechar tudo'),
                     h('div', { class: 'segmented' },
@@ -1286,26 +1375,22 @@ function drawInvites(container, data, mode, setMode) {
                     ),
                 ),
             ),
-            h('p', { class: 'muted small' }, 'De cima para baixo: cada membro por baixo de quem o convidou. Clica num membro para ver só o ramo dele; arrasta o fundo para mexer, Ctrl + roda para zoom. ',
-                real ? '' : 'Só contam para o XP de afiliado os convidados que acabaram o questionário. ', 'Para corrigir um convidante usa ', h('code', {}, '!invitedby'), '.'),
+            h('p', { class: 'muted small' }, 'De cima para baixo: cada membro por baixo de quem o convidou. Clica num membro para mudar quem o convidou ou de quem é conta secundária (ou ver só o ramo dele); arrasta o fundo para mexer, Ctrl + roda para zoom. ',
+                real ? '' : 'Só contam para o XP de afiliado os convidados que acabaram o questionário.'),
             viewport,
         ),
         real && noInviter.length > 0 && h('div', { class: 'card' },
             h('h2', {}, `Sem convidante (${fmtNumber(noInviter.length)})`),
-            h('p', { class: 'muted small' }, 'Contas sem convidante guardado. As que convidaram alguém também aparecem na árvore. Corrige-se com ', h('code', {}, '!invitedby'), '.'),
+            h('p', { class: 'muted small' }, 'Contas sem convidante guardado. As que convidaram alguém também aparecem na árvore. Clica numa para lhe dar um convidante.'),
             h('div', { class: 'org-chips' }, noInviter.sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id))).map((n) => {
                 const el = chip(n, false)
-                el.addEventListener('click', () => {
-                    search.value = n.id
-                    toggled.clear()
-                    render()
-                    viewport.scrollIntoView({ behavior: 'smooth' })
-                })
+                el.addEventListener('click', () => open(n.id))
                 if (n.inviterUnknown) el.title += ' · convidante desconhecido'
                 return el
             })),
         ),
-    )
+    ].filter(Boolean)) // the cards left out (false) would show as the text "false"
+    if (zoom !== 1) setZoom(zoom)
     render()
 }
 

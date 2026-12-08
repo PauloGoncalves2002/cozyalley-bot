@@ -40,3 +40,22 @@ test('setting an inviter that would make a loop is refused', async (t) => {
     assert.equal(await wouldLoop(id(333), id(111)), false)
     assert.equal(await wouldLoop(id(555), id(444)), false)
 })
+
+test('links: an inviter is refused when it would make a loop or is the member', async (t) => {
+    const User = require('../models/user-schema')
+    const { setInviter, setMain } = require('../lib/links')
+    const id = (n) => String(n).padStart(18, '0')
+    const invitedBy = { [id(222)]: id(111) }
+    const accFrom = { [id(777)]: id(888) }
+    t.mock.method(User, 'findOne', ({ discordId }) => ({ lean: async () => ({ invitedById: invitedBy[discordId], accFrom: accFrom[discordId] }) }))
+    t.mock.method(User, 'exists', async ({ accFrom: main }) => Object.values(accFrom).includes(main))
+    const writes = []
+    t.mock.method(User, 'updateOne', async (filter, update) => (writes.push([filter, update]), { modifiedCount: 1 }))
+    assert.deepEqual(await setInviter(id(111), id(111)), { ok: false, error: 'self' })
+    assert.deepEqual(await setInviter(id(111), id(222)), { ok: false, error: 'loop' })
+    assert.equal((await setInviter(id(333), id(222))).ok, true)
+    assert.deepEqual(await setMain(id(555), id(777)), { ok: false, error: 'mainIsAlt', other: id(888) })
+    assert.deepEqual(await setMain(id(888), id(555)), { ok: false, error: 'altHasAlts' })
+    assert.equal((await setMain(id(555), id(666))).ok, true)
+    assert.deepEqual(writes.map(([f, u]) => [f.discordId, Object.keys(u.$set)[0]]), [[id(333), 'invitedById'], [id(555), 'accFrom']])
+})

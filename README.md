@@ -216,8 +216,10 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   rank, quem saiu, se é conta secundária e de quem, se não acabou o questionário, quantos
   convidou e quantos contam para o XP de afiliado). Os convidados que não convidaram ninguém
   ficam num bloco compacto por baixo de quem os convidou. Dá para abrir/fechar ramos, fazer
-  zoom e arrastar; clicar num membro mostra só o ramo dele. Também tem os 10 que mais convidaram; procura por membro; e
-  quantos têm o convidante desconhecido. Corrige-se com `!invitedby`.
+  zoom e arrastar. Clicar num membro abre uma janela para mudar **quem o convidou** e **de
+  quem é conta secundária** (escreve-se o nome ou o ID; as mesmas regras de `!invitedby` e
+  `!alt`: sem loops, só um nível de contas secundárias), ou para ver só o ramo dele. Também
+  tem os 10 que mais convidaram; procura por membro; e quantos têm o convidante desconhecido.
 - **Configurações** – todas as secções do `config.js`, em separadores (Geral,
   Canais e cargos, XP e ranks, Backups, Ambiente) e com campos próprios: interruptores
   para ligar/desligar, caixas de números, seletor de cor e listas com os canais,

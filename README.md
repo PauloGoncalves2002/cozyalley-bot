@@ -200,9 +200,10 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   existem desde o início do registo de eventos do XP. Para o passado há o botão **Importar
   histórico**, que lê do Discord as mensagens de todos os canais e threads, o log de chamadas
   (para as horas em chamada) e o log de entradas e saídas (para quantos estavam no servidor e
-  quantos saíram). Corre em segundo plano, pode demorar, continua onde parou se o bot
+  quantos saíram). Corre em segundo plano (3 canais de cada vez), pode demorar, continua onde parou se o bot
   reiniciar e não mexe no XP nem nos ranks (fica em `historyActivity`, `historyMembers` e
-  `historyMeta`). Daí em diante as entradas e saídas ficam registadas na hora. Sem
+  `historyMeta`). O Discord limita a leitura, por isso o bot espera entre pedidos; na consola
+  aparece o primeiro aviso de "rate limit" e depois um resumo por minuto. Daí em diante as entradas e saídas ficam registadas na hora. Sem
   importação, os membros ativos de antes vêm dos snapshots diários de XP (guardados ~400
   dias), e o resto aparece como "sem dados". Também há uma vista em tabela e a opção **Suavizar** (média móvel de 3, 7 ou 30 períodos nos membros
   ativos, mensagens e horas em chamada; o valor real continua no hover). Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,

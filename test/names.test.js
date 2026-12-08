@@ -34,3 +34,16 @@ test('members get a mention, people who left their name, deleted accounts say so
 test('a deleted account with a tag on record shows the tag', () => {
     assert.equal(label(DELETED, { name: 'old#1234', username: 'old#1234', deleted: true }), '**old#1234** (deleted account)')
 })
+
+test('with a time limit, slow Discord lookups go on in the background', async () => {
+    const { lookup } = require('../lib/names')
+    let release
+    const slow = new Promise((resolve) => { release = resolve })
+    const client = fakeClient()
+    client.users.fetch = async () => { await slow; return { username: 'late', globalName: null, displayAvatarURL: () => null } }
+    const started = Date.now()
+    const found = await lookup(client, [LEFT], { wait: 50 })
+    assert.ok(Date.now() - started < 1000)
+    assert.equal(found[LEFT].name, null) // not back yet: shown by ID this time
+    release()
+})

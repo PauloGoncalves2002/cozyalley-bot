@@ -191,6 +191,9 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   do membro. Em todo o painel, quem já saiu do servidor aparece com o nome que o Discord
   ainda tem para a conta (guardado na coleção `discordUsers` e atualizado a cada semana); se a
   conta foi apagada, com o último `user#tag` do log de entradas e saídas, ou "Conta apagada".
+  O mesmo vale para os comandos (`!about`, `!rank`, `!xp`, `!alt`, `!invitedby`,
+  `!rankupdate`): quem saiu aparece como **nome** (left) em vez de uma menção "@unknown-user"
+  (ver `lib/names.js`).
 - **Estatísticas** – **Timeline**: gráficos ao longo do tempo, desde a criação do servidor até
   hoje, por dia, semana ou mês: membros ativos, mensagens, horas em chamada, novos membros e
   total de membros. As contas secundárias contam como a conta principal. Mensagens e chamadas
@@ -325,6 +328,7 @@ commands/         Um ficheiro por comando, agrupados por categoria (a pasta é a
 features/         Funcionalidades que reagem a eventos (cada pasta/ficheiro pode ser desligado)
 lib/              Código partilhado: carregador, handler de comandos e slash commands, XP, música, moderação
 lib/timeline.js   Dados da timeline das estatísticas do painel
+lib/names.js      Nomes de contas por ID, incluindo quem saiu (painel e comandos)
 lib/history.js    Importa do Discord a atividade antiga (mensagens, chamadas, entradas/saídas)
 lib/web/          Servidor do painel web (login, API da BD, configurações, logs)
 web/              Páginas do painel web (HTML/CSS/JS, sem build)

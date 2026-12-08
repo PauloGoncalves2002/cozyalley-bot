@@ -6,11 +6,13 @@ const { getMember, numberWithSpaces: n, memberColor } = require('../../lib/utils
 const { getXp } = require('../../lib/xp')
 const xpStore = require('../../lib/xpStore')
 const { SERVER_OWNER_ID } = require('../../lib/xpRules')
+const names = require('../../lib/names')
 
 const date = (d) => (d ? `<t:${Math.floor(new Date(d).getTime() / 1000)}:d>` : '?')
 const records = (list, sign) =>
     list.map((r) => `${sign}${n(r.xp)} ${date(r.timestamp)} - ${(r.reason ?? '').slice(0, 80)}`).join('\n').slice(0, 1024) || 'none'
-const mentions = (ids) => ids.map((id) => `<@${id}>`).join(', ').slice(0, 1024) || 'none'
+// people who left show by name: their mention would read "@unknown-user" (lib/names.js)
+const list = (ids, shown) => ids.map((id) => shown.get(id) ?? `<@${id}>`).join(', ').slice(0, 1024) || 'none'
 
 module.exports = {
     description: "Shows a user's XP in detail (awards, warns, invites and secondary accounts)",
@@ -32,6 +34,7 @@ module.exports = {
             User.find({ accFrom: member.id }, { discordId: 1 }).lean(),
         ])
 
+        const shown = await names.who(message.client, [invites.inviter, userDb?.accFrom, ...invites.invited, ...alts.map((u) => u.discordId)])
         const recorded = invites.inviter === SERVER_OWNER_ID && userDb?.invitedById !== SERVER_OWNER_ID ? ' (none recorded)' : ''
         const embed = new EmbedBuilder()
             .setColor(memberColor(member))
@@ -48,10 +51,10 @@ module.exports = {
                 { name: 'Affiliate:', value: n(xp.affiliateXp), inline: true },
                 { name: 'From other accounts:', value: n(xp.otherAccsXp), inline: true },
                 { name: 'Rank:', value: String(userDb?.rank ?? '-'), inline: true },
-                { name: 'Invited by:', value: invites.inviter ? `<@${invites.inviter}>${recorded}` : '-', inline: true },
-                { name: 'Secondary account of:', value: userDb?.accFrom ? `<@${userDb.accFrom}>` : '-', inline: true },
-                { name: `Invited (${invites.invited.length} count, ${inDb} recorded):`, value: mentions(invites.invited) },
-                { name: `Secondary accounts (${alts.length}):`, value: mentions(alts.map((u) => u.discordId)) },
+                { name: 'Invited by:', value: invites.inviter ? `${shown.get(invites.inviter)}${recorded}` : '-', inline: true },
+                { name: 'Secondary account of:', value: userDb?.accFrom ? shown.get(userDb.accFrom) ?? `<@${userDb.accFrom}>` : '-', inline: true },
+                { name: `Invited (${invites.invited.length} count, ${inDb} recorded):`, value: list(invites.invited, shown) },
+                { name: `Secondary accounts (${alts.length}):`, value: list(alts.map((u) => u.discordId), shown) },
                 { name: 'Last awards:', value: records(awards, '+') },
                 { name: 'Last warns:', value: records(warns, '-') },
             )

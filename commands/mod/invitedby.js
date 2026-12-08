@@ -3,13 +3,16 @@ const User = require('../../models/user-schema')
 const xpStore = require('../../lib/xpStore')
 const { prefix } = require('../../config')
 const { SERVER_OWNER_ID } = require('../../lib/xpRules')
+const names = require('../../lib/names')
 
 // Sets or clears who invited a member (users.invitedById), for when the invite tracking got it
 // wrong or couldn't tell. The inviter gets AffiliateXp for the member (see lib/xp.js).
 
 const ID = /^<@!?(\d{17,20})>$|^(\d{17,20})$/
 const idFrom = (arg = '') => arg.match(ID)?.slice(1).find(Boolean) ?? null
-const tag = (message, id) => message.guild.members.cache.get(id)?.user.tag ?? id
+const tag = (message, id) => message.guild.members.cache.get(id)?.user.tag ?? id // for the console logs
+// in replies: a mention for members, the name for people who left (lib/names.js)
+const show = (message, id) => names.whoOne(message.client, id)
 const isId = (value) => /^\d{17,20}$/.test(value ?? '')
 const MAX_CHAIN = 100
 
@@ -51,28 +54,29 @@ module.exports = {
                 User.findOne({ discordId: memberId }, { invitedById: 1 }).lean(),
                 User.find({ invitedById: memberId }, { discordId: 1 }).lean(),
             ])
-            const owner = memberId === SERVER_OWNER_ID ? 'nobody' : `nobody recorded (counts as <@${SERVER_OWNER_ID}>)`
-            const by = isId(userDb?.invitedById) ? `<@${userDb.invitedById}>` : owner
             const { inviter, invited: counted } = await xpStore.getInvites(memberId)
-            const xpNote = inviter && inviter !== userDb?.invitedById && isId(userDb?.invitedById) ? `\nFor XP, their accounts count as invited by <@${inviter}>.` : ''
-            const list = invited.map((u) => `<@${u.discordId}>`).join(', ') || 'nobody'
-            const content = `<@${memberId}> was invited by ${by}.${xpNote}\nInvited (recorded): ${list}\nCount for XP: ${counted.length}`
+            const shown = await names.who(message.client, [memberId, SERVER_OWNER_ID, userDb?.invitedById, inviter, ...invited.map((u) => u.discordId)])
+            const owner = memberId === SERVER_OWNER_ID ? 'nobody' : `nobody recorded (counts as ${shown.get(SERVER_OWNER_ID)})`
+            const by = isId(userDb?.invitedById) ? shown.get(userDb.invitedById) : owner
+            const xpNote = inviter && inviter !== userDb?.invitedById && isId(userDb?.invitedById) ? `\nFor XP, their accounts count as invited by ${shown.get(inviter)}.` : ''
+            const list = invited.map((u) => shown.get(u.discordId) ?? `<@${u.discordId}>`).join(', ') || 'nobody'
+            const content = `${shown.get(memberId)} was invited by ${by}.${xpNote}\nInvited (recorded): ${list}\nCount for XP: ${counted.length}`
             return message.reply({ content: content.slice(0, 2000), allowedMentions: { parse: [] } })
         }
 
         if (args[1].toLowerCase() === 'remove') {
             const { modifiedCount } = await User.updateOne({ discordId: memberId, invitedById: { $nin: [null, ''] } }, { $unset: { invitedById: 1 } })
             xpStore.invalidate()
-            if (!modifiedCount) return message.reply(`${tag(message, memberId)} has no inviter saved.`)
+            if (!modifiedCount) return message.reply({ content: `${await show(message, memberId)} has no inviter saved.`, allowedMentions: { parse: [] } })
             console.log(`Invites: ${message.author.tag} cleared who invited ${tag(message, memberId)}`)
-            return message.reply(`${tag(message, memberId)} no longer has an inviter.`)
+            return message.reply({ content: `${await show(message, memberId)} no longer has an inviter.`, allowedMentions: { parse: [] } })
         }
 
         const inviterId = idFrom(args[1])
         if (!inviterId) return message.reply('Please mention who invited them, or write `remove`.')
         if (inviterId === memberId) return message.reply("A member can't have invited themselves.")
         if (await wouldLoop(memberId, inviterId)) {
-            return message.reply(`${tag(message, inviterId)} was (directly or through others) invited by ${tag(message, memberId)}, so that would make a loop.`)
+            return message.reply({ content: `${await show(message, inviterId)} was (directly or through others) invited by ${await show(message, memberId)}, so that would make a loop.`, allowedMentions: { parse: [] } })
         }
 
         const before = (await User.findOne({ discordId: memberId }, { invitedById: 1 }).lean())?.invitedById
@@ -80,6 +84,7 @@ module.exports = {
         xpStore.invalidate()
         const was = isId(before) ? ` (was ${tag(message, before)})` : ''
         console.log(`Invites: ${message.author.tag} set ${tag(message, inviterId)} as the inviter of ${tag(message, memberId)}${was}`)
-        return message.reply(`${tag(message, memberId)} was invited by ${tag(message, inviterId)}${was}.`)
+        const wasShown = isId(before) ? ` (was ${await show(message, before)})` : ''
+        return message.reply({ content: `${await show(message, memberId)} was invited by ${await show(message, inviterId)}${wasShown}.`, allowedMentions: { parse: [] } })
     },
 }

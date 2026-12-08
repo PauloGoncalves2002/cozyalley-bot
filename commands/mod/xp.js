@@ -42,7 +42,7 @@ module.exports = {
                 { name: 'Awards:', value: n(xp.awardsXp), inline: true },
                 { name: 'Warns:', value: xp.warnsXp ? `-${n(xp.warnsXp)}` : '0', inline: true },
                 { name: 'Affiliate:', value: n(xp.affiliateXp), inline: true },
-                { name: 'Other accounts:', value: n(xp.otherAccsXp), inline: true },
+                { name: 'From other accounts:', value: n(xp.otherAccsXp), inline: true },
                 { name: 'Rank:', value: String(userDb?.rank ?? '-'), inline: true },
                 { name: 'Invited by:', value: /^\d{17,20}$/.test(userDb?.invitedById ?? '') ? `<@${userDb.invitedById}>` : 'unknown', inline: true },
                 { name: 'Secondary account of:', value: userDb?.accFrom ? `<@${userDb.accFrom}>` : '-', inline: true },

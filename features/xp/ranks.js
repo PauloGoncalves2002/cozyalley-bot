@@ -5,6 +5,7 @@ const { channels, roles } = require('../../config')
 const { startOfDay } = require('../../lib/ranks')
 const { KEEP_HISTORY, evaluate, applyRank } = require('../../lib/rankUpdate')
 const { fetchAllMembers } = require('../../lib/members')
+const { logError } = require('../../lib/utils')
 
 // Once a day: save every member's XP (the history the "recent XP" requirements need),
 // then move each member to the rank their XP gives them. !rankupdate does the same by hand.
@@ -29,11 +30,12 @@ async function dailyUpdate(client) {
     lastRun = today.getTime()
 
     const guild = client.guilds.cache.get(roles.everyone) // the @everyone role has the server's ID
-    if (!guild) return console.warn('ranks: server not found')
+    if (!guild) return console.error('ranks: server not found')
 
     console.log('Daily rank update: starting')
     const members = await fetchAllMembers(guild)
-    const users = await User.find({ rank: { $gte: 1 } })
+    // Main accounts only: a secondary account's XP counts for its main, so it has no rank of its own
+    const users = await User.find({ rank: { $gte: 1 }, accFrom: { $in: [null, ''] } })
     const count = { done: 0, skipped: 0, failed: 0, up: 0, dropped: 0 }
     const xpCache = new Map() // invited/secondary accounts' XP is worked out once for the whole run
     for (const userDb of users) {
@@ -58,7 +60,7 @@ async function dailyUpdate(client) {
         (count.skipped ? `, ${count.skipped} already done` : '') +
         (count.failed ? `, ${count.failed} failed` : '')
     console.log(summary)
-    await guild.channels.cache.get(channels.botLog)?.send(`🗓️ ${summary}`).catch(() => {})
+    await guild.channels.cache.get(channels.botLog)?.send(`🗓️ ${summary}`).catch(logError("ranks: couldn't post the summary"))
 }
 
 module.exports = (client) => {

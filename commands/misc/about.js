@@ -1,11 +1,11 @@
 const { EmbedBuilder } = require('discord.js')
 const User = require('../../models/user-schema')
 const { getMember, getAge, numberWithSpaces, msToTime, memberColor } = require('../../lib/utils')
-const { getOrCreateUserXp, getXp } = require('../../lib/xp')
+const { getXp } = require('../../lib/xp')
+const xpStore = require('../../lib/xpStore')
 
 const GENDERS = { m: 'Male', f: 'Female' }
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : 'unknown')
-const invitedBy = (id) => (/^\d{17,20}$/.test(id ?? '') ? `<@${id}>` : 'unknown') // old entries can hold 'error'
 
 module.exports = {
     description: 'Shows information about a user',
@@ -13,19 +13,16 @@ module.exports = {
     aliases: ['sobre'],
     slash: { options: [{ type: 'user', name: 'user', description: 'Whose information to show (you, if empty)' }] },
     run: async ({ message, args }) => {
-        const member = getMember(message, args[0])
+        const member = getMember(message, args.join(' '))
+        if (!member) return message.reply({ content: `Couldn't find a member called "${args.join(' ')}" in the server.`, allowedMentions: { parse: [] } })
         if (member.user.bot) return message.reply("You can't do that with bots...")
 
         const userDb = await User.findOne({ discordId: member.id })
         if (!userDb) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
 
-        const userXp = await getOrCreateUserXp(member.id)
-        const xp = await getXp(member.id)
-        const stat = (label, key) =>
-            `**> ${label}:** ${numberWithSpaces(userXp[`${key}N`])} (${numberWithSpaces(userXp[`${key}Xp`])} xp)`
-        const chatKeys = ['mainChat', 'botChat', 'findAGroup', 'callChat', 'others', 'funny', 'music', 'games', 'tech',
-            'promotion', 'interesting', 'anime', 'movies', 'sports', 'money', 'cars', 'politics']
-        const totalMessages = chatKeys.reduce((total, key) => total + (userXp[`${key}N`] || 0), 0)
+        const [own, xp, invites] = await Promise.all([xpStore.getOwnXp(member.id), getXp(member.id), xpStore.getInvites(member.id)])
+        const stat = (label, key) => `**> ${label}:** ${numberWithSpaces(own.n[key])} (${numberWithSpaces(own.chat[key])} xp)`
+        const totalMessages = Object.values(own.n).reduce((total, n) => total + (n || 0), 0)
 
         const age = getAge(userDb.birthday)
         const info = new EmbedBuilder()
@@ -42,7 +39,7 @@ module.exports = {
                     inline: true,
                 },
                 { name: 'Member since:', value: date(userDb.firstJoin), inline: true },
-                { name: 'Invited by:', value: invitedBy(userDb.invitedById), inline: true },
+                { name: 'Invited by:', value: invites.inviter ? `<@${invites.inviter}>` : '-', inline: true },
                 { name: 'About me:', value: (userDb.description || 'nothing yet').slice(0, 1024) },
             )
         if (userDb.accFrom) info.addFields({ name: 'Secondary account of:', value: `<@${userDb.accFrom}>` })
@@ -89,7 +86,7 @@ module.exports = {
                 },
                 {
                     name: 'Time in call:',
-                    value: `${msToTime(userXp.callM || 0)} (${numberWithSpaces(userXp.callXp)} xp)`,
+                    value: `${msToTime(own.callMs)} (${numberWithSpaces(own.call)} xp)`,
                 },
             )
 

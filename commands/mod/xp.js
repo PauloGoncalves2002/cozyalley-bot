@@ -4,11 +4,13 @@ const Award = require('../../models/award-schema')
 const Warn = require('../../models/warn-schema')
 const { getMember, numberWithSpaces: n, memberColor } = require('../../lib/utils')
 const { getXp } = require('../../lib/xp')
+const xpStore = require('../../lib/xpStore')
+const { SERVER_OWNER_ID } = require('../../lib/xpRules')
 
 const date = (d) => (d ? `<t:${Math.floor(new Date(d).getTime() / 1000)}:d>` : '?')
 const records = (list, sign) =>
     list.map((r) => `${sign}${n(r.xp)} ${date(r.timestamp)} - ${(r.reason ?? '').slice(0, 80)}`).join('\n').slice(0, 1024) || 'none'
-const mentions = (users) => users.map((u) => `<@${u.discordId}>`).join(', ').slice(0, 1024) || 'none'
+const mentions = (ids) => ids.map((id) => `<@${id}>`).join(', ').slice(0, 1024) || 'none'
 
 module.exports = {
     description: "Shows a user's XP in detail (awards, warns, invites and secondary accounts)",
@@ -16,19 +18,21 @@ module.exports = {
     slash: { options: [{ type: 'user', name: 'user', description: 'Whose XP to show (you, if empty)' }] },
     permissions: [PermissionFlagsBits.Administrator],
     run: async ({ message, args }) => {
-        const member = getMember(message, args[0])
+        const member = getMember(message, args.join(' '))
+        if (!member) return message.reply({ content: `Couldn't find a member called "${args.join(' ')}" in the server.`, allowedMentions: { parse: [] } })
         if (member.user.bot) return message.reply("You can't do that with bots...")
 
-        const [userDb, xp, awards, warns, invited, alts] = await Promise.all([
+        const [userDb, xp, awards, warns, invites, inDb, alts] = await Promise.all([
             User.findOne({ discordId: member.id }).lean(),
             getXp(member.id),
             Award.find({ discordId: member.id }).sort({ timestamp: -1 }).limit(10).lean(),
             Warn.find({ discordId: member.id }).sort({ timestamp: -1 }).limit(10).lean(),
-            User.find({ invitedById: member.id }, { discordId: 1, rank: 1 }).lean(),
+            xpStore.getInvites(member.id),
+            User.countDocuments({ invitedById: member.id }),
             User.find({ accFrom: member.id }, { discordId: 1 }).lean(),
         ])
 
-        const counted = invited.filter((u) => u.rank >= 1)
+        const recorded = invites.inviter === SERVER_OWNER_ID && userDb?.invitedById !== SERVER_OWNER_ID ? ' (none recorded)' : ''
         const embed = new EmbedBuilder()
             .setColor(memberColor(member))
             .setTitle(`${member.displayName} - XP`)
@@ -44,10 +48,10 @@ module.exports = {
                 { name: 'Affiliate:', value: n(xp.affiliateXp), inline: true },
                 { name: 'From other accounts:', value: n(xp.otherAccsXp), inline: true },
                 { name: 'Rank:', value: String(userDb?.rank ?? '-'), inline: true },
-                { name: 'Invited by:', value: /^\d{17,20}$/.test(userDb?.invitedById ?? '') ? `<@${userDb.invitedById}>` : 'unknown', inline: true },
+                { name: 'Invited by:', value: invites.inviter ? `<@${invites.inviter}>${recorded}` : '-', inline: true },
                 { name: 'Secondary account of:', value: userDb?.accFrom ? `<@${userDb.accFrom}>` : '-', inline: true },
-                { name: `Invited (${counted.length} count, ${invited.length} in total):`, value: mentions(invited) },
-                { name: `Secondary accounts (${alts.length}):`, value: mentions(alts) },
+                { name: `Invited (${invites.invited.length} count, ${inDb} recorded):`, value: mentions(invites.invited) },
+                { name: `Secondary accounts (${alts.length}):`, value: mentions(alts.map((u) => u.discordId)) },
                 { name: 'Last awards:', value: records(awards, '+') },
                 { name: 'Last warns:', value: records(warns, '-') },
             )

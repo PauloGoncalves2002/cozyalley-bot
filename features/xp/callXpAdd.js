@@ -2,19 +2,13 @@ const { Events } = require('discord.js')
 const User = require('../../models/user-schema')
 const UserXp = require('../../models/userXp-schema')
 const { channels } = require('../../config')
-const { applyBoosts } = require('../../lib/xp')
+const xpStore = require('../../lib/xpStore')
 
 // Call XP is settled whenever someone joins or leaves a call: everyone in it
 // gets XP for the time since their last settlement, based on how many people
 // were there during that time. Then their timer restarts.
 
 const ONE_DAY = 86_400_000
-const XP_PER_MS = 1 / 12_000
-
-function groupMultiplier(people) {
-    if (people <= 1) return 0.1
-    return { 2: 1, 3: 1.25, 4: 1.35, 5: 1.5 }[people] ?? 1.35
-}
 
 /** People that count for the group bonus: no bots, no secondary accounts. */
 async function countPeople(members) {
@@ -25,21 +19,21 @@ async function countPeople(members) {
 
 async function settle(member, people, stillInCall) {
     const memberId = member.id
-    const [userDb, userXp] = await Promise.all([User.findOne({ discordId: memberId }), UserXp.findOne({ discordId: memberId })])
+    const userDb = await User.findOne({ discordId: memberId }, { firstJoin: 1 }).lean()
     const now = new Date()
+    // Restart their timer and read the old one in the same step, so a time is never counted twice
+    const userXp = await UserXp.findOneAndUpdate(
+        { discordId: memberId },
+        { $set: { inCallSince: stillInCall ? now : null } },
+        { upsert: true, projection: { inCallSince: 1 } },
+    ).lean()
 
     const elapsed = userXp?.inCallSince ? now - userXp.inCallSince : 0
     const ms = elapsed > 0 && elapsed < ONE_DAY ? elapsed : 0 // ignore stale timers (e.g. bot was offline)
+    if (!userDb || !ms) return
 
-    let xp = 0
-    if (userDb && ms) xp = applyBoosts(ms * XP_PER_MS, userDb) * groupMultiplier(people)
-
-    await UserXp.updateOne(
-        { discordId: memberId },
-        { $inc: { callXp: xp, callM: ms }, $set: { inCallSince: stillInCall ? now : null } },
-        { upsert: true },
-    )
-    if (ms) console.log(`XP: ${member.user.tag} +${xp.toFixed(1)} call XP for ${Math.round(ms / 60_000)} min with ${people} people`)
+    const xp = await xpStore.record({ u: memberId, t: 'call', at: now, ms, people }, { firstJoin: userDb.firstJoin })
+    console.log(`XP: ${member.user.tag} +${xp.toFixed(1)} call XP for ${Math.round(ms / 60_000)} min with ${people} people`)
 }
 
 /** Settles everyone currently in `channel`, plus optionally someone who just left. */

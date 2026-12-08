@@ -586,7 +586,7 @@ function buildInviteTree(nodes) {
         for (const child of node.children) {
             walk(child)
             node.total += 1 + child.total
-            if (child.rank && !child.alt) node.counted++
+            if (child.counts) node.counted++
         }
         node.children.sort((a, b) => b.total - a.total)
         return node
@@ -671,7 +671,7 @@ async function invitesStats(container) {
             stat('Membros com convidante', fmtNumber(all.filter((n) => n.invitedBy).length)),
             stat('Quem convidou alguém', fmtNumber(inviters.length)),
             stat('Maior árvore', roots[0] ? fmtNumber(roots[0].total) : '0', roots[0] && h('div', { class: 'muted small' }, nameOf(roots[0].id))),
-            stat('Convidante desconhecido', fmtNumber(data.unknown), h('div', { class: 'muted small' }, `+${fmtNumber(data.noInviter)} sem convidante`)),
+            stat('Convidante desconhecido', fmtNumber(data.unknown), h('div', { class: 'muted small' }, `+${fmtNumber(data.noInviter)} sem convidante (contam como convidados pelo dono do servidor)`)),
         ),
         inviters.length > 0 && h('div', { class: 'card' },
             h('h2', {}, 'Quem mais convidou'),

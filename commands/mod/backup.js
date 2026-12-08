@@ -2,6 +2,7 @@ const { EmbedBuilder, PermissionFlagsBits } = require('discord.js')
 const mongoose = require('mongoose')
 const { color } = require('../../config')
 const backup = require('../../lib/backup')
+const xpStore = require('../../lib/xpStore')
 const { backupInfo } = require('../../features/backup')
 
 // !backup                         lists the backups
@@ -70,7 +71,7 @@ async function restore(message, args) {
     }
 
     const progress = await message.reply('Restoring... (saving the current data first)')
-    const result = await backup.restoreBackup(database(), meta.name, { by: message.author.tag, info: backupInfo() })
+    const result = await xpStore.whileRestoring(() => backup.restoreBackup(database(), meta.name, { by: message.author.tag, info: backupInfo() }))
     return progress.edit(
         [
             `✅ Restored \`${meta.name}\`: ${Object.entries(result.collections).map(([c, n]) => `${c} (${n})`).join(', ')}.`,

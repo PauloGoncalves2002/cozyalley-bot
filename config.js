@@ -61,9 +61,6 @@ module.exports = {
         calls: '782340549733515316',
         thematicChats: '782340549495619617',
         survey: '782340551483588611',
-        // Old archives of finished surveys; `!backupsurveys` empties them. Categories named
-        // "survey archive ..." are also picked up.
-        surveyArchives: ['851232432133111898', '782340550921289794', '1048703326004453407'],
     },
 
     roles: {

@@ -19,11 +19,18 @@ module.exports = {
     aliases: ['ranks', 'nivel'],
     slash: { options: [{ type: 'user', name: 'user', description: 'Whose rank to show (you, if empty)' }] },
     run: async ({ message, args }) => {
-        const member = getMember(message, args[0])
+        const member = getMember(message, args.join(' '))
+        if (!member) return message.reply({ content: `Couldn't find a member called "${args.join(' ')}" in the server.`, allowedMentions: { parse: [] } })
         if (member.user.bot) return message.reply("You can't do that with bots...")
 
         const userDb = await User.findOne({ discordId: member.id })
         if (!userDb?.rank) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
+        if (userDb.accFrom) {
+            return message.reply({
+                content: `${member.displayName} is a secondary account: its XP counts for <@${userDb.accFrom}>, which has the rank.`,
+                allowedMentions: { parse: [] },
+            })
+        }
 
         const today = startOfDay()
         const [xp, history] = await Promise.all([

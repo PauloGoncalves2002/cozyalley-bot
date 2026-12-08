@@ -1,43 +1,33 @@
 const { Events } = require('discord.js')
 const User = require('../../models/user-schema')
 const UserXp = require('../../models/userXp-schema')
-const { categories, xpChannels, thematicXp, callChatXp, otherChatXp } = require('../../config')
-const { applyBoosts } = require('../../lib/xp')
+const xpStore = require('../../lib/xpStore')
+const { channelXp } = require('../../lib/xpRules')
 
-/** Works out which XP bucket a channel belongs to and its base XP. */
-function channelXp(channel) {
-    const config = xpChannels[channel.id]
-    const inCallChat = channel.parentId === categories.calls
-
-    const base = config?.xp ?? (channel.parentId === categories.thematicChats ? thematicXp : inCallChat ? callChatXp : otherChatXp)
-    const key = config?.key ?? (inCallChat ? 'callChat' : 'others')
-    return { key, base }
-}
+// Every message is saved as an XP event; what it is worth comes from lib/xpRules.js.
 
 module.exports = (client) => {
     client.on(Events.MessageCreate, async (message) => {
         if (message.author.bot || !message.guild) return
+        try {
+            const userDb = await User.findOne({ discordId: message.author.id }, { firstJoin: 1 }).lean()
+            if (!userDb) return // hasn't started the welcome survey
 
-        const userDb = await User.findOne({ discordId: message.author.id })
-        if (!userDb) return // hasn't done the welcome survey
+            await xpStore.whenReady() // the switch to the event log reads the last message times
+            const at = new Date()
+            const { key } = channelXp(message.channel.id, message.channel.parentId)
+            // When their previous message with the same key was (for the anti-spam rule), saving this one in the same step
+            const before = await UserXp.findOneAndUpdate(
+                { discordId: message.author.id },
+                { $set: { [`${key}Last`]: at } },
+                { upsert: true, projection: { [`${key}Last`]: 1 } },
+            ).lean()
 
-        const userXp = (await UserXp.findOne({ discordId: message.author.id })) ?? {}
-        const { key, base } = channelXp(message.channel)
-
-        let xp = applyBoosts(base, userDb)
-
-        // Anti-spam: messages sent shortly after the previous one in the same bucket give less XP
-        const last = userXp[`${key}Last`]
-        if (last) {
-            const factor = 0.01 * (0.00005 * (Date.now() - last) + 10)
-            if (factor < 1) xp *= factor
+            const event = { u: message.author.id, t: 'msg', at, ch: message.channel.id, cat: message.channel.parentId ?? null }
+            const xp = await xpStore.record(event, { firstJoin: userDb.firstJoin, last: before?.[`${key}Last`] })
+            console.log(`XP: ${message.author.tag} +${xp.toFixed(1)} chat XP (${key})`)
+        } catch (err) {
+            console.error(`chatXpAdd: ${message.author.tag}:`, err)
         }
-
-        await UserXp.updateOne(
-            { discordId: message.author.id },
-            { $inc: { [`${key}Xp`]: xp, [`${key}N`]: 1 }, $set: { [`${key}Last`]: new Date() } },
-            { upsert: true },
-        )
-        console.log(`XP: ${message.author.tag} +${xp.toFixed(1)} chat XP (${key})`)
     })
 }

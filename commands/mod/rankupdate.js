@@ -1,7 +1,7 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js')
 const User = require('../../models/user-schema')
 const { rankRequirements, prefix } = require('../../config')
-const { memberColor, numberWithSpaces } = require('../../lib/utils')
+const { memberColor, numberWithSpaces, logError } = require('../../lib/utils')
 const { syncRank } = require('../../lib/xp')
 const { startOfDay, checkRequirements } = require('../../lib/ranks')
 const { evaluate, applyRank } = require('../../lib/rankUpdate')
@@ -30,11 +30,12 @@ function describe(result, applied) {
 }
 
 async function oneMember(message, memberId, onlyCheck) {
-    const member = await message.guild.members.fetch(memberId).catch(() => null)
+    const member = await message.guild.members.fetch(memberId).catch(logError(`rankupdate: couldn't fetch member ${memberId}`, { ignoreGone: true }))
     if (!member) return message.reply("That member isn't in the server.")
     if (member.user.bot) return message.reply("You can't do that with bots...")
     const userDb = await User.findOne({ discordId: member.id })
     if (!(userDb?.rank >= 1)) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
+    if (userDb.accFrom) return message.reply({ content: `${member.displayName} is a secondary account of <@${userDb.accFrom}>, which has the rank.`, allowedMentions: { parse: [] } })
 
     const today = startOfDay()
     const result = await evaluate(member, userDb, today, new Map())
@@ -63,7 +64,7 @@ async function oneMember(message, memberId, onlyCheck) {
 async function everyone(message, onlyCheck) {
     const reply = await message.channel.send(`${onlyCheck ? 'Checking' : 'Updating'} every member's rank...`)
     const members = await fetchAllMembers(message.guild)
-    const users = await User.find({ rank: { $gte: 1 } })
+    const users = await User.find({ rank: { $gte: 1 }, accFrom: { $in: [null, ''] } }) // main accounts only
     const today = startOfDay()
     const xpCache = new Map()
     const changes = []

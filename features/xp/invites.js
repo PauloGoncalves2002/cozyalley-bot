@@ -10,7 +10,7 @@ const cache = new Map() // guild ID -> snapshot of its invites
 
 async function fetchInvites(guild) {
     if (!guild.members.me?.permissions.has(PermissionFlagsBits.ManageGuild)) {
-        console.warn(`Invites: no "Manage Server" permission in ${guild.name}, so who invited new members can't be tracked`)
+        console.error(`Invites: no "Manage Server" permission in ${guild.name}, so who invited new members can't be tracked`)
         return null
     }
     return snapshot([...(await guild.invites.fetch({ cache: false })).values()])
@@ -22,7 +22,7 @@ async function refresh(guild) {
         if (invites) cache.set(guild.id, invites)
         return invites
     } catch (err) {
-        console.warn(`Invites: couldn't read the invites of ${guild.name}: ${err.message}`)
+        console.error(`Invites: couldn't read the invites of ${guild.name}: ${err.message}`)
         return null
     }
 }

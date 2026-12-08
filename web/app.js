@@ -1042,36 +1042,88 @@ async function invitesStats(container) {
     const stat = (label, value, extra) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), extra)
 
     const search = h('input', { class: 'grow', placeholder: 'Procurar membro (nome ou ID)…' })
-    const tree = h('div', { class: 'tree' })
-    let openAll = null // null: default (first level open)
+    const tree = h('div', { class: 'org-forest' })
+    const viewport = h('div', { class: 'org-viewport' }, tree)
+    let openAll = null // null: default (first two levels open)
+    const toggled = new Map() // id -> open, set by clicking a node's toggle
+    let zoom = 1
+    const LEAF_GROUP = 4 // more childless invitees than this: shown as a compact block
 
-    function row(node) {
+    const initial = (name) => (name?.trim()?.[0] ?? '?').toUpperCase()
+    function avatar(id, size) {
+        const m = members[id]
+        return m?.avatar
+            ? h('img', { class: `org-avatar ${size}`, src: m.avatar, alt: '' })
+            : h('span', { class: `org-avatar ${size} empty`, 'aria-hidden': 'true' }, initial(m?.name ?? m?.username))
+    }
+    function flags(node) {
         const m = members[node.id]
-        return h('div', { class: 'tree-row' },
-            h('span', { class: 'member', title: `${m?.username ?? ''} · ${node.id}` },
-                m?.avatar && h('img', { src: m.avatar, alt: '' }),
-                m?.name ? m.name : h('span', { class: 'muted' }, node.id)),
-            m && !m.inServer && h('span', { class: 'badge' }, 'saiu'),
-            node.rank ? h('span', { class: 'badge accent' }, node.rank) : h('span', { class: 'badge warn', title: 'Não acabou o questionário: não conta para o XP de afiliado' }, 'sem questionário'),
-            node.alt && h('span', { class: 'badge', title: 'Conta secundária: não conta para o XP de afiliado' }, 'secundária'),
+        return [
+            m && !m.inServer && h('span', { class: 'badge', title: 'Já saiu do servidor' }, 'saiu'),
+            node.alt && h('span', { class: 'badge', title: `Conta secundária${node.altOf ? ` de ${nameOf(node.altOf)} (${node.altOf})` : ''}: não conta para o XP de afiliado` },
+                node.altOf ? `secundária de ${nameOf(node.altOf)}` : 'secundária'),
+            !node.rank && h('span', { class: 'badge warn', title: 'Não acabou o questionário: não conta para o XP de afiliado' }, 'sem questionário'),
             node.loop && h('span', { class: 'badge error', title: 'Faz parte de um loop de convites' }, 'loop'),
-            node.children.length > 0 && h('span', { class: 'muted small tree-count' },
-                `${node.children.length} convidado${node.children.length === 1 ? '' : 's'}`,
-                node.total > node.children.length ? ` · ${node.total} na árvore` : '',
-                ` · ${node.counted} conta${node.counted === 1 ? '' : 'm'} p/ XP`),
+        ]
+    }
+
+    function card(node, matched) {
+        const m = members[node.id]
+        return h('div', { class: `org-card${matched ? ' match' : ''}${m && !m.inServer ? ' gone' : ''}`, title: `${m?.username ?? ''} · ${node.id}`, 'data-id': node.id },
+            avatar(node.id, 'big'),
+            h('div', { class: 'org-name' }, m?.name ?? h('span', { class: 'muted' }, node.id)),
+            node.rank && h('span', { class: 'badge accent' }, node.rank),
+            h('div', { class: 'org-flags' }, flags(node)),
+            node.children.length > 0 && h('div', { class: 'org-stats' },
+                h('span', { title: 'Convidados diretos' }, h('strong', {}, node.children.length), 'convidou'),
+                h('span', { title: 'Convidados que contam para o XP de afiliado' }, h('strong', {}, node.counted), 'p/ XP'),
+                node.total > node.children.length && h('span', { title: 'Todos os que estão por baixo na árvore' }, h('strong', {}, node.total), 'no ramo'),
+            ),
         )
     }
 
-    function branch(node, depth, keep) {
-        const children = keep ? node.children.filter((c) => keep.has(c.id)) : node.children
-        if (!children.length) return h('li', {}, h('div', { class: 'tree-leaf' }, row(node)))
-        const open = openAll ?? (keep ? true : depth === 0)
-        return h('li', {}, h('details', { open }, h('summary', {}, row(node)), h('ul', {}, children.map((c) => branch(c, depth + 1, keep)))))
+    function chip(node, matched) {
+        const m = members[node.id]
+        const owner = node.altOf ? ` · secundária de ${nameOf(node.altOf)}` : ''
+        return h('div', { class: `org-chip${matched ? ' match' : ''}${m && !m.inServer ? ' gone' : ''}`, title: `${m?.username ?? ''} · ${node.id}${node.rank ? ` · ${node.rank}` : ''}${owner}${m && !m.inServer ? ' · saiu' : ''}${node.rank ? '' : ' · sem questionário'}`, 'data-id': node.id },
+            avatar(node.id, 'small'),
+            h('span', { class: 'org-chip-name' }, m?.name ?? node.id),
+            node.altOf && h('span', { class: 'muted org-chip-alt' }, `↪ ${nameOf(node.altOf)}`),
+            ((m && !m.inServer) || !node.rank || node.loop) && h('span', { class: 'org-dot', 'aria-hidden': 'true' }),
+        )
     }
 
-    function render() {
+    function branch(node, depth, keep, matches) {
+        const children = keep ? node.children.filter((c) => keep.has(c.id)) : node.children
+        const open = toggled.get(node.id) ?? openAll ?? (keep ? true : depth < 2)
+        const toggle = children.length > 0 && h('button', {
+            class: 'org-toggle',
+            'aria-expanded': String(open),
+            title: open ? 'Fechar' : 'Abrir',
+            onclick: () => {
+                toggled.set(node.id, !open)
+                render(false)
+            },
+        }, open ? '−' : `+${node.total}`)
+        const li = h('li', {}, h('div', { class: 'org-node' }, card(node, matches.has(node.id)), toggle))
+        if (!open || !children.length) return li
+        const leaves = children.filter((c) => !c.children.length)
+        const grouped = leaves.length > LEAF_GROUP
+        const items = (grouped ? children.filter((c) => c.children.length) : children).map((c) => branch(c, depth + 1, keep, matches))
+        if (grouped) {
+            items.push(h('li', {}, h('div', { class: 'org-leaves' },
+                h('div', { class: 'muted small org-leaves-title' }, `${leaves.length} convidados sem convidados`),
+                h('div', { class: 'org-chips' }, leaves.map((c) => chip(c, matches.has(c.id)))),
+            )))
+        }
+        li.append(h('ul', {}, items))
+        return li
+    }
+
+    function render(scrollToMatch = true) {
         const q = search.value.trim().toLowerCase()
         let keep = null
+        const matches = new Set()
         if (q) {
             // Keep every match, its whole chain of inviters and everyone below it
             keep = new Set()
@@ -1082,19 +1134,74 @@ async function invitesStats(container) {
             for (const n of all) {
                 const m = members[n.id]
                 if (![n.id, m?.name, m?.username].some((v) => v?.toLowerCase().includes(q))) continue
+                matches.add(n.id)
                 addDown(n)
                 for (let up = n; up?.invitedBy && !keep.has(up.invitedBy); up = byId.get(up.invitedBy)) keep.add(up.invitedBy)
             }
         }
         const shown = keep ? roots.filter((r) => keep.has(r.id)) : roots
+        // Trees with someone below them, big ones first; then the lone inviters' small trees
         tree.replaceChildren(
-            shown.length
-                ? h('ul', {}, shown.map((r) => branch(r, 0, keep)))
-                : h('p', { class: 'muted' }, q ? 'Ninguém encontrado.' : 'Ainda não há convites registados.'),
+            ...(shown.length
+                ? shown.map((r) => h('div', { class: 'org-tree' }, h('ul', {}, branch(r, 0, keep, matches))))
+                : [h('p', { class: 'muted' }, q ? 'Ninguém encontrado.' : 'Ainda não há convites registados.')]),
         )
+        // Bring the match, or else the biggest tree's top, into the middle of the view
+        requestAnimationFrame(() => {
+            const target = (scrollToMatch && matches.size && tree.querySelector('.match')) || (scrollToMatch && tree.querySelector('.org-card'))
+            if (!target) return
+            const view = viewport.getBoundingClientRect()
+            const box = target.getBoundingClientRect()
+            viewport.scrollTo({
+                left: viewport.scrollLeft + box.left - view.left - (view.width - box.width) / 2,
+                top: matches.size ? viewport.scrollTop + box.top - view.top - (view.height - box.height) / 2 : 0,
+                behavior: matches.size ? 'smooth' : 'auto',
+            })
+        })
     }
+
+    function setZoom(z) {
+        zoom = Math.min(1.5, Math.max(0.3, Math.round(z * 10) / 10))
+        tree.style.zoom = String(zoom)
+        zoomLabel.textContent = `${Math.round(zoom * 100)}%`
+    }
+    const zoomLabel = h('span', { class: 'muted small', style: 'min-width:38px;text-align:center' }, '100%')
+    viewport.addEventListener('wheel', (e) => {
+        if (!e.ctrlKey) return
+        e.preventDefault()
+        setZoom(zoom - Math.sign(e.deltaY) * 0.1)
+    }, { passive: false })
+    // Drag the empty space to move around
+    let drag = null
+    viewport.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || e.target.closest('button, .org-card, .org-chip, input')) return
+        drag = { x: e.clientX, y: e.clientY, left: viewport.scrollLeft, top: viewport.scrollTop }
+        viewport.setPointerCapture(e.pointerId)
+        viewport.classList.add('dragging')
+    })
+    viewport.addEventListener('pointermove', (e) => {
+        if (!drag) return
+        viewport.scrollLeft = drag.left - (e.clientX - drag.x)
+        viewport.scrollTop = drag.top - (e.clientY - drag.y)
+    })
+    const endDrag = () => {
+        drag = null
+        viewport.classList.remove('dragging')
+    }
+    viewport.addEventListener('pointerup', endDrag)
+    viewport.addEventListener('pointercancel', endDrag)
+    // Clicking someone searches for them (their chain and everyone below)
+    tree.addEventListener('click', (e) => {
+        const el = e.target.closest('.org-card, .org-chip')
+        if (!el || drag) return
+        search.value = el.dataset.id
+        toggled.clear()
+        render()
+    })
+
     search.addEventListener('input', () => {
         openAll = null
+        toggled.clear()
         render()
     })
 
@@ -1113,8 +1220,9 @@ async function invitesStats(container) {
                     onclick: () => {
                         search.value = n.id
                         openAll = null
+                        toggled.clear()
                         render()
-                        tree.scrollIntoView({ behavior: 'smooth' })
+                        viewport.scrollIntoView({ behavior: 'smooth' })
                     },
                 },
                 h('td', { class: 'num' }, i + 1),
@@ -1129,12 +1237,18 @@ async function invitesStats(container) {
                 h('h2', { style: 'margin:0' }, 'Árvore'),
                 h('div', { class: 'row grow', style: 'justify-content:flex-end' },
                     search,
-                    h('button', { onclick: () => ((openAll = true), render()) }, 'Abrir tudo'),
-                    h('button', { onclick: () => ((openAll = false), render()) }, 'Fechar tudo'),
+                    h('button', { onclick: () => ((search.value = ''), toggled.clear(), (openAll = null), render()) }, 'Limpar'),
+                    h('button', { onclick: () => ((openAll = true), toggled.clear(), render(false)) }, 'Abrir tudo'),
+                    h('button', { onclick: () => ((openAll = false), toggled.clear(), render(false)) }, 'Fechar tudo'),
+                    h('div', { class: 'segmented' },
+                        h('button', { title: 'Afastar (Ctrl + roda)', onclick: () => setZoom(zoom - 0.1) }, '−'),
+                        zoomLabel,
+                        h('button', { title: 'Aproximar (Ctrl + roda)', onclick: () => setZoom(zoom + 0.1) }, '+'),
+                    ),
                 ),
             ),
-            h('p', { class: 'muted small' }, 'Cada membro aparece por baixo de quem o convidou. Só contam para o XP de afiliado os convidados que acabaram o questionário e não são contas secundárias. Para corrigir um convidante usa ', h('code', {}, '!invitedby'), '.'),
-            tree,
+            h('p', { class: 'muted small' }, 'De cima para baixo: cada membro por baixo de quem o convidou. Clica num membro para ver só o ramo dele; arrasta o fundo para mexer, Ctrl + roda para zoom. Só contam para o XP de afiliado os convidados que acabaram o questionário e não são contas secundárias. Para corrigir um convidante usa ', h('code', {}, '!invitedby'), '.'),
+            viewport,
         ),
     )
     render()

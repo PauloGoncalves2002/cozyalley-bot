@@ -27,20 +27,25 @@ test('getAge counts full years and rejects bad dates', () => {
 })
 
 function fakeMessage() {
-    const member = (id, displayName, tag) => ({ id, displayName, user: { tag } })
+    const member = (id, displayName, tag) => ({ id, displayName, user: { tag, username: tag } })
     const author = member('100000000000000001', 'Author', 'author')
     const alice = member('100000000000000002', 'Alice', 'alice_99')
-    const cache = new Map([author, alice].map((m) => [m.id, m]))
-    cache.find = (fn) => [...cache.values()].find(fn)
-    return { member: author, alice, guild: { members: { cache } }, mentions: { members: { first: () => undefined } } }
+    const ilike = member('100000000000000003', 'i like p90', 'p90fan')
+    const cache = new Map([author, alice, ilike].map((m) => [m.id, m]))
+    return { member: author, alice, ilike, guild: { members: { cache } } }
 }
 
-test('getMember finds by ID, name or tag, else the author', () => {
+test('getMember finds by mention, ID or name; the author when empty, null when nobody matches', () => {
     const message = fakeMessage()
     assert.equal(getMember(message, '100000000000000002'), message.alice)
+    assert.equal(getMember(message, '<@100000000000000002>'), message.alice)
+    assert.equal(getMember(message, '<@!100000000000000002>'), message.alice)
     assert.equal(getMember(message, 'ali'), message.alice)
     assert.equal(getMember(message, 'ALICE_99'), message.alice)
-    assert.equal(getMember(message, 'nobody'), message.member)
+    assert.equal(getMember(message, 'i like p90'), message.ilike) // the whole name, spaces included
+    assert.equal(getMember(message, 'i'), message.ilike) // the start of a name beats "contains" (Alice, Author...)
+    assert.equal(getMember(message, 'nobody'), null)
+    assert.equal(getMember(message, '100000000000000009'), null) // not in the server
     assert.equal(getMember(message), message.member)
 })
 

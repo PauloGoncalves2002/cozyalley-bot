@@ -19,7 +19,8 @@ module.exports = {
     aliases: ['ranks', 'nivel'],
     slash: { options: [{ type: 'user', name: 'user', description: 'Whose rank to show (you, if empty)' }] },
     run: async ({ message, args }) => {
-        const member = getMember(message, args[0])
+        const member = getMember(message, args.join(' '))
+        if (!member) return message.reply({ content: `Couldn't find a member called "${args.join(' ')}" in the server.`, allowedMentions: { parse: [] } })
         if (member.user.bot) return message.reply("You can't do that with bots...")
 
         const userDb = await User.findOne({ discordId: member.id })

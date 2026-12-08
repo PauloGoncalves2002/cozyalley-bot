@@ -16,7 +16,8 @@ module.exports = {
     slash: { options: [{ type: 'user', name: 'user', description: 'Whose XP to show (you, if empty)' }] },
     permissions: [PermissionFlagsBits.Administrator],
     run: async ({ message, args }) => {
-        const member = getMember(message, args[0])
+        const member = getMember(message, args.join(' '))
+        if (!member) return message.reply({ content: `Couldn't find a member called "${args.join(' ')}" in the server.`, allowedMentions: { parse: [] } })
         if (member.user.bot) return message.reply("You can't do that with bots...")
 
         const [userDb, xp, awards, warns, invited, alts] = await Promise.all([

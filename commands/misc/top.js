@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require('discord.js')
 const XpSnapshot = require('../../models/xpSnapshot-schema')
+const User = require('../../models/user-schema')
 const { color } = require('../../config')
 const { numberWithSpaces } = require('../../lib/utils')
 const { fetchAllMembers } = require('../../lib/members')
@@ -29,7 +30,7 @@ module.exports = {
         if (!latest) return message.reply('There is no leaderboard yet, it is made once a day.')
 
         // Each member's latest snapshot from the last few days, so a daily update still running doesn't cut the list short
-        const [snapshots, members] = await Promise.all([
+        const [snapshots, members, alts] = await Promise.all([
             XpSnapshot.aggregate([
                 { $match: { date: { $gte: new Date(latest.date - RECENT) } } },
                 { $sort: { date: -1 } },
@@ -38,8 +39,11 @@ module.exports = {
                 { $project: { _id: 0, discordId: '$_id', [type.field]: 1 } },
             ]),
             fetchAllMembers(message.guild),
+            User.find({ accFrom: { $nin: [null, ''] } }, { discordId: 1 }).lean(),
         ])
-        const ranking = snapshots.filter((s) => members.has(s.discordId)) // only people still in the server
+        // Only people still in the server, and only main accounts (a secondary account's XP already counts for its main)
+        const secondary = new Set(alts.map((a) => a.discordId))
+        const ranking = snapshots.filter((s) => members.has(s.discordId) && !secondary.has(s.discordId))
 
         const line = (s, i) => `${MEDALS[i] ?? `**${i + 1}.**`} <@${s.discordId}> - ${numberWithSpaces(s[type.field])} xp`
         const lines = ranking.slice(0, SHOWN).map(line)

@@ -35,6 +35,7 @@ async function oneMember(message, memberId, onlyCheck) {
     if (member.user.bot) return message.reply("You can't do that with bots...")
     const userDb = await User.findOne({ discordId: member.id })
     if (!(userDb?.rank >= 1)) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
+    if (userDb.accFrom) return message.reply({ content: `${member.displayName} is a secondary account of <@${userDb.accFrom}>, which has the rank.`, allowedMentions: { parse: [] } })
 
     const today = startOfDay()
     const result = await evaluate(member, userDb, today, new Map())
@@ -63,7 +64,7 @@ async function oneMember(message, memberId, onlyCheck) {
 async function everyone(message, onlyCheck) {
     const reply = await message.channel.send(`${onlyCheck ? 'Checking' : 'Updating'} every member's rank...`)
     const members = await fetchAllMembers(message.guild)
-    const users = await User.find({ rank: { $gte: 1 } })
+    const users = await User.find({ rank: { $gte: 1 }, accFrom: { $in: [null, ''] } }) // main accounts only
     const today = startOfDay()
     const xpCache = new Map()
     const changes = []

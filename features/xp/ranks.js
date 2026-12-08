@@ -34,7 +34,8 @@ async function dailyUpdate(client) {
 
     console.log('Daily rank update: starting')
     const members = await fetchAllMembers(guild)
-    const users = await User.find({ rank: { $gte: 1 } })
+    // Main accounts only: a secondary account's XP counts for its main, so it has no rank of its own
+    const users = await User.find({ rank: { $gte: 1 }, accFrom: { $in: [null, ''] } })
     const count = { done: 0, skipped: 0, failed: 0, up: 0, dropped: 0 }
     const xpCache = new Map() // invited/secondary accounts' XP is worked out once for the whole run
     for (const userDb of users) {

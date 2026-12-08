@@ -25,6 +25,12 @@ module.exports = {
 
         const userDb = await User.findOne({ discordId: member.id })
         if (!userDb?.rank) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
+        if (userDb.accFrom) {
+            return message.reply({
+                content: `${member.displayName} is a secondary account: its XP counts for <@${userDb.accFrom}>, which has the rank.`,
+                allowedMentions: { parse: [] },
+            })
+        }
 
         const today = startOfDay()
         const [xp, history] = await Promise.all([

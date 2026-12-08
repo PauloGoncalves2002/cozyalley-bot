@@ -87,11 +87,20 @@ async function discordLookup() {
     if (lookupCache) return lookupCache
     const { guilds } = await api('GET', '/api/discord')
     const map = new Map()
+    map.items = [] // every channel and role, in Discord's order, for the settings pickers
     const typeName = { 0: 'canal de texto', 2: 'canal de voz', 4: 'categoria', 5: 'anúncios', 13: 'palco', 15: 'fórum' }
     for (const g of guilds) {
         map.set(g.id, { name: g.name, kind: 'servidor' })
-        for (const c of g.channels) map.set(c.id, { name: c.type === 4 ? c.name : `#${c.name}`, kind: typeName[c.type] ?? 'canal' })
-        for (const r of g.roles) map.set(r.id, { name: `@${r.name}`, kind: 'cargo', color: r.color })
+        for (const c of g.channels) {
+            const item = { id: c.id, name: c.type === 4 ? c.name : `#${c.name}`, kind: typeName[c.type] ?? 'canal', type: c.type === 4 ? 'category' : 'channel', guild: g.name }
+            map.set(c.id, item)
+            map.items.push(item)
+        }
+        for (const r of g.roles) {
+            const item = { id: r.id, name: r.name === '@everyone' ? r.name : `@${r.name}`, kind: 'cargo', type: 'role', color: r.color, guild: g.name }
+            map.set(r.id, item)
+            map.items.push(item)
+        }
     }
     lookupCache = map
     setTimeout(() => (lookupCache = null), 60_000)
@@ -437,37 +446,511 @@ function editDocument(collection, doc, reload, members) {
 
 // ---- Settings ------------------------------------------------------------------------------
 
-function collectIds(value, out = new Set()) {
-    if (typeof value === 'string' && SNOWFLAKE.test(value)) out.add(value)
-    else if (Array.isArray(value)) value.forEach((v) => collectIds(v, out))
-    else if (value && typeof value === 'object') {
-        for (const [k, v] of Object.entries(value)) {
-            if (SNOWFLAKE.test(k)) out.add(k)
-            collectIds(v, out)
-        }
-    }
-    return out
+// Each section of config.js is edited with a form built from its shape: switches for true/false,
+// number boxes, colour picker, and dropdowns of the server's channels, categories and roles for
+// IDs. Changes stay in a draft until "Guardar" saves every changed section at once. Any section
+// can still be edited as JSON ("Editar JSON"), for shapes the form doesn't know.
+
+const CONFIG_TABS = [
+    ['general', 'Geral'],
+    ['discord', 'Canais e cargos'],
+    ['xp', 'XP e ranks'],
+    ['backups', 'Backups'],
+    ['env', 'Ambiente'],
+]
+
+// Labels for the keys inside sections: [label, hint]. Keys not listed show the key itself.
+const FIELD_LABELS = {
+    features: {
+        'dynamic-calls': ['Chamadas dinâmicas', 'Cria e apaga chamadas, chats e cargos'],
+        survey: ['Inquérito de boas-vindas', 'Canais de inquérito para novos membros'],
+        'server-log': ['Logs do servidor', 'Notícias de entradas/saídas e logs de mensagens, chamadas e convites'],
+        xp: ['XP', 'XP de chat e de chamadas'],
+        'activity-log': ['Registo de atividade', 'Escreve membros, mensagens, voz, etc. nos logs da consola'],
+        backup: ['Backups automáticos', 'Backup periódico da base de dados'],
+    },
+    channels: {
+        botLog: ['Log do bot'],
+        goodNews: ['Boas notícias', 'Onde se anunciam as entradas'],
+        badNews: ['Más notícias', 'Onde se anunciam as saídas'],
+        joinsAndLeavesLog: ['Log de entradas e saídas'],
+        messagesLog: ['Log de mensagens', 'Mensagens editadas e apagadas'],
+        callLog: ['Log de chamadas'],
+        inviteLog: ['Log de convites'],
+        errors: ['Erros', 'Onde o bot reporta erros'],
+        createCall: ['Criar chamada', 'Canal de voz que cria uma chamada nova ao entrar'],
+        surveyBackup: ['Backups de inquéritos', 'Vazio: usa/cria um canal "📁│survey-backups" só para mods'],
+        reportsName: ['Nome do canal de reports', 'Nome (não ID) do canal de reports e sugestões'],
+    },
+    categories: {
+        createCall: ['Criar chamada', 'Categoria do canal "criar chamada"'],
+        calls: ['Chamadas', 'Onde ficam as chamadas criadas'],
+        thematicChats: ['Chats temáticos'],
+        survey: ['Inquéritos', 'Onde ficam os canais de inquérito'],
+    },
+    roles: {
+        everyone: ['@everyone'],
+        mod: ['Moderadores'],
+        ranks: ['Cargos dos ranks'],
+    },
+    backup: {
+        intervalHours: ['Intervalo (horas)', '24 = diário, 168 = semanal'],
+        keep: ['Backups guardados', 'Os mais antigos são apagados'],
+    },
+}
+const fieldLabel = (section, key) => FIELD_LABELS[section]?.[key] ?? [key]
+
+// What each ID field picks from: 'channel', 'category' or 'role'.
+const ID_SECTIONS = { channels: 'channel', categories: 'category', roles: 'role' }
+
+const clone = (v) => structuredClone(v)
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+// ---- Field widgets: each takes the current value and an onChange(newValue) callback ----
+
+function field(label, hint, control, opts = {}) {
+    return h('div', { class: `field${opts.inline ? ' inline' : ''}` },
+        h('div', { class: 'field-label' }, h('span', {}, label), hint && h('span', { class: 'muted small' }, hint)),
+        h('div', { class: 'field-control' }, control),
+    )
 }
 
-async function configPage() {
-    const [data, lookup] = await Promise.all([api('GET', '/api/config'), discordLookup().catch(() => new Map())])
-    const sections = h('div')
+function toggleInput(value, onChange) {
+    const input = h('input', { type: 'checkbox', checked: value, onchange: () => onChange(input.checked) })
+    return h('label', { class: 'switch' }, input, h('span', { class: 'slider', 'aria-hidden': 'true' }))
+}
 
-    function renderSections(list) {
-        sections.replaceChildren(...list.map((section) => sectionCard(section, lookup, renderSections)))
+function textInput(value, onChange, attrs = {}) {
+    return h('input', { type: 'text', value: value ?? '', ...attrs, oninput: (e) => onChange(e.target.value) })
+}
+
+/** A number box. Empty gives `undefined` when `optional`, else the box is marked invalid. */
+function numberInput(value, onChange, { optional = false, placeholder, min, step = 'any', title } = {}) {
+    const input = h('input', { type: 'number', class: 'num', value: value ?? '', placeholder, min, step, title })
+    input.addEventListener('input', () => {
+        const raw = input.value.trim()
+        if (raw === '') {
+            input.classList.toggle('invalid', !optional)
+            return onChange(optional ? undefined : NaN)
+        }
+        const n = Number(raw)
+        input.classList.toggle('invalid', !Number.isFinite(n))
+        onChange(n)
+    })
+    return input
+}
+
+function colorInput(value, onChange) {
+    const hex = (n) => `#${Number(n).toString(16).padStart(6, '0')}`
+    const text = h('input', { type: 'text', class: 'mono', value: hex(value), size: 8, maxlength: 7 })
+    const picker = h('input', { type: 'color', value: hex(value) })
+    picker.addEventListener('input', () => {
+        text.value = picker.value
+        text.classList.remove('invalid')
+        onChange(parseInt(picker.value.slice(1), 16))
+    })
+    text.addEventListener('input', () => {
+        const ok = /^#?[0-9a-f]{6}$/i.test(text.value.trim())
+        text.classList.toggle('invalid', !ok)
+        if (!ok) return onChange(NaN)
+        const v = text.value.trim().replace(/^#?/, '#')
+        picker.value = v
+        onChange(parseInt(v.slice(1), 16))
+    })
+    return h('div', { class: 'row' }, picker, text)
+}
+
+/**
+ * A dropdown of the server's channels, categories or roles. Keeps unknown IDs (shown as such),
+ * lets you type any other ID, and falls back to a text box when the bot can't list the server.
+ */
+function idPicker(value, type, onChange, lookup, { nullable = false } = {}) {
+    const items = (lookup.items ?? []).filter((item) => item.type === type)
+    if (!items.length) {
+        const input = textInput(value, (v) => {
+            const id = v.trim()
+            input.classList.toggle('invalid', id ? !SNOWFLAKE.test(id) : !nullable)
+            onChange(id || (nullable ? null : ''))
+        }, { class: 'mono', placeholder: nullable ? '(nenhum)' : 'ID' })
+        return input
     }
-    renderSections(data.sections)
+    const multiGuild = new Set(items.map((i) => i.guild)).size > 1
+    const OTHER = '__other__'
+    const select = h('select', { class: 'picker' })
 
-    const env = Object.entries(data.env)
-    layout('config', [
-        h('div', { class: 'row between' }, h('h1', {}, 'Configurações'), restartButton()),
-        h('div', { class: 'card' },
-            h('p', { style: 'margin:0' },
-                'Os valores guardados aqui ficam na base de dados (só para o bot em modo ', h('strong', {}, data.mode.toUpperCase()),
-                ') e sobrepõem-se ao config.js. Secções marcadas "aplica-se logo" mudam sem reiniciar; as outras precisam de reiniciar o bot.',
+    function fill(current) {
+        const options = []
+        if (nullable) options.push(h('option', { value: '' }, '(nenhum)'))
+        if (current && !lookup.has(current)) options.push(h('option', { value: current }, `⚠ ID desconhecido: ${current}`))
+        if (!current && !nullable) options.push(h('option', { value: '' }, '(escolhe…)'))
+        const groups = new Map()
+        for (const item of items) {
+            const group = multiGuild ? item.guild : ''
+            if (!groups.has(group)) groups.set(group, [])
+            const extra = type === 'channel' && item.kind !== 'canal de texto' ? ` (${item.kind})` : ''
+            groups.get(group).push(h('option', { value: item.id }, item.name + extra))
+        }
+        for (const [group, list] of groups) options.push(group ? h('optgroup', { label: group }, list) : list)
+        options.push(h('option', { value: OTHER }, 'Outro ID…'))
+        select.replaceChildren(...options.flat())
+        select.value = current ?? ''
+        select.classList.toggle('invalid', Boolean(current) && !lookup.has(current))
+    }
+    fill(value)
+    select.addEventListener('change', () => {
+        if (select.value === OTHER) {
+            const id = prompt('ID do Discord:', value ?? '')?.trim()
+            if (id && SNOWFLAKE.test(id)) value = id
+            else if (id) toast('ID inválido', 'error')
+            fill(value)
+        } else value = select.value || (nullable ? null : '')
+        onChange(value)
+    })
+    return select
+}
+
+// ---- Section editors: each returns { el, value() } where value() gives the value to save ----
+
+function editScalar(section, draft, onChange) {
+    const set = (v) => onChange(v)
+    if (typeof draft === 'boolean') return { el: field(section.title, section.description, toggleInput(draft, set), { inline: true }) }
+    if (section.key === 'color') return { el: field(section.title, section.description, colorInput(draft, set)) }
+    if (typeof draft === 'number') return { el: field(section.title, section.description, numberInput(draft, set, { min: 0 })) }
+    return { el: field(section.title, section.description, textInput(draft, set, { class: section.key === 'prefix' ? 'mono short' : '' })) }
+}
+
+/** An object of plain values: one field per key. */
+function editObject(section, draft, onChange, ctx) {
+    const idType = ID_SECTIONS[section.key]
+    const fields = Object.entries(draft).map(([key, value]) => {
+        const [label, hint] = fieldLabel(section.key, key)
+        const set = (v) => {
+            draft[key] = v
+            onChange(draft)
+        }
+        let control
+        if (typeof value === 'boolean') return field(label, hint, toggleInput(value, set), { inline: true })
+        if (typeof value === 'number') control = numberInput(value, set, { min: 1, step: key === 'keep' ? 1 : 'any' })
+        else if (Array.isArray(value) && idType) control = editIdList(section, value, idType, set, ctx)
+        else if (idType && (value === null || SNOWFLAKE.test(value))) control = idPicker(value, idType, set, ctx.lookup, { nullable: value === null || key === 'surveyBackup' })
+        else if (typeof value === 'string') control = textInput(value, set)
+        else return field(label, hint, h('span', { class: 'muted small' }, 'Edita em JSON'))
+        return field(label, hint, control)
+    })
+    return { el: h('div', { class: section.key === 'features' ? 'fields switches' : 'fields' }, fields) }
+}
+
+/** roles.ranks: one role per rank, labelled with the rank names. */
+function editIdList(section, list, type, onChange, ctx) {
+    const names = ctx.rankNames
+    return h('div', { class: 'fields nested' }, list.map((id, i) =>
+        field(names[i] ?? `Rank ${i + 1}`, null, idPicker(id, type, (v) => {
+            list[i] = v
+            onChange(list)
+        }, ctx.lookup)),
+    ))
+}
+
+/** rankRequirements: a table, one row per rank. Empty boxes leave the requirement out. */
+function editRanks(section, draft, onChange) {
+    const cols = [
+        ['total', 'XP total'],
+        ['call', 'XP chamadas'],
+        ['chat', 'XP chat'],
+        ['recent.xp', 'XP recente'],
+        ['recent.days', 'nos últimos (dias)'],
+    ]
+    const get = (rank, path) => path.split('.').reduce((o, k) => o?.[k], rank)
+    function set(rank, path, v) {
+        const [a, b] = path.split('.')
+        if (!b) {
+            if (v === undefined) delete rank[a]
+            else rank[a] = v
+        } else {
+            rank[a] = { ...rank[a] }
+            if (v === undefined) delete rank[a][b]
+            else rank[a][b] = v
+            if (!Object.keys(rank[a]).length) delete rank[a]
+        }
+        onChange(draft)
+    }
+    const rows = draft.map((rank, i) => h('tr', { style: 'cursor:default' },
+        h('td', { class: 'muted' }, String(i + 1)),
+        h('td', {}, textInput(rank.name, (v) => ((rank.name = v), onChange(draft)), { class: 'name' })),
+        cols.map(([path]) => h('td', {}, numberInput(get(rank, path), (v) => set(rank, path, v), { optional: true, min: 0, step: 1, placeholder: '—' }))),
+    ))
+    return {
+        el: h('div', {},
+            h('div', { class: 'table-wrap' },
+                h('table', { class: 'form-table' },
+                    h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'Nome'), cols.map(([, label]) => h('th', {}, label)))),
+                    h('tbody', {}, rows),
+                ),
+            ),
+            h('p', { class: 'muted small' }, 'Deixa vazio o que o rank não exige. "XP recente" e "dias" vão juntos.'),
+        ),
+        value() {
+            for (const rank of draft) {
+                if (!rank.name?.trim()) throw new Error('Todos os ranks precisam de nome')
+                if (rank.recent && (rank.recent.xp === undefined) !== (rank.recent.days === undefined)) throw new Error(`${rank.name}: preenche "XP recente" e "dias", ou nenhum`)
+            }
+            return draft
+        },
+    }
+}
+
+/** xpChannels: rows of channel, key and XP, with add/remove. */
+function editXpChannels(section, draft, onChange, ctx) {
+    const rows = Object.entries(draft).map(([id, info]) => ({ id, ...info }))
+    const body = h('tbody')
+    const emit = () => onChange(rows)
+    function render() {
+        body.replaceChildren(...rows.map((row, i) => h('tr', { style: 'cursor:default' },
+            h('td', {}, idPicker(row.id, 'channel', (v) => ((row.id = v), emit()), ctx.lookup)),
+            h('td', {}, textInput(row.key, (v) => ((row.key = v.trim()), emit()), { class: 'mono', placeholder: 'ex.: mainChat' })),
+            h('td', {}, numberInput(row.xp, (v) => {
+                if (v === undefined) delete row.xp
+                else row.xp = v
+                emit()
+            }, { optional: true, min: 0, step: 1, placeholder: String(ctx.thematicXp ?? '—'), title: 'Vazio: usa o XP dos chats temáticos' })),
+            h('td', {}, h('button', { class: 'danger', title: 'Remover', onclick: () => (rows.splice(i, 1), render(), emit()) }, '✕')),
+        )))
+    }
+    render()
+    return {
+        el: h('div', {},
+            h('div', { class: 'table-wrap' },
+                h('table', { class: 'form-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Canal'), h('th', {}, 'Chave'), h('th', {}, 'XP/mensagem'), h('th', {}, ''))), body),
+            ),
+            h('div', { class: 'row', style: 'margin-top:8px' },
+                h('button', { onclick: () => (rows.push({ id: '', key: '' }), render(), emit()) }, '+ Adicionar canal'),
+                h('span', { class: 'muted small' }, 'Sem XP: usa o XP dos chats temáticos.'),
             ),
         ),
-        sections,
+        value() {
+            const out = {}
+            for (const { id, ...info } of rows) {
+                if (!SNOWFLAKE.test(id)) throw new Error('Escolhe o canal em todas as linhas')
+                if (!/^[A-Za-z][A-Za-z0-9]*$/.test(info.key ?? '')) throw new Error(`Chave inválida "${info.key ?? ''}" (só letras e números, a começar por letra)`)
+                if (id in out) throw new Error(`O canal ${ctx.lookup.get(id)?.name ?? id} aparece duas vezes`)
+                out[id] = info
+            }
+            const keys = Object.values(out).map((i) => i.key)
+            const dup = keys.find((k, i) => keys.indexOf(k) !== i)
+            if (dup) throw new Error(`A chave "${dup}" está repetida`)
+            return out
+        },
+    }
+}
+
+function editJson(section, draft, onChange) {
+    const text = JSON.stringify(draft, null, 2)
+    const textarea = h('textarea', { class: 'code', spellcheck: 'false', rows: Math.min(Math.max(text.split('\n').length, 2), 24) }, text)
+    textarea.addEventListener('input', () => onChange(textarea.value))
+    return {
+        el: textarea,
+        value() {
+            try {
+                return JSON.parse(textarea.value)
+            } catch (err) {
+                throw new Error(`JSON inválido: ${err.message}`)
+            }
+        },
+    }
+}
+
+function editorFor(section, draft, onChange, ctx) {
+    if (section.key === 'rankRequirements') return editRanks(section, draft, onChange, ctx)
+    if (section.key === 'xpChannels') return editXpChannels(section, draft, onChange, ctx)
+    if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
+    if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
+    return editJson(section, draft, onChange, ctx)
+}
+
+/** Throws on boxes left invalid: numbers that aren't numbers and, in ID sections, IDs not picked. */
+function checkValue(value, ids) {
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('Há números inválidos ou vazios')
+    if (ids && value === '') throw new Error('Falta escolher um canal, categoria ou cargo')
+    if (value && typeof value === 'object') for (const v of Object.values(value)) checkValue(v, ids)
+}
+
+/** One section: header with badges, the editor, and its own reset/JSON buttons. */
+function sectionEditor(section, ctx, onDirty) {
+    let json = false
+    let editor
+    let draft
+    const body = h('div')
+    const error = h('p', { class: 'error-text small', style: 'margin:6px 0 0' })
+    const pendingRestart = !same(section.value, section.running)
+
+    const controller = {
+        section,
+        dirty: false,
+        value() {
+            const value = editor.value ? editor.value() : draft
+            checkValue(value, Boolean(ID_SECTIONS[section.key]))
+            return value
+        },
+        showError(message) {
+            error.textContent = message ?? ''
+            if (message) card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        },
+        discard() {
+            build(clone(section.value))
+        },
+    }
+    function changed(next) {
+        draft = next
+        error.textContent = ''
+        let isDirty = true
+        try {
+            isDirty = !same(controller.value(), section.value)
+        } catch {}
+        controller.dirty = isDirty
+        card.classList.toggle('dirty', isDirty)
+        onDirty()
+    }
+    function build(start) {
+        draft = start
+        editor = json ? editJson(section, draft, (v) => changed(v)) : editorFor(section, draft, (v) => changed(v), ctx)
+        body.replaceChildren(editor.el)
+        controller.dirty = false
+        card.classList.remove('dirty')
+        error.textContent = ''
+        onDirty()
+    }
+    const jsonButton = h('button', { class: 'small-btn', title: 'Alternar entre formulário e JSON' }, 'JSON')
+    jsonButton.addEventListener('click', () => {
+        let current
+        try {
+            current = controller.value()
+        } catch (err) {
+            return controller.showError(err.message)
+        }
+        const wasDirty = controller.dirty
+        json = !json
+        jsonButton.classList.toggle('active', json)
+        build(clone(current))
+        if (wasDirty) changed(draft)
+    })
+    const reset = async () => {
+        if (!confirm(`Repor "${section.title}" com o valor do config.js?`)) return
+        try {
+            const result = await api('DELETE', `/api/config/${section.key}`)
+            toast(`"${section.title}" reposto`)
+            ctx.reload(result.sections)
+        } catch (err) {
+            controller.showError(err.message)
+        }
+    }
+
+    const scalar = section.value === null || typeof section.value !== 'object'
+    const card = h('div', { class: `card setting${scalar ? ' scalar' : ''}` },
+        h('div', { class: 'section-head' },
+            h('div', {},
+                !scalar && h('h2', { style: 'margin-bottom:2px' }, section.title),
+                !scalar && h('div', { class: 'muted small' }, section.description),
+            ),
+            h('div', { class: 'row' },
+                section.saved !== null ? h('span', { class: 'badge accent', title: 'Valor guardado na base de dados' }, 'alterado') : h('span', { class: 'badge', title: 'Valor do config.js' }, 'padrão'),
+                section.live ? h('span', { class: 'badge ok' }, 'aplica-se logo') : h('span', { class: 'badge' }, 'requer reinício'),
+                pendingRestart && h('span', { class: 'badge warn', title: 'O bot ainda está a usar o valor antigo' }, 'reinício pendente'),
+                section.saved !== null && h('button', { class: 'small-btn', onclick: reset, title: 'Voltar ao valor do config.js' }, 'Repor'),
+                jsonButton,
+            ),
+        ),
+        body,
+        error,
+    )
+    build(clone(section.value))
+    controller.el = card
+    return controller
+}
+
+let configTab = 'general'
+
+async function configPage([tab]) {
+    if (CONFIG_TABS.some(([id]) => id === tab)) configTab = tab
+    const [data, lookup] = await Promise.all([api('GET', '/api/config'), discordLookup().catch(() => new Map())])
+    let controllers = []
+    const panels = new Map(CONFIG_TABS.map(([id]) => [id, h('div', { class: 'tab-panel' })]))
+    const tabLinks = new Map()
+    const saveBar = h('div', { class: 'save-bar' })
+
+    function showTab(id) {
+        configTab = id
+        history.replaceState(null, '', `#/config/${id}`)
+        for (const [key, panel] of panels) panel.hidden = key !== id
+        for (const [key, link] of tabLinks) link.classList.toggle('active', key === id)
+    }
+
+    function updateSaveBar() {
+        const dirty = controllers.filter((c) => c.dirty)
+        for (const [id, link] of tabLinks) {
+            const n = dirty.filter((c) => c.section.category === id).length
+            link.querySelector('.count').textContent = n ? ` •${n}` : ''
+        }
+        saveBar.classList.toggle('show', dirty.length > 0)
+        saveBar.replaceChildren(
+            h('span', {}, `${dirty.length} ${dirty.length === 1 ? 'secção alterada' : 'secções alteradas'}`, h('span', { class: 'muted small' }, ` (${dirty.map((c) => c.section.title).join(', ')})`)),
+            h('div', { class: 'row' },
+                h('button', { onclick: () => dirty.forEach((c) => c.discard()) }, 'Descartar'),
+                h('button', { class: 'primary', onclick: saveAll }, 'Guardar'),
+            ),
+        )
+    }
+
+    async function saveAll() {
+        const dirty = controllers.filter((c) => c.dirty)
+        const values = []
+        for (const c of dirty) {
+            try {
+                values.push([c, c.value()])
+            } catch (err) {
+                showTab(c.section.category)
+                return c.showError(err.message)
+            }
+        }
+        let sections = null
+        const needsRestart = []
+        for (const [c, value] of values) {
+            try {
+                sections = (await api('PUT', `/api/config/${c.section.key}`, { value })).sections
+                if (!c.section.live) needsRestart.push(c.section.title)
+            } catch (err) {
+                // sections saved before this one stay marked as changed; saving them again is harmless
+                showTab(c.section.category)
+                return c.showError(err.message)
+            }
+        }
+        render(sections)
+        toast(needsRestart.length ? `Guardado — reinicia o bot para aplicar: ${needsRestart.join(', ')}` : 'Guardado e aplicado')
+    }
+
+    function render(sections) {
+        const byKey = Object.fromEntries(sections.map((s) => [s.key, s]))
+        const ctx = {
+            lookup,
+            rankNames: (byKey.rankRequirements?.value ?? []).map((r) => r.name),
+            thematicXp: byKey.thematicXp?.value,
+            reload: render,
+        }
+        controllers = sections.map((section) => sectionEditor({ ...section, category: section.category ?? 'general', title: section.title ?? section.key }, ctx, updateSaveBar))
+        for (const [id, panel] of panels) {
+            if (id === 'env') continue
+            const list = controllers.filter((c) => c.section.category === id)
+            const scalars = list.filter((c) => c.el.classList.contains('scalar'))
+            const others = list.filter((c) => !c.el.classList.contains('scalar'))
+            panel.replaceChildren(
+                scalars.length ? h('div', { class: 'scalars' }, scalars.map((c) => c.el)) : '',
+                ...others.map((c) => c.el),
+            )
+        }
+        updateSaveBar()
+    }
+
+    const env = Object.entries(data.env)
+    panels.get('env').append(
         h('div', { class: 'card' },
             h('h2', {}, 'Variáveis de ambiente'),
             h('p', { class: 'muted small' }, 'Só de leitura: mudam-se no container (Unraid/docker-compose) e precisam de reiniciar. Segredos aparecem escondidos.'),
@@ -475,84 +958,30 @@ async function configPage() {
                 h('table', { class: 'env' }, h('tbody', {}, env.map(([k, v]) => h('tr', { style: 'cursor:default' }, h('td', {}, k), h('td', {}, v ?? h('span', { class: 'muted' }, '(não definida)')))))),
             ),
         ),
-    ])
-}
-
-function sectionCard(section, lookup, rerender) {
-    const pretty = (v) => JSON.stringify(v, null, 2)
-    const text = pretty(section.value)
-    const lines = text.split('\n').length
-    const textarea = h('textarea', { class: 'code', spellcheck: 'false', rows: Math.min(Math.max(lines, 1), 24) }, text)
-    const error = h('p', { class: 'error-text small', style: 'margin:4px 0 0' })
-    const pendingRestart = JSON.stringify(section.value) !== JSON.stringify(section.running)
-    const ids = [...collectIds(section.value)]
-    const idList = h('div', { class: 'ids' })
-
-    function renderIds(values) {
-        idList.replaceChildren(...[...values].map((id) => {
-            const found = lookup.get(id)
-            return found
-                ? h('div', { title: `${id} · ${found.kind}` }, h('span', { class: 'ok-text' }, '✓ '), h('code', { class: 'muted' }, id), ' ', found.name, h('span', { class: 'muted' }, ` (${found.kind})`))
-                : h('div', { title: id }, h('span', { class: 'error-text' }, '✗ '), h('code', {}, id), h('span', { class: 'error-text' }, ' não encontrado'))
-        }))
-    }
-    if (ids.length && lookup.size) {
-        renderIds(ids)
-        textarea.addEventListener('input', () => {
-            try {
-                renderIds(collectIds(JSON.parse(textarea.value)))
-            } catch {}
-        })
-    }
-
-    const save = async () => {
-        let value
-        try {
-            value = JSON.parse(textarea.value)
-        } catch (err) {
-            error.textContent = `JSON inválido: ${err.message}`
-            return
-        }
-        try {
-            const result = await api('PUT', `/api/config/${section.key}`, { value })
-            toast(section.live ? `"${section.key}" guardado e aplicado` : `"${section.key}" guardado — reinicia o bot para aplicar`)
-            rerender(result.sections)
-        } catch (err) {
-            error.textContent = err.message
-        }
-    }
-    const reset = async () => {
-        if (!confirm(`Repor "${section.key}" com o valor do config.js?`)) return
-        try {
-            const result = await api('DELETE', `/api/config/${section.key}`)
-            toast(`"${section.key}" reposto`)
-            rerender(result.sections)
-        } catch (err) {
-            error.textContent = err.message
-        }
-    }
-
-    return h('div', { class: 'card' },
-        h('div', { class: 'section-head' },
-            h('div', {},
-                h('h2', { style: 'margin-bottom:2px' }, h('code', {}, section.key)),
-                h('div', { class: 'muted small' }, section.description, section.key === 'color' ? ` · atual: #${Number(section.value).toString(16).padStart(6, '0')}` : ''),
-            ),
-            h('div', { class: 'row' },
-                section.saved !== null ? h('span', { class: 'badge accent' }, 'guardado na BD') : h('span', { class: 'badge' }, 'config.js'),
-                section.live ? h('span', { class: 'badge ok' }, 'aplica-se logo') : h('span', { class: 'badge' }, 'requer reinício'),
-                pendingRestart && h('span', { class: 'badge warn', title: 'O bot ainda está a usar o valor antigo' }, 'reinício pendente'),
-            ),
-        ),
-        textarea,
-        error,
-        idList,
-        h('div', { class: 'row', style: 'margin-top:10px' },
-            h('button', { class: 'primary', onclick: save }, 'Guardar'),
-            h('button', { onclick: () => { textarea.value = text; error.textContent = '' } }, 'Desfazer alterações'),
-            section.saved !== null && h('button', { onclick: reset }, 'Repor por omissão'),
-        ),
     )
+
+    layout('config', [
+        h('div', { class: 'row between' }, h('h1', {}, 'Configurações'), restartButton()),
+        h('p', { class: 'muted small', style: 'margin-top:-4px' },
+            'Guardado na base de dados (só para o bot em modo ', h('strong', {}, data.mode.toUpperCase()),
+            ') por cima do config.js. "Aplica-se logo" muda sem reiniciar; o resto precisa de reiniciar o bot.',
+        ),
+        h('div', { class: 'tabs' }, CONFIG_TABS.map(([id, label]) => {
+            const link = h('a', { href: `#/config/${id}`, onclick: (e) => (e.preventDefault(), showTab(id)) }, label, h('span', { class: 'count' }))
+            tabLinks.set(id, link)
+            return link
+        })),
+        [...panels.values()],
+        saveBar,
+    ])
+    render(data.sections)
+    showTab(configTab)
+
+    const warn = (e) => {
+        if (controllers.some((c) => c.dirty)) e.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    cleanup = () => window.removeEventListener('beforeunload', warn)
 }
 
 // ---- Statistics ----------------------------------------------------------------------------

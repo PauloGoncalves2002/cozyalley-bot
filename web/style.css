@@ -269,3 +269,8 @@ details.import-card[open] summary { margin-bottom: 8px; }
     .db { grid-template-columns: 1fr; }
     main { padding: 16px; }
 }
+
+/* Someone in the invite tree: who invited them, whose secondary account they are */
+.person-dialog { display: flex; flex-direction: column; gap: 14px; }
+.person-field { display: flex; flex-direction: column; gap: 6px; }
+.person-picker input { min-width: 0; }

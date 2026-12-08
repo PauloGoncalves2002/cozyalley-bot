@@ -4,6 +4,7 @@ const xpStore = require('../../lib/xpStore')
 const { prefix } = require('../../config')
 const { SERVER_OWNER_ID } = require('../../lib/xpRules')
 const names = require('../../lib/names')
+const { wouldLoop, setInviter } = require('../../lib/links')
 
 // Sets or clears who invited a member (users.invitedById), for when the invite tracking got it
 // wrong or couldn't tell. The inviter gets AffiliateXp for the member (see lib/xp.js).
@@ -14,21 +15,9 @@ const tag = (message, id) => message.guild.members.cache.get(id)?.user.tag ?? id
 // in replies: a mention for members, the name for people who left (lib/names.js)
 const show = (message, id) => names.whoOne(message.client, id)
 const isId = (value) => /^\d{17,20}$/.test(value ?? '')
-const MAX_CHAIN = 100
-
-/** True when `memberId` is somewhere up the invite chain of `inviterId` (setting it would make a loop). */
-async function wouldLoop(memberId, inviterId) {
-    let current = inviterId
-    for (let i = 0; i < MAX_CHAIN && current; i++) {
-        if (current === memberId) return true
-        current = (await User.findOne({ discordId: current }, { invitedById: 1 }).lean())?.invitedById
-        if (!isId(current)) return false
-    }
-    return false
-}
 
 module.exports = {
-    wouldLoop, // exported for tests
+    wouldLoop, // exported for tests (lives in lib/links.js)
     description: 'Shows, sets or clears who invited a member',
     usage: '<@member> [@inviter | remove]',
     aliases: ['setinviter', 'inviter'],
@@ -65,23 +54,20 @@ module.exports = {
         }
 
         if (args[1].toLowerCase() === 'remove') {
-            const { modifiedCount } = await User.updateOne({ discordId: memberId, invitedById: { $nin: [null, ''] } }, { $unset: { invitedById: 1 } })
-            xpStore.invalidate()
-            if (!modifiedCount) return message.reply({ content: `${await show(message, memberId)} has no inviter saved.`, allowedMentions: { parse: [] } })
+            const result = await setInviter(memberId, null)
+            if (!result.ok) return message.reply({ content: `${await show(message, memberId)} has no inviter saved.`, allowedMentions: { parse: [] } })
             console.log(`Invites: ${message.author.tag} cleared who invited ${tag(message, memberId)}`)
             return message.reply({ content: `${await show(message, memberId)} no longer has an inviter.`, allowedMentions: { parse: [] } })
         }
 
         const inviterId = idFrom(args[1])
         if (!inviterId) return message.reply('Please mention who invited them, or write `remove`.')
-        if (inviterId === memberId) return message.reply("A member can't have invited themselves.")
-        if (await wouldLoop(memberId, inviterId)) {
+        const result = await setInviter(memberId, inviterId)
+        if (result.error === 'self') return message.reply("A member can't have invited themselves.")
+        if (result.error === 'loop') {
             return message.reply({ content: `${await show(message, inviterId)} was (directly or through others) invited by ${await show(message, memberId)}, so that would make a loop.`, allowedMentions: { parse: [] } })
         }
-
-        const before = (await User.findOne({ discordId: memberId }, { invitedById: 1 }).lean())?.invitedById
-        await User.updateOne({ discordId: memberId }, { $set: { invitedById: inviterId } }, { upsert: true })
-        xpStore.invalidate()
+        const before = result.before
         const was = isId(before) ? ` (was ${tag(message, before)})` : ''
         console.log(`Invites: ${message.author.tag} set ${tag(message, inviterId)} as the inviter of ${tag(message, memberId)}${was}`)
         const wasShown = isId(before) ? ` (was ${await show(message, before)})` : ''

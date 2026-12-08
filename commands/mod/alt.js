@@ -1,8 +1,8 @@
 const { PermissionFlagsBits } = require('discord.js')
 const User = require('../../models/user-schema')
-const xpStore = require('../../lib/xpStore')
 const { prefix } = require('../../config')
 const names = require('../../lib/names')
+const { setMain } = require('../../lib/links')
 
 // Links a secondary account to a member's main account: all of the secondary account's XP
 // counts for the main one (OtherAccountsXp), and it doesn't count for call group bonuses.
@@ -38,24 +38,18 @@ module.exports = {
         }
 
         if (args[1]?.toLowerCase() === 'remove') {
-            const { modifiedCount } = await User.updateOne({ discordId: altId, accFrom: { $nin: [null, ''] } }, { $unset: { accFrom: 1 } })
-            xpStore.invalidate()
-            if (!modifiedCount) return reply(message, `${await show(message, altId)} isn't linked to any account.`)
+            const result = await setMain(altId, null)
+            if (!result.ok) return reply(message, `${await show(message, altId)} isn't linked to any account.`)
             console.log(`Alt: ${message.author.tag} unlinked ${tag(message, altId)}`)
             return reply(message, `${await show(message, altId)} is no longer a secondary account.`)
         }
 
         const mainId = idFrom(args[1])
         if (!mainId) return message.reply(`Please mention the main account, or write \`remove\`.`)
-        if (mainId === altId) return message.reply("An account can't be its own secondary account.")
-
-        // Only one level: a main account can't be a secondary account, and the other way round
-        const [main, altsOfAlt] = await Promise.all([User.findOne({ discordId: mainId }).lean(), User.exists({ accFrom: altId })])
-        if (main?.accFrom) return reply(message, `${await show(message, mainId)} is itself a secondary account of ${await show(message, main.accFrom)}.`)
-        if (altsOfAlt) return reply(message, `${await show(message, altId)} has secondary accounts of its own, so it can't be one.`)
-
-        await User.updateOne({ discordId: altId }, { $set: { accFrom: mainId } }, { upsert: true })
-        xpStore.invalidate()
+        const result = await setMain(altId, mainId)
+        if (result.error === 'self') return message.reply("An account can't be its own secondary account.")
+        if (result.error === 'mainIsAlt') return reply(message, `${await show(message, mainId)} is itself a secondary account of ${await show(message, result.other)}.`)
+        if (result.error === 'altHasAlts') return reply(message, `${await show(message, altId)} has secondary accounts of its own, so it can't be one.`)
         console.log(`Alt: ${message.author.tag} linked ${tag(message, altId)} as a secondary account of ${tag(message, mainId)}`)
         return reply(message, `${await show(message, altId)} is now a secondary account of ${await show(message, mainId)}: its XP counts for the main account.`)
     },

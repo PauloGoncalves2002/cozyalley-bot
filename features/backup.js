@@ -4,6 +4,7 @@ const mongoose = require('mongoose')
 const config = require('../config')
 const backup = require('../lib/backup')
 const { version } = require('../lib/version')
+const { logError } = require('../lib/utils')
 
 // Automatic database backup (see lib/backup.js). Checked every hour: when the newest automatic
 // backup is older than config.backup.intervalHours (7 days by default, editable in the web panel)
@@ -22,10 +23,10 @@ async function sendToDiscord(client, meta) {
     const channelId = process.env.BACKUP_CHANNEL?.trim()
     if (!channelId) return
     if (meta.size > DISCORD_MAX_BYTES) {
-        return console.warn(`Backup: ${meta.name} is ${(meta.size / 1024 / 1024).toFixed(1)} MB, too big to post on Discord (max 10 MB) - only kept on disk`)
+        return console.error(`Backup: ${meta.name} is ${(meta.size / 1024 / 1024).toFixed(1)} MB, too big to post on Discord (max 10 MB) - only kept on disk`)
     }
-    const channel = await client.channels.fetch(channelId).catch(() => null)
-    if (!channel?.isTextBased()) return console.warn(`Backup: BACKUP_CHANNEL ${channelId} not found or not a text channel`)
+    const channel = await client.channels.fetch(channelId).catch(logError(`Backup: couldn't fetch BACKUP_CHANNEL ${channelId}`, { ignoreGone: true }))
+    if (!channel?.isTextBased()) return console.error(`Backup: BACKUP_CHANNEL ${channelId} not found or not a text channel`)
     await channel.send({
         content: `🗄️ Backup \`${meta.name}\` · ${meta.documents} documents in ${meta.collections.length} collections`,
         files: [new AttachmentBuilder(fs.createReadStream(backup.fileOf(meta.name)), { name: meta.name })],
@@ -47,7 +48,7 @@ module.exports = (client) => {
     const dir = backup.backupDir()
     console.log(`Backup: automatic backups every ${config.backup.intervalHours} h in ${dir} (keeping the last ${backup.keepAuto()})${process.env.BACKUP_CHANNEL ? ', copies posted on Discord' : ''}`)
     if (!backup.isPersistent(dir)) {
-        console.warn(`Backup: ${dir} is not on a Docker volume - backups are lost whenever the container is recreated (e.g. on every update). Mount a volume there (see README).`)
+        console.error(`Backup: ${dir} is not on a Docker volume - backups are lost whenever the container is recreated (e.g. on every update). Mount a volume there (see README).`)
     }
     const run = () => runIfDue(client).catch((err) => console.error('Backup: automatic backup failed, retrying within the hour:', err))
     client.once(Events.ClientReady, () => {

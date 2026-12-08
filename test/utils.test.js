@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { numberWithSpaces, msToTime, getAge, getMember, memberColor } = require('../lib/utils')
+const { numberWithSpaces, msToTime, getAge, getMember, memberColor, logError } = require('../lib/utils')
 
 test('numberWithSpaces groups thousands and rounds', () => {
     assert.equal(numberWithSpaces(1234567.6), '1 234 568')
@@ -52,4 +52,13 @@ test('getMember finds by mention, ID or name; the author when empty, null when n
 test('memberColor falls back to white', () => {
     assert.equal(memberColor({ displayHexColor: '#000000' }), '#ffffff')
     assert.equal(memberColor({ displayHexColor: '#ff00aa' }), '#ff00aa')
+})
+
+test('logError logs and returns null; with ignoreGone it skips "already gone" errors', (t) => {
+    const logged = []
+    t.mock.method(console, 'error', (...args) => logged.push(args))
+    assert.equal(logError('doing x')(new Error('boom')), null)
+    assert.equal(logError('doing y', { ignoreGone: true })(Object.assign(new Error('Unknown Message'), { code: 10008 })), null)
+    assert.equal(logError('doing z', { ignoreGone: true })(Object.assign(new Error('Missing Access'), { code: 50001 })), null)
+    assert.deepEqual(logged.map((args) => args[0]), ['doing x:', 'doing z:'])
 })

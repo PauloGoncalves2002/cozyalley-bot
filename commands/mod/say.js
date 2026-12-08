@@ -1,5 +1,5 @@
 const { PermissionFlagsBits } = require('discord.js')
-const { replyTemp } = require('../../lib/utils')
+const { replyTemp, logError } = require('../../lib/utils')
 
 module.exports = {
     description: 'Says something as the bot',
@@ -9,6 +9,6 @@ module.exports = {
     run: async ({ message, text }) => {
         if (!text) return replyTemp(message, 'Nothing to say?')
         await message.channel.send(text)
-        return message.delete().catch(() => {})
+        return message.delete().catch(logError("say: couldn't delete the command", { ignoreGone: true }))
     },
 }

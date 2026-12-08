@@ -1003,7 +1003,15 @@ async function statsPage([tab]) {
 }
 
 /** Builds the invite forest: roots are members with no known inviter (or in a loop). */
-function buildInviteTree(nodes) {
+/**
+ * The invite forest for one view: "normal" is how the XP counts (main accounts only, a
+ * secondary account's invites count for its main, nobody's invitees under the server owner);
+ * "real" is who was saved as each account's inviter, secondary accounts included.
+ */
+function buildInviteTree(list, mode) {
+    const nodes = mode === 'real'
+        ? list.map((n) => ({ ...n, invitedBy: n.realInviter }))
+        : list.filter((n) => !n.alt).map((n) => ({ ...n, invitedBy: n.xpInviter }))
     const byId = new Map(nodes.map((n) => [n.id, { ...n, children: [] }]))
     for (const node of byId.values()) {
         const parent = node.invitedBy && byId.get(node.invitedBy)
@@ -1030,15 +1038,32 @@ function buildInviteTree(nodes) {
     return { roots, byId }
 }
 
+let inviteMode = 'normal'
+
 async function invitesStats(container) {
     container.replaceChildren(h('p', { class: 'muted' }, 'A carregar…'))
     const data = await api('GET', '/api/stats/invites')
-    const { roots, byId } = buildInviteTree(data.nodes)
+    const draw = () => drawInvites(container, data, inviteMode, (mode) => {
+        inviteMode = mode
+        draw()
+    })
+    draw()
+}
+
+function drawInvites(container, data, mode, setMode) {
+    const real = mode === 'real'
+    const { roots: allRoots, byId } = buildInviteTree(data.nodes, mode)
+    // Real view: whoever has no inviter saved is listed apart; the trees are those with invitees
+    const noInviter = real ? [...byId.values()].filter((n) => !n.invitedBy && !n.missing) : []
+    const roots = real ? allRoots.filter((r) => r.children.length || r.loop) : allRoots
+    // Normal view: each main account's secondary accounts, shown on its card
+    const altsOf = new Map()
+    for (const n of data.nodes) if (n.alt && n.altOf) altsOf.set(n.altOf, [...(altsOf.get(n.altOf) ?? []), n.id])
     const members = data.members
     const nameOf = (id) => members[id]?.name ?? members[id]?.username ?? id
 
     const all = [...byId.values()]
-    const inviters = all.filter((n) => n.children.length).sort((a, b) => b.children.length - a.children.length || b.total - a.total)
+    const inviters = all.filter((n) => n.children.length && !(n.id === data.owner && !real)).sort((a, b) => b.children.length - a.children.length || b.total - a.total)
     const stat = (label, value, extra) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), extra)
 
     const search = h('input', { class: 'grow', placeholder: 'Procurar membro (nome ou ID)…' })
@@ -1064,6 +1089,10 @@ async function invitesStats(container) {
                 node.altOf ? `secundária de ${nameOf(node.altOf)}` : 'secundária'),
             !node.rank && h('span', { class: 'badge warn', title: 'Não acabou o questionário: não conta para o XP de afiliado' }, 'sem questionário'),
             node.loop && h('span', { class: 'badge error', title: 'Faz parte de um loop de convites' }, 'loop'),
+            !real && altsOf.has(node.id) && h('span', { class: 'badge', title: `Contas secundárias (os convites delas contam aqui): ${altsOf.get(node.id).map(nameOf).join(', ')}` },
+                `+${altsOf.get(node.id).length} secundária${altsOf.get(node.id).length === 1 ? '' : 's'}`),
+            real && !node.invitedBy && !node.missing && h('span', { class: 'badge warn', title: node.inviterUnknown ? 'O bot não conseguiu saber quem convidou' : 'Sem convidante guardado' }, node.inviterUnknown ? 'convidante desconhecido' : 'sem convidante'),
+            node.id === data.owner && !real && h('span', { class: 'badge accent', title: 'Conta como convidante de quem não tem nenhum' }, 'dono'),
         ]
     }
 
@@ -1076,7 +1105,7 @@ async function invitesStats(container) {
             h('div', { class: 'org-flags' }, flags(node)),
             node.children.length > 0 && h('div', { class: 'org-stats' },
                 h('span', { title: 'Convidados diretos' }, h('strong', {}, node.children.length), 'convidou'),
-                h('span', { title: 'Convidados que contam para o XP de afiliado' }, h('strong', {}, node.counted), 'p/ XP'),
+                !real && h('span', { title: 'Convidados que contam para o XP de afiliado' }, h('strong', {}, node.counted), 'p/ XP'),
                 node.total > node.children.length && h('span', { title: 'Todos os que estão por baixo na árvore' }, h('strong', {}, node.total), 'no ramo'),
             ),
         )
@@ -1139,7 +1168,7 @@ async function invitesStats(container) {
                 for (let up = n; up?.invitedBy && !keep.has(up.invitedBy); up = byId.get(up.invitedBy)) keep.add(up.invitedBy)
             }
         }
-        const shown = keep ? roots.filter((r) => keep.has(r.id)) : roots
+        const shown = keep ? allRoots.filter((r) => keep.has(r.id)) : roots
         // Trees with someone below them, big ones first; then the lone inviters' small trees
         tree.replaceChildren(
             ...(shown.length
@@ -1206,16 +1235,26 @@ async function invitesStats(container) {
     })
 
     container.replaceChildren(
+        h('div', { class: 'row between', style: 'margin-bottom:12px' },
+            h('div', { class: 'segmented', role: 'group' },
+                [['normal', 'Normal'], ['real', 'Real']].map(([key, label]) => h('button', { class: key === mode ? 'active' : null, 'aria-pressed': String(key === mode), onclick: () => key !== mode && setMode(key) }, label))),
+            h('span', { class: 'muted small', style: 'flex:1;min-width:240px' }, real
+                ? 'Real: o convidante guardado de cada conta, com as contas secundárias. Quem não tem convidante aparece à parte.'
+                : 'Normal: como o XP conta. Só contas principais; os convites de uma conta secundária contam para a principal, e quem não tem convidante conta como convidado pelo dono do servidor.'),
+        ),
         h('div', { class: 'stats' },
-            stat('Membros com convidante', fmtNumber(all.filter((n) => n.invitedBy).length)),
-            stat('Quem convidou alguém', fmtNumber(inviters.length)),
-            stat('Maior árvore', roots[0] ? fmtNumber(roots[0].total) : '0', roots[0] && h('div', { class: 'muted small' }, nameOf(roots[0].id))),
-            stat('Convidante desconhecido', fmtNumber(data.unknown), h('div', { class: 'muted small' }, `+${fmtNumber(data.noInviter)} sem convidante (contam como convidados pelo dono do servidor)`)),
+            real
+                ? stat('Contas com convidante', fmtNumber(all.filter((n) => n.invitedBy).length), h('div', { class: 'muted small' }, 'contas secundárias incluídas'))
+                : stat('Contas principais', fmtNumber(all.filter((n) => !n.missing).length)),
+            stat('Quem convidou alguém', fmtNumber(inviters.filter((n) => !(n.id === data.owner && !real)).length)),
+            real
+                ? stat('Sem convidante', fmtNumber(noInviter.length), h('div', { class: 'muted small' }, `${fmtNumber(data.unknown)} com convidante desconhecido`))
+                : stat('Contam como convidados pelo dono', fmtNumber(byId.get(data.owner)?.children.filter((c) => !c.realInviter).length ?? 0), h('div', { class: 'muted small' }, 'não têm convidante guardado')),
         ),
         inviters.length > 0 && h('div', { class: 'card' },
             h('h2', {}, 'Quem mais convidou'),
             h('div', { class: 'table-wrap' }, h('table', {},
-                h('thead', {}, h('tr', {}, ['#', 'Membro', 'Convidados', 'Contam p/ XP', 'Na árvore'].map((c) => h('th', {}, c)))),
+                h('thead', {}, h('tr', {}, ['#', 'Membro', 'Convidados', ...(real ? [] : ['Contam p/ XP']), 'No ramo'].map((c) => h('th', { class: c === 'Membro' ? null : 'num' }, c)))),
                 h('tbody', {}, inviters.slice(0, 10).map((n, i) => h('tr', {
                     onclick: () => {
                         search.value = n.id
@@ -1228,7 +1267,7 @@ async function invitesStats(container) {
                 h('td', { class: 'num' }, i + 1),
                 h('td', {}, memberCell(n.id, members)),
                 h('td', { class: 'num' }, fmtNumber(n.children.length)),
-                h('td', { class: 'num' }, fmtNumber(n.counted)),
+                !real && h('td', { class: 'num' }, fmtNumber(n.counted)),
                 h('td', { class: 'num' }, fmtNumber(n.total)))))),
             ),
         ),
@@ -1247,8 +1286,24 @@ async function invitesStats(container) {
                     ),
                 ),
             ),
-            h('p', { class: 'muted small' }, 'De cima para baixo: cada membro por baixo de quem o convidou. Clica num membro para ver só o ramo dele; arrasta o fundo para mexer, Ctrl + roda para zoom. Só contam para o XP de afiliado os convidados que acabaram o questionário e não são contas secundárias. Para corrigir um convidante usa ', h('code', {}, '!invitedby'), '.'),
+            h('p', { class: 'muted small' }, 'De cima para baixo: cada membro por baixo de quem o convidou. Clica num membro para ver só o ramo dele; arrasta o fundo para mexer, Ctrl + roda para zoom. ',
+                real ? '' : 'Só contam para o XP de afiliado os convidados que acabaram o questionário. ', 'Para corrigir um convidante usa ', h('code', {}, '!invitedby'), '.'),
             viewport,
+        ),
+        real && noInviter.length > 0 && h('div', { class: 'card' },
+            h('h2', {}, `Sem convidante (${fmtNumber(noInviter.length)})`),
+            h('p', { class: 'muted small' }, 'Contas sem convidante guardado. As que convidaram alguém também aparecem na árvore. Corrige-se com ', h('code', {}, '!invitedby'), '.'),
+            h('div', { class: 'org-chips' }, noInviter.sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id))).map((n) => {
+                const el = chip(n, false)
+                el.addEventListener('click', () => {
+                    search.value = n.id
+                    toggled.clear()
+                    render()
+                    viewport.scrollIntoView({ behavior: 'smooth' })
+                })
+                if (n.inviterUnknown) el.title += ' · convidante desconhecido'
+                return el
+            })),
         ),
     )
     render()

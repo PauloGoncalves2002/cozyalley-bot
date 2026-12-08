@@ -203,7 +203,10 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   ativos, mensagens e horas em chamada; o valor real continua no hover). Por baixo, **Atividade por membro**: uma linha por membro (dias ativos,
   mensagens ou horas em chamada por período), todos a cinzento e até 8 escolhidos a cores
   (por omissão os 5 mais ativos; adicionam-se pelo nome).
-  **Árvore de convites**: desenhada de cima para baixo, com um cartão por membro (avatar,
+  **Árvore de convites**, em dois modos: **Normal** (como o XP conta: só contas principais, os
+  convites das secundárias contam para a principal e quem não tem convidante fica por baixo
+  do dono do servidor) e **Real** (o convidante guardado de cada conta, com as secundárias, e
+  quem não tem convidante numa lista à parte). Desenhada de cima para baixo, com um cartão por membro (avatar,
   rank, quem saiu, se é conta secundária e de quem, se não acabou o questionário, quantos
   convidou e quantos contam para o XP de afiliado). Os convidados que não convidaram ninguém
   ficam num bloco compacto por baixo de quem os convidou. Dá para abrir/fechar ramos, fazer

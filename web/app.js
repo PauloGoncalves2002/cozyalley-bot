@@ -1157,9 +1157,13 @@ const TIMELINE_SERIES = [
     { key: 'active', label: 'Membros ativos', hint: 'Contas principais com mensagens, chamadas ou !daily no período (as secundárias contam como a principal)', kind: 'area', height: 170 },
     { key: 'messages', label: 'Mensagens', kind: 'area', height: 110 },
     { key: 'callHours', label: 'Horas em chamada', kind: 'area', height: 110, unit: ' h' },
+    { key: 'inServer', label: 'Membros no servidor', hint: 'Contas principais no servidor no fim do período, pelo log de entradas e saídas', kind: 'area', height: 110 },
     { key: 'joins', label: 'Novos membros', hint: 'Primeira entrada no servidor (só contas principais)', kind: 'bar', height: 110 },
-    { key: 'members', label: 'Total de membros', hint: 'Soma das entradas; quem saiu continua a contar', kind: 'line', height: 110 },
+    { key: 'leaves', label: 'Saídas', hint: 'Contas principais que saíram, pelo log de entradas e saídas', kind: 'bar', height: 110 },
+    { key: 'members', label: 'Entradas acumuladas', hint: 'Soma das primeiras entradas; quem saiu continua a contar', kind: 'line', height: 110 },
 ]
+/** The charts with any data in these periods (e.g. no "Saídas" before the history import). */
+const shownSeries = (buckets) => TIMELINE_SERIES.filter((s) => buckets.some((b) => b[s.key] != null))
 const TIMELINE_BUCKETS = [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']]
 const TIMELINE_RANGES = [['all', 'Tudo'], ['730', '2 anos'], ['365', '1 ano'], ['90', '90 dias']]
 const timelineState = { bucket: 'week', range: 'all', table: false, metric: 'active', picked: null }
@@ -1297,8 +1301,8 @@ function timelineChart(series, buckets, width, x, hover, ticks, markers, showAxi
 const MEMBER_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
 const MEMBER_METRICS = [
     ['active', 'Dias ativos', 1, 'activeFrom'],
-    ['messages', 'Mensagens', 2, 'detailedFrom'],
-    ['callHours', 'Horas em chamada', 3, 'detailedFrom'],
+    ['messages', 'Mensagens', 2, 'messagesFrom'],
+    ['callHours', 'Horas em chamada', 3, 'callsFrom'],
 ]
 
 function memberChart(data, buckets, geo, state, onChange) {
@@ -1430,12 +1434,46 @@ function memberChart(data, buckets, geo, state, onChange) {
     )
 }
 
+/** The history import from Discord: what it is, where it is, and the button. */
+function historyImportCard(st, onStart) {
+    const p = st.progress
+    let state
+    if (st.running) {
+        state = h('span', {}, h('span', { class: 'badge accent' }, 'a importar'), ' ',
+            `canal ${p?.done ?? 0}/${p?.total || '?'}${p?.channel ? ` (#${p.channel})` : ''} · ${fmtNumber(p?.messages ?? 0)} mensagens lidas`,
+            p?.oldest ? ` · a ler ${fmtPeriod(p.oldest, 'day')}` : '')
+    } else if (st.finishedAt) {
+        state = h('span', {}, h('span', { class: 'badge ok' }, 'importado'), ` em ${fmtDate(st.finishedAt)} · ${fmtNumber(st.messages)} mensagens de membros`,
+            st.failed?.length ? h('span', { class: 'error-text' }, ` · sem acesso a: ${st.failed.join(', ')}`) : '')
+    } else if (st.startedAt) {
+        state = h('span', {}, h('span', { class: 'badge warn' }, 'interrompido'), ` · ${st.channelsDone} canais lidos; continua onde parou`)
+    } else state = h('span', { class: 'badge' }, 'por importar')
+    if (st.finishedAt && !st.running) {
+        return h('details', { class: 'card small import-card' },
+            h('summary', {}, 'Histórico do Discord: ', state),
+            h('p', { class: 'muted' }, 'Mensagens de todos os canais, horas em chamada pelo log de chamadas e entradas/saídas pelo log de entradas e saídas, de antes do registo de eventos do XP. Não mexe no XP nem nos ranks.'),
+            h('button', { onclick: onStart, title: 'O que já foi lido não muda: só lê canais e threads que ainda não tinham sido lidos' }, 'Procurar canais novos'),
+        )
+    }
+    return h('div', { class: 'card import-card' },
+        h('div', { class: 'row between' },
+            h('div', {},
+                h('strong', {}, 'Histórico do Discord'),
+                h('div', { class: 'muted small' }, 'Lê as mensagens de todos os canais, o log de chamadas e o log de entradas e saídas para preencher o passado (antes do registo de eventos do XP). Não mexe no XP nem nos ranks. Pode demorar bastante; se o bot reiniciar, continua onde parou.'),
+                h('div', { class: 'small', style: 'margin-top:6px' }, state, st.error ? h('span', { class: 'error-text' }, ` · erro: ${st.error}`) : ''),
+            ),
+            !st.running && h('button', { class: 'primary', onclick: onStart }, st.startedAt ? 'Continuar importação' : 'Importar histórico'),
+        ),
+    )
+}
+
 async function timelineStats(container) {
     let data = null
     let lastWidth = 0
     const controls = h('div', { class: 'row tl-controls' })
     const body = h('div', { class: 'tl-body' })
-    container.replaceChildren(controls, body)
+    const importBox = h('div')
+    container.replaceChildren(importBox, controls, body)
 
     function segmented(options, current, onPick) {
         return h('div', { class: 'segmented', role: 'group' }, options.map(([value, label]) =>
@@ -1469,10 +1507,10 @@ async function timelineStats(container) {
     function renderTable(buckets) {
         return h('div', { class: 'table-wrap', style: 'max-height:70vh' },
             h('table', {},
-                h('thead', {}, h('tr', {}, h('th', {}, 'Período'), TIMELINE_SERIES.map((s) => h('th', { class: 'num' }, s.label)))),
+                h('thead', {}, h('tr', {}, h('th', {}, 'Período'), shownSeries(buckets).map((s) => h('th', { class: 'num' }, s.label)))),
                 h('tbody', {}, [...buckets].reverse().map((b) => h('tr', { style: 'cursor:default' },
                     h('td', {}, fmtPeriod(b.t, data.bucket)),
-                    TIMELINE_SERIES.map((s) => h('td', { class: 'num' }, b[s.key] == null ? h('span', { class: 'muted' }, '—') : fmtNumber(b[s.key]))),
+                    shownSeries(buckets).map((s) => h('td', { class: 'num' }, b[s.key] == null ? h('span', { class: 'muted' }, '—') : fmtNumber(b[s.key]))),
                 ))),
             ),
         )
@@ -1482,10 +1520,12 @@ async function timelineStats(container) {
         if (!data) return
         const buckets = visibleBuckets()
         if (!buckets.length) return body.replaceChildren(h('p', { class: 'muted' }, 'Sem dados.'))
+        const since = (label, t) => t != null && `${label} desde ${fmtPeriod(t, 'day')}`
         const notes = h('p', { class: 'muted small' },
             data.serverStart ? `Servidor criado em ${fmtPeriod(data.serverStart, 'day')}. ` : '',
-            data.activeFrom ? `Membros ativos desde ${fmtPeriod(data.activeFrom, 'day')}` : 'Ainda não há dados de atividade',
-            data.detailedFrom ? `; mensagens e chamadas desde ${fmtPeriod(data.detailedFrom, 'day')} (início do registo de eventos, linha tracejada).` : '.',
+            [since('Membros ativos', data.activeFrom), since('mensagens', data.messagesFrom), since('chamadas', data.callsFrom), since('entradas e saídas', data.membersFrom)].filter(Boolean).join(', ') || 'Ainda não há dados de atividade',
+            '. ',
+            data.detailedFrom ? `A linha tracejada é o início do registo de eventos do XP (${fmtPeriod(data.detailedFrom, 'day')}); antes disso os dados vêm do histórico do Discord.` : '',
         )
         if (timelineState.table) return body.replaceChildren(notes, renderTable(buckets))
 
@@ -1501,7 +1541,8 @@ async function timelineStats(container) {
 
         const listeners = new Set()
         const hover = { add: (fn) => listeners.add(fn) }
-        const charts = TIMELINE_SERIES.map((s, k) => timelineChart(s, buckets, width, x, hover, ticks, markers, k === TIMELINE_SERIES.length - 1))
+        const series = shownSeries(buckets)
+        const charts = series.map((s, k) => timelineChart(s, buckets, width, x, hover, ticks, markers, k === series.length - 1))
         const tip = h('div', { class: 'tl-tip', hidden: true })
         const stack = h('div', { class: 'tl-stack' }, charts, tip)
 
@@ -1511,7 +1552,7 @@ async function timelineStats(container) {
             const b = buckets[i]
             tip.replaceChildren(
                 h('div', { class: 'tl-tip-title' }, fmtPeriod(b.t, data.bucket), i === n - 1 && h('span', { class: 'muted' }, ' (em curso)')),
-                ...TIMELINE_SERIES.map((s) => h('div', { class: 'tl-tip-row' }, h('span', { class: 'muted' }, s.label), h('strong', {}, b[s.key] == null ? 'sem dados' : `${fmtNumber(b[s.key])}${s.unit ?? ''}`))),
+                ...series.map((s) => h('div', { class: 'tl-tip-row' }, h('span', { class: 'muted' }, s.label), h('strong', {}, b[s.key] == null ? 'sem dados' : `${fmtNumber(b[s.key])}${s.unit ?? ''}`))),
             )
             tip.hidden = false
             const px = x(i)
@@ -1541,7 +1582,31 @@ async function timelineStats(container) {
         if (Math.abs(w - lastWidth) > 4 && data && !timelineState.table) (lastWidth = w), render()
     })
     observer.observe(body)
-    cleanup = () => observer.disconnect()
+    let poll = null
+    async function refreshImport(reloadWhenDone = false) {
+        let st
+        try {
+            st = await api('GET', '/api/stats/history')
+        } catch {
+            return
+        }
+        clearTimeout(poll)
+        importBox.replaceChildren(historyImportCard(st, async () => {
+            try {
+                await api('POST', '/api/stats/history/import')
+                refreshImport(true)
+            } catch (err) {
+                toast(err.message, 'error')
+            }
+        }))
+        if (st.running) poll = setTimeout(() => refreshImport(true), 3000)
+        else if (reloadWhenDone) load()
+    }
+    refreshImport()
+    cleanup = () => {
+        observer.disconnect()
+        clearTimeout(poll)
+    }
     await load()
 }
 

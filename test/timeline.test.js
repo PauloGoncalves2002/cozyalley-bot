@@ -58,3 +58,35 @@ test('activity before the event log comes from the snapshots', () => {
     assert.equal(on('2024-01-09').messages, null)
     assert.equal(on('2024-02-02').messages, 0)
 })
+
+test('imported history fills messages, calls and members before the event log', () => {
+    const users = [{ discordId: MAIN, firstJoin: d('2021-01-05') }, { discordId: ALT, accFrom: MAIN }, { discordId: OTHER, firstJoin: d('2021-01-06') }]
+    const history = {
+        complete: true,
+        messagesFrom: d('2021-01-01').getTime(),
+        callsFrom: d('2021-02-01').getTime(),
+        membersFrom: d('2021-01-01').getTime(),
+        activity: [
+            { u: ALT, day: d('2021-01-10'), messages: 4 },
+            { u: MAIN, day: d('2021-01-11'), messages: 1 },
+            { u: OTHER, day: d('2021-02-03'), callMs: 3_600_000 },
+            { u: OTHER, day: d('2021-03-02'), messages: 99 }, // after the event log started: xpDaily has it
+        ],
+        members: [
+            { u: MAIN, at: d('2021-01-05'), kind: 'join' },
+            { u: ALT, at: d('2021-01-05'), kind: 'join' }, // secondary account: not a person
+            { u: OTHER, at: d('2021-01-06'), kind: 'join' },
+            { u: OTHER, at: d('2021-02-10'), kind: 'leave' },
+        ],
+    }
+    const t = buildTimeline({ users, history, logStart: d('2021-03-01'), now: d('2021-03-15').getTime(), bucket: 'month' })
+    const [jan, feb, mar] = t.buckets
+    assert.equal(jan.messages, 5)
+    assert.equal(jan.active, 1)
+    assert.equal(jan.callHours, null) // the call log starts in February
+    assert.equal(feb.callHours, 1)
+    assert.equal(mar.messages, 0)
+    assert.deepEqual([jan.inServer, feb.inServer, mar.inServer], [2, 1, 1])
+    assert.deepEqual([jan.leaves, feb.leaves], [0, 1])
+    assert.deepEqual(t.members.find((m) => m.id === MAIN).points, [[0, 2, 5, 0]])
+})

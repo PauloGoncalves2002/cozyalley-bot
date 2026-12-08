@@ -188,7 +188,9 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
 - **Base de dados** – todas as coleções do MongoDB: procurar por nome/ID de
   membro do Discord ou com filtro JSON, editar, criar e apagar documentos
   (em JSON; datas como `{"$date": "..."}`). Os `discordId` aparecem com o nome
-  do membro.
+  do membro. Em todo o painel, quem já saiu do servidor aparece com o nome que o Discord
+  ainda tem para a conta (guardado na coleção `discordUsers` e atualizado a cada semana); se a
+  conta foi apagada, com o último `user#tag` do log de entradas e saídas, ou "Conta apagada".
 - **Estatísticas** – **Timeline**: gráficos ao longo do tempo, desde a criação do servidor até
   hoje, por dia, semana ou mês: membros ativos, mensagens, horas em chamada, novos membros e
   total de membros. As contas secundárias contam como a conta principal. Mensagens e chamadas

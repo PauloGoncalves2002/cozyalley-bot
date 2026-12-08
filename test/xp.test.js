@@ -53,7 +53,33 @@ test('affiliate XP: 1000 per invited member plus 10% of their XP; secondary acco
     const result = await xp.getXp('a')
     assert.equal(result.affiliateXp, 1000 + b * 0.1)
     assert.equal(result.otherAccsXp, 400)
+    assert.equal(result.chatXp, 400) // the secondary account's chat XP counts as chat XP
     assert.equal(result.totalXp, 1000 + b * 0.1 + 400)
+})
+
+test("secondary accounts' XP counts for the main account category by category", async (t) => {
+    const db = useData({
+        userXps: { a: { mainChatXp: 100, callXp: 10 }, alt: { mainChatXp: 40, callXp: 300, dailyXp: 100 }, inv: { callXp: 50 } },
+        awards: { alt: [{ xp: 20 }] },
+        warns: { alt: [{ xp: 5 }] },
+        users: [
+            { discordId: 'alt', accFrom: 'a' },
+            { discordId: 'inv', invitedById: 'alt', rank: 1 },
+        ],
+    })
+    t.after(db.restore)
+    const result = await xp.getXp('a')
+    const affiliate = 1000 + 50 * 0.1
+    assert.deepEqual(result, {
+        chatXp: 140,
+        callXp: 310,
+        dailyXp: 100,
+        awardsXp: 20,
+        warnsXp: 5,
+        affiliateXp: affiliate,
+        otherAccsXp: 40 + 300 + 100 + 20 - 5 + affiliate,
+        totalXp: 140 + 310 + 100 + 20 - 5 + affiliate,
+    })
 })
 
 test('loops in the data do not hang', async (t) => {

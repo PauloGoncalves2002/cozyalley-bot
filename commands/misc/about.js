@@ -103,7 +103,7 @@ module.exports = {
                 { name: 'AffiliateXp:', value: n(xp.affiliateXp), inline: true },
                 { name: 'AwardsXp:', value: n(xp.awardsXp), inline: true },
                 { name: 'WarnsXp:', value: xp.warnsXp ? `-${n(xp.warnsXp)}` : '0', inline: true },
-                { name: 'OtherAccountsXp:', value: n(xp.otherAccsXp), inline: true },
+                { name: 'FromOtherAccountsXp:', value: n(xp.otherAccsXp), inline: true },
                 { name: 'DailyXp:', value: n(xp.dailyXp), inline: true },
                 { name: 'TOTAL:', value: n(xp.totalXp), inline: true },
             )

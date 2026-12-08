@@ -9,6 +9,10 @@ const { startOfDay, checkRequirements } = require('../../lib/ranks')
 const list = (checks) =>
     checks.map((c) => `${c.ok ? '✅' : '❌'} **${c.label}:** ${numberWithSpaces(c.have)} / ${numberWithSpaces(c.need)}`).join('\n')
 
+// To keep a rank, the totals already reached almost never matter again: only show the recent XP
+// requirement and any total that is no longer met
+const keepChecks = (checks) => checks.filter((c) => c.recent || !c.ok)
+
 module.exports = {
     description: "Shows a user's rank and what they need for the next one",
     usage: '[user]',
@@ -34,7 +38,7 @@ module.exports = {
             .setThumbnail(member.user.displayAvatarURL())
             .setFooter({ text: 'Ranks are updated once a day' })
 
-        if (rank > 1) embed.addFields({ name: `To keep ${rankRequirements[rank - 1].name}:`, value: list(checkRequirements(rank - 1, xp, history, today)) })
+        if (rank > 1) embed.addFields({ name: `To keep ${rankRequirements[rank - 1].name}:`, value: list(keepChecks(checkRequirements(rank - 1, xp, history, today))) })
         if (rank < rankRequirements.length) {
             embed.addFields({ name: `Next rank: ${rankRequirements[rank].name}`, value: list(checkRequirements(rank, xp, history, today)) })
         } else {

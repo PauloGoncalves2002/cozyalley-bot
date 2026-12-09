@@ -13,7 +13,8 @@ echo "Deprecated Feature: --no-call-home is deprecated" >&2
 case "$1" in
   ok) echo '{"id":"abc","title":"Song"}' ;;
   junk) echo 'not json' ;;
-  stream) echo '{"id":"abc","url":"https://media.example/a","http_headers":{"User-Agent":"UA/1.0","Accept":"*/*"}}' ;;
+  stream) echo "WARNING: [youtube] abc: Some formats may be missing, see https://example.com/x" >&2
+          echo '{"format_id":"251","format_note":"medium","ext":"webm","id":"abc","url":"https://media.example/a","http_headers":{"User-Agent":"UA/1.0","Accept":"*/*"}}' ;;
   list) case "$*" in
           *--flat-playlist*) echo '{"id":"PL1","title":"Mix","extractor":"youtube:tab","entries":[{"id":"aaa","title":"One","duration":61,"ie_key":"Youtube","url":"https://www.youtube.com/watch?v=aaa"},{"id":"bbb","title":"Two","duration":62}]}' ;;
           *) echo "ERROR: rate-limited by YouTube" >&2; exit 1 ;;
@@ -61,6 +62,10 @@ test('sends the headers yt-dlp used to ffmpeg, for the queue playing the song', 
     assert.equal(await plugin.getStreamURL(song), 'https://media.example/a')
     assert.equal(queue.ffmpegArgs.input.headers, 'User-Agent: UA/1.0\r\nAccept: */*\r\n')
     assert.equal(other.ffmpegArgs.input.headers, undefined)
+    assert.deepEqual(song.streamInfo, {
+        format: '251 medium webm',
+        warnings: ['WARNING: [youtube] abc: Some formats may be missing, see <url>'],
+    })
 })
 
 test('formats ffmpeg headers and skips unsafe ones', () => {

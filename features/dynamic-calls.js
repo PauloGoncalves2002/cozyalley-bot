@@ -1,10 +1,12 @@
 const { ChannelType, Events, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
 const { categories, roles } = require('../config')
 const { fetchAllMembers } = require('../lib/members')
+const { archiveAndDeleteChat } = require('../lib/call-backup')
 
 // Joining a channel in the "create call" category creates a personal voice call,
 // plus a private text chat that only people in that call (role named after the
-// call ID) can see. Everything is deleted when the last person leaves.
+// call ID) can see. Everything is deleted when the last person leaves; the chat's messages are
+// first saved as a text file in a backup channel (lib/call-backup.js).
 
 const CHAT_PERMS = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory]
 
@@ -68,8 +70,8 @@ async function leaveCall(member, channel) {
     deleting.add(channel.id)
     try {
         await safeDelete(channel)
-        await safeDelete(guild.channels.cache.find((c) => c.topic === channel.id))
         await safeDelete(role)
+        await archiveAndDeleteChat(guild.channels.cache.find((c) => c.topic === channel.id), channel.name)
         console.log(`Dynamic call ${channel.name} deleted`)
     } finally {
         deleting.delete(channel.id)
@@ -107,8 +109,8 @@ async function recover(guild) {
         const role = callRoles.find((r) => r.name === voice.id)
         if (voice.members.size === 0) {
             await safeDelete(voice)
-            await safeDelete(chats.find((c) => c.topic === voice.id))
             await safeDelete(role)
+            await archiveAndDeleteChat(chats.find((c) => c.topic === voice.id), voice.name)
             deleted++
             continue
         }
@@ -119,7 +121,7 @@ async function recover(guild) {
     // Leftovers of calls deleted by hand
     const leftovers = [...chats.values()].filter((chat) => guild.channels.cache.has(chat.id) && !guild.channels.cache.has(chat.topic))
     leftovers.push(...callRoles.filter((role) => guild.roles.cache.has(role.id) && !guild.channels.cache.has(role.name)).values())
-    for (const thing of leftovers) await safeDelete(thing)
+    for (const thing of leftovers) await (thing.type === ChannelType.GuildText ? archiveAndDeleteChat(thing) : safeDelete(thing))
     deleted += leftovers.length
 
     // Someone waiting in "create call" while the bot was offline still gets their call

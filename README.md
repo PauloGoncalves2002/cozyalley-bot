@@ -162,6 +162,7 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG`, `BACKUPS` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
 | `SLASH_COMMANDS` | não | `false` para não registar os slash commands (por omissão `true`) |
 | `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
+| `CALL_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto do chat de cada chamada dinâmica apagada. Sem ela, o bot usa (ou cria) um canal `📁│call-backups` só para mods. |
 | `ERROR_CHANNEL` | não | ID do canal para onde vão os erros. Por omissão o bot principal usa o canal `errors` do `config.js` e o bot de dev não envia erros. |
 | `BACKUP_DIR` | não | Pasta dos backups da BD. Na imagem Docker é `/data/backups` (monta lá um volume!); fora do Docker, `./backups`. |
 | `BACKUP_INTERVAL_HOURS` | não | De quantas em quantas horas é feito o backup automático (por omissão `168` = semanal; `24` = diário). Também se muda no painel. |

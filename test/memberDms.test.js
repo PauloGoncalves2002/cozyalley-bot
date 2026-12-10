@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const config = require('../config')
 const rules = require('../lib/xpRules')
-const { welcomeMessage, birthdayMessage, sendDm, sendWelcomeDm, sendBirthdayDms, serverTime } = require('../lib/memberDms')
+const { welcomeMessage, birthdayMessage, sendDm, trySendDm, sendWelcomeDm, sendBirthdayDms, serverTime } = require('../lib/memberDms')
 const { dmLogText } = require('../lib/dmLog')
 
 const DAY = 86_400_000
@@ -111,6 +111,9 @@ test('sendDm: closed DMs return false, other errors are thrown', async (t) => {
     assert.equal(await sendDm(fakeUser('1'), 'hi'), true)
     assert.equal(await sendDm(fakeUser('1', { fail: dmError(50007) }), 'hi'), false)
     await assert.rejects(sendDm(fakeUser('1', { fail: new Error('network') }), 'hi'), /network/)
+    assert.deepEqual(await trySendDm(fakeUser('1', { fail: dmError(50007) }), 'hi'), { sent: false, reason: 'closed' })
+    assert.deepEqual(await trySendDm(fakeUser('1', { fail: dmError(50278) }), 'hi'), { sent: false, reason: 'server-dms-off' })
+    assert.deepEqual(await trySendDm(fakeUser('1'), 'hi'), { sent: true })
 })
 
 test('sendWelcomeDm never throws, and logs the DM', async (t) => {

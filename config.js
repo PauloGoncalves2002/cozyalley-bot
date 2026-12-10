@@ -66,6 +66,7 @@ module.exports = {
     roles: {
         everyone: '782340543350308894',
         mod: '782340543526862915',
+        plus: '792500074919624734', // CozyAlley Plus: x2 XP and x5 !daily, like Nitro Boosters (null: only boosters)
         // Rank roles, index 0 = rank 1 (copper) ... index 6 = rank 7 (diamond)
         ranks: [
             '791285917952245760', // copper

@@ -1,6 +1,8 @@
+const User = require('../../models/user-schema')
 const UserXp = require('../../models/userXp-schema')
 const xpStore = require('../../lib/xpStore')
 const { msToTime } = require('../../lib/utils')
+const { isSupporter } = require('../../lib/xp')
 
 const ONE_DAY = 86_400_000
 
@@ -18,7 +20,10 @@ module.exports = {
             { $set: { lastDaily: now } },
         )
         if (claimed) {
-            const xp = await xpStore.record({ u: discordId, t: 'daily', at: now })
+            const userDb = await User.findOne({ discordId }, { birthday: 1 }).lean()
+            const event = { u: discordId, t: 'daily', at: now }
+            if (isSupporter(message.member)) event.sup = true
+            const xp = await xpStore.record(event, { birthday: userDb?.birthday })
             return message.reply(`Added ${xp} xp!`)
         }
 

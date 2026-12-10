@@ -9,7 +9,7 @@ Isto **não** é uma lista de tarefas: muitas ideias são antigas e precisam de 
 antes de entrarem no `TODO.md`.
 
 Legenda: ✅ já existe · 🟡 existe, mas diferente do que estava no Trello · ⬜ não existe ·
-❔ por decidir / não é do bot
+❔ por decidir / não é do bot · ❌ decidido não fazer
 
 ---
 
@@ -25,8 +25,8 @@ Legenda: ✅ já existe · 🟡 existe, mas diferente do que estava no Trello ·
 | Multiplicador de novo utilizador: x5 na primeira semana | ✅ | `applyBoosts` em `lib/xp.js` |
 | Multiplicador de nº de pessoas na chamada | 🟡 | Existe, mas com outros valores (ver abaixo) |
 | Multiplicador de tempo desde a última mensagem no mesmo chat | 🟡 | Existe como anti-spam (menos XP se a mensagem vier logo a seguir à anterior). O cartão não tinha descrição, por isso não sei se a ideia era só esta |
-| Multiplicador de aniversário: x10 no dia de anos | ⬜ | A data de nascimento já é guardada pelo questionário (`birthday`) |
-| Multiplicador de cargo: +0,3 %/dia sem descer de rank (exceto Copper e Bronze); volta a 100 % se descer | ⬜ | O `!about` 3.0 previa "dias sem d-rank". O antigo `lastDRank` foi removido |
+| Multiplicador de aniversário: x10 no dia de anos | 🟡 | Ficou x5 no XP e no `!daily` (decidido em dez. 2026), `isBirthday` em `lib/xpRules.js` |
+| Multiplicador de cargo: +0,3 %/dia sem descer de rank (exceto Copper e Bronze); volta a 100 % se descer | ❌ | Não se faz (decidido em dez. 2026). O `!about` 3.0 previa "dias sem d-rank". O antigo `lastDRank` foi removido |
 | Multiplicador temporário (ou award) para quem ganha eventos | ⬜ | Estava em "ideias não confirmadas" |
 | Conquistas ("aka awards") | ⬜ | Estava em "ideias não confirmadas" |
 
@@ -153,7 +153,7 @@ do Discord.
 | Linktr.ee nos perfis | ✅ | `!linktree` |
 | Regra/sistema para contas secundárias | ✅ | `!alt` |
 | Rastrear quem convidou quem | ✅ | |
-| Comando "árvore de convites" | ⬜ | Mostrar quem convidou quem, em árvore |
+| Comando "árvore de convites" | 🟡 | Existe no painel web (não como comando) |
 | Histórico do chat das chamadas | ⬜ | Guardar o chat privado da chamada dinâmica antes de ser apagado (como já se faz com o questionário) |
 | Looking for group automático | ⬜ | `!lookingfor cs` → o bot menciona quem está online e à procura desse jogo |
 | User stats com gráficos (Canvas) | ⬜ | Demografia do servidor, atividade de um utilizador, atividade do servidor |
@@ -291,6 +291,10 @@ sb = skyblock?). Não está explicado no Trello.
 
 Nada disto existe no bot: o campo `plus` foi removido do `user-schema`. As "coins" também não existem.
 
+**Decidido em dez. 2026:** quem tem o cargo Plus (`roles.plus` no `config.js`) ou faz boost ao
+servidor com Nitro recebe **x2 em todo o XP** e **x5 no `!daily`**. O resto (Patreon, coins,
+escalões) não volta.
+
 ---
 
 ## 9. Divulgação (2021)
@@ -301,12 +305,18 @@ Nada disto existe no bot: o campo `plus` foi removido do `user-schema`. As "coin
 
 ---
 
-## Pontos a decidir
+## Pontos decididos (dez. 2026)
 
-1. **Requisitos "recentes" dos ranks:** o código é bem mais exigente do que o Trello (§2). Fica assim?
-2. **Multiplicador de grupo:** valores do Trello ou os atuais (§1)?
-3. **Afiliado só a partir de Silver?** (§1)
-4. **Multiplicadores de aniversário e de cargo:** ainda fazem sentido?
-5. **Regra "No alts"** vs. `!alt` (§6).
-6. **Rádio, skip instantâneo e TTS como benefícios de rank:** ainda se aplicam?
-7. **CozyAlley Plus / Patreon:** é para voltar?
+1. **Requisitos "recentes" dos ranks:** ficam como estão por agora; rever mais tarde.
+2. **Multiplicador de grupo:** ficam os valores atuais (pico nas 5 pessoas).
+3. **Afiliado só a partir de Silver?** Não, continua para todos.
+4. **Multiplicadores:** aniversário x5 no XP e no `!daily` (feito); o de cargo não se faz.
+5. **Regra "No alts"** vs. `!alt`: deixar como está.
+6. **Rádio, skip instantâneo e TTS como benefícios de rank:** não se fazem.
+7. **CozyAlley Plus:** Plus e Nitro Boosters recebem x2 no XP e x5 no `!daily` (feito).
+   Patreon e coins não voltam.
+
+Como se juntam: o x5 de membro novo e o de aniversário não somam (conta o maior); o x2 de apoiante
+multiplica por cima. No `!daily`, aniversário e apoiante multiplicam (x25 no dia de anos de um
+apoiante). O bónus de aniversário só conta a partir de 10/12/2026; o de apoiante fica guardado em
+cada evento, porque depende do cargo nesse momento.

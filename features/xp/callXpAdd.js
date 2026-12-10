@@ -3,6 +3,7 @@ const User = require('../../models/user-schema')
 const UserXp = require('../../models/userXp-schema')
 const { channels } = require('../../config')
 const xpStore = require('../../lib/xpStore')
+const { isSupporter } = require('../../lib/xp')
 
 // Call XP is settled whenever someone joins or leaves a call: everyone in it
 // gets XP for the time since their last settlement, based on how many people
@@ -19,7 +20,7 @@ async function countPeople(members) {
 
 async function settle(member, people, stillInCall) {
     const memberId = member.id
-    const userDb = await User.findOne({ discordId: memberId }, { firstJoin: 1 }).lean()
+    const userDb = await User.findOne({ discordId: memberId }, { firstJoin: 1, birthday: 1 }).lean()
     const now = new Date()
     // Restart their timer and read the old one in the same step, so a time is never counted twice
     const userXp = await UserXp.findOneAndUpdate(
@@ -32,7 +33,9 @@ async function settle(member, people, stillInCall) {
     const ms = elapsed > 0 && elapsed < ONE_DAY ? elapsed : 0 // ignore stale timers (e.g. bot was offline)
     if (!userDb || !ms) return
 
-    const xp = await xpStore.record({ u: memberId, t: 'call', at: now, ms, people }, { firstJoin: userDb.firstJoin })
+    const event = { u: memberId, t: 'call', at: now, ms, people }
+    if (isSupporter(member)) event.sup = true
+    const xp = await xpStore.record(event, { firstJoin: userDb.firstJoin, birthday: userDb.birthday })
     console.log(`XP: ${member.user.tag} +${xp.toFixed(1)} call XP for ${Math.round(ms / 60_000)} min with ${people} people`)
 }
 

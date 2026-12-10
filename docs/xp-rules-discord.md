@@ -24,8 +24,10 @@ the rules change.
 alone ×0.1 · 2 people ×1 · 3 ×1.25 · 4 ×1.35 · 5 ×1.5 · 6+ ×1.35
 -# Bots and secondary accounts don't count as people.
 
-**📅 Daily**: `!daily` gives **100 XP** every 24 hours.
+**📅 Daily**: `!daily` gives **100 XP** every 24 hours (×5 on your birthday, ×5 for Plus and Nitro Boosters).
 **🆕 New members**: **×5** chat and call XP during your first week.
+**🎂 Birthday**: **×5** chat and call XP on your birthday (not on top of the new member ×5).
+**💎 Plus & Nitro Boosters**: **×2** on all chat and call XP.
 **🏅 Awards / ⚠️ Warns**: mods can give or take XP.
 **🤝 Affiliate**: for each member you invite who completes the welcome survey, **1 000 XP + 10% of their Total XP**. It keeps growing with them. A member and their secondary accounts are one invite, for whoever invited the account that joined first. Members with no inviter count as invited by <@251078787796697088>.
 **👥 Secondary accounts**: their XP counts for the main account (chat as chat, call as call...). Only the main account has a rank and shows in `!top`.
@@ -51,8 +53,10 @@ Commands: `!rank` · `!about` · `!top [total | chat | call]` · `!daily`
 sozinho ×0,1 · 2 pessoas ×1 · 3 ×1,25 · 4 ×1,35 · 5 ×1,5 · 6+ ×1,35
 -# Bots e contas secundárias não contam como pessoas.
 
-**📅 Daily**: `!daily` dá **100 XP** a cada 24 horas.
+**📅 Daily**: `!daily` dá **100 XP** a cada 24 horas (×5 no teu dia de anos, ×5 para Plus e Nitro Boosters).
 **🆕 Membros novos**: **×5** no XP de chat e de call durante a primeira semana.
+**🎂 Aniversário**: **×5** no XP de chat e de call no teu dia de anos (não soma ao ×5 de membro novo).
+**💎 Plus e Nitro Boosters**: **×2** em todo o XP de chat e de call.
 **🏅 Awards / ⚠️ Warns**: os mods podem dar ou tirar XP.
 **🤝 Afiliados**: por cada membro que convidares e que complete o inquérito de entrada, **1 000 XP + 10% do XP total dele**. Continua a crescer com ele. Um membro e as suas contas secundárias são um só convite, de quem convidou a conta que entrou primeiro. Quem não tem convidante conta como convidado por <@251078787796697088>.
 **👥 Contas secundárias**: o XP delas conta para a conta principal (chat como chat, call como call...). Só a conta principal tem rank e aparece no `!top`.

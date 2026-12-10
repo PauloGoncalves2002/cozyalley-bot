@@ -754,7 +754,7 @@ function editJson(section, draft, onChange) {
             try {
                 return JSON.parse(textarea.value)
             } catch (err) {
-                throw new Error(`JSON inválido: ${err.message}`)
+                throw new Error(`JSON inválido: ${err.message}`, { cause: err })
             }
         },
     }

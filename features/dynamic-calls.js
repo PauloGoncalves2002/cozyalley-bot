@@ -29,21 +29,28 @@ async function createCall(member) {
     const name = member.displayName
 
     const voice = await guild.channels.create({ name: `🔊│ ${name}'s call`, type: ChannelType.GuildVoice, parent: categories.calls })
-    const role = await guild.roles.create({ name: voice.id })
-
-    await guild.channels.create({
-        name: `💬│${name} call chat`,
-        type: ChannelType.GuildText,
-        parent: categories.calls,
-        topic: voice.id,
-        permissionOverwrites: [
-            ...[roles.everyone, ...roles.ranks].map((id) => ({ id, deny: CHAT_PERMS })),
-            { id: role.id, allow: [...CHAT_PERMS, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.AttachFiles] },
-            { id: roles.mod, allow: CHAT_PERMS },
-        ],
-    })
-
-    await member.voice.setChannel(voice) // triggers a join on the new call, which adds the role
+    let role, chat
+    try {
+        role = await guild.roles.create({ name: voice.id })
+        chat = await guild.channels.create({
+            name: `💬│${name} call chat`,
+            type: ChannelType.GuildText,
+            parent: categories.calls,
+            topic: voice.id,
+            permissionOverwrites: [
+                ...[roles.everyone, ...roles.ranks].map((id) => ({ id, deny: CHAT_PERMS })),
+                { id: role.id, allow: [...CHAT_PERMS, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.AttachFiles] },
+                { id: roles.mod, allow: CHAT_PERMS },
+            ],
+        })
+        await member.voice.setChannel(voice) // triggers a join on the new call, which adds the role
+    } catch (err) {
+        // E.g. they left "create call" before being moved: nobody would ever join the new call, so it
+        // would stay empty until the next restart. Delete it now.
+        await Promise.all([voice, chat, role].map((thing) => safeDelete(thing).catch(() => {})))
+        if (!member.voice.channelId) return console.log(`Dynamic call: ${member.user.tag} left before their call was ready, deleted it`)
+        throw err
+    }
     console.log(`Dynamic call created for ${member.user.tag}`)
 }
 
@@ -149,3 +156,5 @@ module.exports = (client) => {
         }
     })
 }
+
+module.exports.createCall = createCall

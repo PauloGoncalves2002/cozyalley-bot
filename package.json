@@ -19,12 +19,12 @@
     "@distube/yt-dlp": "^2.0.1",
     "discord.js": "^14.28.1",
     "distube": "^5.2.3",
-    "mongoose": "^9.13.2",
+    "mongoose": "^9.13.4",
     "opusscript": "^0.0.8"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
-    "eslint": "^9.39.5",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
     "globals": "^17.15.0"
   }
 }

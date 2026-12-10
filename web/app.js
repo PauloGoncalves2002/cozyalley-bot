@@ -1149,7 +1149,17 @@ function drawInvites(container, data, mode, setMode, reload) {
     const nameOf = (id) => members[id]?.name ?? members[id]?.username ?? id
 
     const all = [...byId.values()]
-    const inviters = all.filter((n) => n.children.length && !(n.id === data.owner && !real)).sort((a, b) => b.children.length - a.children.length || b.total - a.total)
+    // Leaderboard numbers. In the normal view the owner's tree also holds everyone with no inviter
+    // saved, so for the owner only those saved as invited by him or his secondary accounts count.
+    const score = (n) => {
+        const own = new Set([data.owner, ...(altsOf.get(data.owner) ?? [])])
+        const invited = !real && n.id === data.owner ? n.children.filter((c) => own.has(c.realInviter)) : n.children
+        return { invited: invited.length, counted: invited.filter((c) => c.counts).length, total: invited.reduce((sum, c) => sum + 1 + c.total, 0) }
+    }
+    const inviters = all
+        .map((n) => ({ node: n, ...score(n) }))
+        .filter((s) => s.invited > 0)
+        .sort((a, b) => b.invited - a.invited || b.total - a.total)
     const stat = (label, value, extra) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), extra)
 
     const search = h('input', { class: 'grow', placeholder: 'Procurar membro (nome ou ID)…', value: inviteView.search })
@@ -1342,7 +1352,7 @@ function drawInvites(container, data, mode, setMode, reload) {
             real
                 ? stat('Contas com convidante', fmtNumber(all.filter((n) => n.invitedBy).length), h('div', { class: 'muted small' }, 'contas secundárias incluídas'))
                 : stat('Contas principais', fmtNumber(all.filter((n) => !n.missing).length)),
-            stat('Quem convidou alguém', fmtNumber(inviters.filter((n) => !(n.id === data.owner && !real)).length)),
+            stat('Quem convidou alguém', fmtNumber(inviters.length)),
             real
                 ? stat('Sem convidante', fmtNumber(noInviter.length), h('div', { class: 'muted small' }, `${fmtNumber(data.unknown)} com convidante desconhecido`))
                 : stat('Contam como convidados pelo dono', fmtNumber(byId.get(data.owner)?.children.filter((c) => !c.realInviter).length ?? 0), h('div', { class: 'muted small' }, 'não têm convidante guardado')),
@@ -1351,14 +1361,14 @@ function drawInvites(container, data, mode, setMode, reload) {
             h('h2', {}, 'Quem mais convidou'),
             h('div', { class: 'table-wrap' }, h('table', {},
                 h('thead', {}, h('tr', {}, ['#', 'Membro', 'Convidados', ...(real ? [] : ['Contam p/ XP']), 'No ramo'].map((c) => h('th', { class: c === 'Membro' ? null : 'num' }, c)))),
-                h('tbody', {}, inviters.slice(0, 10).map((n, i) => h('tr', {
-                    onclick: () => showBranch(n.id),
+                h('tbody', {}, inviters.slice(0, 10).map((s, i) => h('tr', {
+                    onclick: () => showBranch(s.node.id),
                 },
                 h('td', { class: 'num' }, i + 1),
-                h('td', {}, memberCell(n.id, members)),
-                h('td', { class: 'num' }, fmtNumber(n.children.length)),
-                !real && h('td', { class: 'num' }, fmtNumber(n.counted)),
-                h('td', { class: 'num' }, fmtNumber(n.total)))))),
+                h('td', {}, memberCell(s.node.id, members)),
+                h('td', { class: 'num' }, fmtNumber(s.invited)),
+                !real && h('td', { class: 'num' }, fmtNumber(s.counted)),
+                h('td', { class: 'num' }, fmtNumber(s.total)))))),
             ),
         ),
         h('div', { class: 'card' },

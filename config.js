@@ -53,6 +53,9 @@ module.exports = {
         // Where finished welcome surveys are saved as text files. Unset: a mods-only
         // "📁│survey-backups" channel is found or created by name.
         surveyBackup: process.env.SURVEY_BACKUP_CHANNEL?.trim() || null,
+        // Where the chats of deleted dynamic calls are saved as text files. Unset: a mods-only
+        // "📁│call-backups" channel is found or created by name.
+        callBackup: process.env.CALL_BACKUP_CHANNEL?.trim() || null,
         reportsName: '⛔│reports-and-suggests',
     },
 

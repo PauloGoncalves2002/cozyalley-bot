@@ -1,10 +1,16 @@
 const { PermissionFlagsBits } = require('discord.js')
 const { prefix } = require('../../config')
 const { replyTemp, logError } = require('../../lib/utils')
-const { sendDm } = require('../../lib/memberDms')
+const { trySendDm } = require('../../lib/memberDms')
 
 // Sends a DM to a member as the bot. Like every DM the bot sends, it is copied to the DM log
 // channel and noted in the bot log, with the mod who sent it (lib/dmLog.js).
+
+const NOT_SENT = {
+    closed: (tag) => `${tag} doesn't accept DMs from the bot (DMs closed or the bot is blocked).`,
+    'server-dms-off': (tag) =>
+        `${tag} turned off DMs from this server (User Settings → Privacy & Safety, or the server's Privacy Settings → "Direct Messages"), so Discord won't deliver it.`,
+}
 
 /** The text after the member, line breaks kept (args lose them). */
 function dmText(message, args) {
@@ -37,8 +43,8 @@ module.exports = {
         if (!text) return replyTemp(message, 'Nothing to send?')
         if (text.length > 2000) return replyTemp(message, `Too long: ${text.length}/2000 characters.`)
 
-        const sent = await sendDm(member.user, text, { guild: message.guild, kind: 'mod', by: message.author })
-        console.log(`Moderation: ${message.author.tag} ${sent ? 'sent a DM to' : "couldn't DM (DMs closed)"} ${member.user.tag}`)
-        return replyTemp(message, sent ? `✅ DM sent to ${member.user.tag}.` : `❌ ${member.user.tag} doesn't accept DMs from the bot.`)
+        const { sent, reason } = await trySendDm(member.user, text, { guild: message.guild, kind: 'mod', by: message.author })
+        console.log(`Moderation: ${message.author.tag} ${sent ? 'sent a DM to' : `couldn't DM (${reason})`} ${member.user.tag}`)
+        return replyTemp(message, sent ? `✅ DM sent to ${member.user.tag}.` : `❌ ${NOT_SENT[reason](member.user.tag)}`)
     },
 }

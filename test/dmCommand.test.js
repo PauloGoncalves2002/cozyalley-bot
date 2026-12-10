@@ -9,7 +9,7 @@ const quiet = (t) => {
     t.mock.method(console, 'error', () => {})
 }
 
-function setup({ content, closed = false, mention = true }) {
+function setup({ content, closed = false, failCode = closed ? 50007 : null, mention = true }) {
     const logged = { dmLog: [], botLog: [], replies: [] }
     const send = (list) => async (msg) => {
         list.push(typeof msg === 'string' ? msg : msg.content)
@@ -22,7 +22,7 @@ function setup({ content, closed = false, mention = true }) {
     cache.find = (fn) => [...cache.values()].find(fn)
     const target = { id: '111111111111111111', tag: 'ana', bot: false, sent: [] }
     target.send = async (text) => {
-        if (closed) throw Object.assign(new Error('Cannot send messages to this user'), { code: 50007 })
+        if (failCode) throw Object.assign(new Error('Cannot send messages to this user'), { code: failCode })
         target.sent.push(text)
     }
     const member = { id: target.id, user: target }
@@ -80,4 +80,17 @@ test('log texts without a mod stay as before', () => {
     const user = { id: '9', tag: 'bob' }
     assert.equal(botLogText({ user, kind: 'welcome', status: 'sent' }), '📬 Sent the welcome DM to <@9> (bob, 9)')
     assert.equal(dmLogText({ user, direction: 'out', kind: 'welcome', content: 'hi' }), '📤 **Bot → <@9> (bob, 9)** · welcome\n> hi')
+})
+
+test('!dm to a member with DMs from the server turned off (50278): a clear answer, not an error', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    quiet(t)
+    const s = setup({ content: `${config.prefix}dm <@111111111111111111> test`, failCode: 50278 })
+    await dm.run(s)
+    assert.match(s.logged.replies[0], /turned off DMs from this server/)
+    assert.match(s.logged.dmLog[0], /not delivered \(DMs from the server turned off\)/)
+    assert.match(s.logged.botLog[0], /: DMs from the server turned off$/)
+
+    const other = setup({ content: `${config.prefix}dm <@111111111111111111> test`, failCode: 50001 })
+    await assert.rejects(dm.run(other), /Cannot send/) // anything else is still a real error
 })

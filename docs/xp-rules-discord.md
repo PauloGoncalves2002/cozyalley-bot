@@ -22,7 +22,7 @@ the rules change.
 
 **🔊 Call XP**: **5 XP per minute**, times the group bonus:
 alone ×0.1 · 2 people ×1 · 3 ×1.25 · 4 ×1.35 · 5 ×1.5 · 6+ ×1.35
--# Bots and secondary accounts don't count as people.
+-# Bots and secondary accounts don't count as people. Deafened or in the AFK channel: you get the alone XP and don't count for the others.
 
 **📅 Daily**: `!daily` gives **100 XP** every 24 hours (×5 on your birthday, ×5 for Plus and Nitro Boosters).
 **🆕 New members**: **×5** chat and call XP during your first week.
@@ -51,7 +51,7 @@ Commands: `!rank` · `!about` · `!top [total | chat | call]` · `!daily`
 
 **🔊 XP de call**: **5 XP por minuto**, vezes o bónus de grupo:
 sozinho ×0,1 · 2 pessoas ×1 · 3 ×1,25 · 4 ×1,35 · 5 ×1,5 · 6+ ×1,35
--# Bots e contas secundárias não contam como pessoas.
+-# Bots e contas secundárias não contam como pessoas. Surdo ou no canal AFK: ganhas o XP de sozinho e não contas para os outros.
 
 **📅 Daily**: `!daily` dá **100 XP** a cada 24 horas (×5 no teu dia de anos, ×5 para Plus e Nitro Boosters).
 **🆕 Membros novos**: **×5** no XP de chat e de call durante a primeira semana.

@@ -159,6 +159,15 @@ test('call XP: 5 per minute with the group bonus', () => {
     assert.equal(rules.callXp({ ms: 60_000, people: 5, at, firstJoin: old }), 7.5)
 })
 
+test('call XP: someone deafened or AFK gets what someone alone gets', () => {
+    const at = new Date('2026-12-10T12:00:00Z')
+    const old = new Date('2020-01-01')
+    assert.equal(rules.callXp({ ms: 60_000, people: 5, away: true, at, firstJoin: old }), 0.5)
+    assert.equal(rules.callXp({ ms: 60_000, people: 0, away: true, at, firstJoin: old }), 0.5)
+    const event = xpStore.worth({ u: 'a', t: 'call', at, ms: 60_000, people: 3, away: true }, { firstJoin: old })
+    assert.equal(event.xp, 0.5)
+})
+
 test('an event is worth the same live and in a replay', () => {
     const at = new Date('2026-12-10T12:00:00Z')
     const msg = xpStore.worth({ u: 'a', t: 'msg', at, ch: MAIN_CHAT, cat: null }, { firstJoin: new Date('2020-01-01'), last: null })

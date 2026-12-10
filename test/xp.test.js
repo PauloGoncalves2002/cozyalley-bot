@@ -106,6 +106,39 @@ test('new members get x5 during their first week', () => {
     assert.equal(rules.boost(at, null), 1)
 })
 
+test('birthday: x5 XP and !daily on the day, in Lisbon time; 29 February counts on the 28th', () => {
+    const birthday = new Date('2000-12-30T00:00:00Z') // as the survey saves it
+    const on = new Date('2026-12-30T12:00:00Z')
+    assert.equal(rules.isBirthday(on, birthday), true)
+    assert.equal(rules.isBirthday(new Date('2026-12-31T00:30:00Z'), birthday), false)
+    assert.equal(rules.isBirthday(new Date('2027-06-30T12:00:00Z'), new Date('2000-06-30T00:00:00Z')), true)
+    assert.equal(rules.isBirthday(new Date('2027-06-29T23:30:00Z'), new Date('2000-06-30T00:00:00Z')), true) // 00:30 in Lisbon (summer time)
+    assert.equal(rules.isBirthday(new Date('2027-02-28T12:00:00Z'), new Date('2004-02-29T00:00:00Z')), true)
+    assert.equal(rules.isBirthday(new Date('2028-02-28T12:00:00Z'), new Date('2004-02-29T00:00:00Z')), false)
+    assert.equal(rules.isBirthday(on, null), false)
+    assert.equal(rules.isBirthday(new Date('2025-12-30T12:00:00Z'), birthday), false) // before the rule started
+    assert.equal(rules.boost(on, null, { birthday }), 5)
+    assert.equal(rules.boost(on, new Date(on - DAY), { birthday }), 5) // doesn't stack with the new member boost
+    assert.equal(rules.dailyXp({ at: on, birthday }), rules.DAILY_XP * 5)
+    assert.equal(rules.dailyXp({ at: new Date('2026-12-29T12:00:00Z'), birthday }), rules.DAILY_XP)
+})
+
+test('supporters (Plus or Nitro Booster): x2 XP, x5 !daily', () => {
+    const at = new Date('2026-12-15T12:00:00Z')
+    assert.equal(rules.boost(at, null, { sup: true }), 2)
+    assert.equal(rules.boost(at, new Date(at - DAY), { sup: true }), 10)
+    assert.equal(rules.dailyXp({ at, sup: true }), rules.DAILY_XP * 5)
+    assert.equal(rules.dailyXp({ at: new Date('2026-12-30T12:00:00Z'), birthday: new Date('2000-12-30T00:00:00Z'), sup: true }), rules.DAILY_XP * 25)
+    assert.equal(rules.callXp({ ms: 60_000, people: 2, at, sup: true }), 10)
+
+    const { isSupporter } = require('../lib/xp')
+    const { roles } = require('../config')
+    assert.equal(isSupporter({ premiumSince: new Date(), roles: { cache: new Map() } }), true)
+    assert.equal(isSupporter({ premiumSince: null, roles: { cache: new Map() } }), false)
+    assert.equal(isSupporter(null), false)
+    if (roles.plus) assert.equal(isSupporter({ premiumSince: null, roles: { cache: new Map([[roles.plus, {}]]) } }), true)
+})
+
 test('message XP: channel base and anti-spam', () => {
     const at = new Date('2026-12-10T12:00:00Z')
     const old = new Date('2020-01-01')

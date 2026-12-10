@@ -5,6 +5,7 @@ const { sleep, getAge } = require('../lib/utils')
 const { syncRank } = require('../lib/xp')
 const xpStore = require('../lib/xpStore')
 const { archiveSurvey } = require('../lib/survey-backup')
+const { sendWelcomeDm } = require('../lib/memberDms')
 
 // New members get a private "welcome-survey" channel (its topic is their user ID)
 // and answer 5 questions. `surveyProgress` stores which question they are on.
@@ -72,7 +73,7 @@ async function advance(message, t, userDb, update, confirmation) {
     return sendAll(message.channel, [...t.questions[nextStep], t.skipHint])
 }
 
-async function finish(message, t) {
+async function finish(message, t, userDb) {
     const content = message.content.toLowerCase()
     if (t.jokes.includes(content)) {
         const [a, b, c] = t.jokeReply(message.content)
@@ -89,6 +90,7 @@ async function finish(message, t) {
     await message.member.roles.add(roles.ranks[0])
     await archiveSurvey(message.channel, message.author.id, 'completed')
     console.log(`${message.author.tag} completed the welcome survey`)
+    await sendWelcomeDm(message.member, userDb) // the new member bonus and how to see their XP
 }
 
 async function handleAnswer(message, userDb) {
@@ -108,7 +110,7 @@ async function handleAnswer(message, userDb) {
         return sendAll(message.channel, [...lang.questions[1], lang.skipHint])
     }
 
-    if (step === 5) return finish(message, t)
+    if (step === 5) return finish(message, t, userDb)
     if (answer === 's') return advance(message, t, userDb, {}, t.skipped)
 
     switch (step) {

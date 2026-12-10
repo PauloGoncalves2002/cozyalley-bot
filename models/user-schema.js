@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema({
     local: String,
     description: String,
     birthday: Date,
+    birthdayDmYear: Number, // year of the last birthday DM (lib/memberDms.js), so it goes out once a year
     firstJoin: Date,
     primaryLanguage: String,
     surveyProgress: Number,

@@ -87,6 +87,7 @@ command: `/rank`, `/play`, `/award`…
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |
 | `!backup [now \| restore <n.º \| nome> [confirm]]` | Lista os backups da BD, faz um agora (`now`) ou restaura um (`restore`; sem `confirm` só mostra o que vai fazer). Ver [Backups](#backups). |
 | `!say <texto>` | Escreve uma mensagem como o bot |
+| `!dm <@user> <texto>` | Envia uma DM ao membro como o bot (fica no `📬│dm-log` e no log do bot, com o mod que a enviou) |
 | `!simjoin` / `!simleft` | Simula a entrada/saída de um membro (para testes) |
 
 ## Como o XP é guardado

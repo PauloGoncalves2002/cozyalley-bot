@@ -10,7 +10,8 @@ const xpEventSchema = new mongoose.Schema(
         ch: String, // msg: channel ID
         cat: String, // msg: the channel's category ID at the time
         ms: Number, // call: time in the call
-        people: Number, // call: people in the call during that time
+        people: Number, // call: people in the call during that time (not counting those away)
+        away: Boolean, // call: deafened or in the AFK channel during that time (gets the alone XP)
     },
     { versionKey: false },
 )

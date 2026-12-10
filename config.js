@@ -31,6 +31,7 @@ module.exports = {
         xp: flag('XP', !isDev), // chat and call XP
         'activity-log': flag('ACTIVITY_LOG', true), // writes members, messages, voice etc. to the console logs
         backup: flag('BACKUPS', !isDev), // daily database backup (see lib/backup.js)
+        'dm-log': flag('DM_LOG', !isDev), // copies the DMs members send to the bot to the DM log channel
     },
     color: 0xffb3eb,
 
@@ -56,6 +57,9 @@ module.exports = {
         // Where the chats of deleted dynamic calls are saved as text files. Unset: a mods-only
         // "📁│call-backups" channel is found or created by name.
         callBackup: process.env.CALL_BACKUP_CHANNEL?.trim() || null,
+        // Where the DMs the bot sends and receives are copied. Unset: a mods-only
+        // "📬│dm-log" channel is found or created by name.
+        dmLog: process.env.DM_LOG_CHANNEL?.trim() || null,
         reportsName: '⛔│reports-and-suggests',
     },
 

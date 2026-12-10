@@ -5,7 +5,7 @@ try {
 
 const path = require('node:path')
 const mongoose = require('mongoose')
-const { Client, GatewayIntentBits, Events } = require('discord.js')
+const { Client, GatewayIntentBits, Events, Partials } = require('discord.js')
 const { loadCommands, loadFeatures } = require('./lib/loader')
 const config = require('./config')
 const settings = require('./lib/settings')
@@ -57,7 +57,9 @@ const client = new Client({
         GatewayIntentBits.GuildVoiceStates,
         GatewayIntentBits.GuildInvites,
         GatewayIntentBits.GuildModeration, // ban/unban events for the activity log
+        GatewayIntentBits.DirectMessages, // DMs members send to the bot, for the DM log
     ],
+    partials: [Partials.Channel], // DM channels aren't cached, so their messages need this
 })
 
 client.once(Events.ClientReady, () => {

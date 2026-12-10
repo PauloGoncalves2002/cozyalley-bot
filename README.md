@@ -22,6 +22,7 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **Registo de XP** | Cada mensagem, tempo em chamada e `!daily` fica guardado como um evento (`xpEvents`), sem o XP. O XP sai das regras em `lib/xpRules.js`: mudar uma regra (no código ou o XP por canal no painel web) faz o bot recalcular tudo, passado incluído, e também as fotos diárias usadas pelos ranks. Os comandos leem o XP da memória, por isso respondem logo. Ver *Como o XP é guardado* abaixo. | `XP` |
 | **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. | `SLASH_COMMANDS` |
 | **Backups da BD** | Guarda todas as coleções da base de dados num ficheiro (por omissão uma vez por semana, configurável) e permite restaurá-las pelo painel web ou com `!backup`. Ver [Backups](#backups). | `BACKUPS` |
+| **Log de DMs** | Cada DM que o bot envia (boas-vindas, aniversário) fica copiada por inteiro num canal `📬│dm-log` só para mods e com uma linha no log do bot (também quando a pessoa tem as DMs fechadas). As DMs que os membros enviam ao bot ficam no mesmo canal. | `DM_LOG` (só as recebidas) |
 | **Verificação do config** | Ao arrancar, avisa nos logs se algum canal, categoria ou cargo do `config.js` já não existe no servidor. | sempre ligado |
 | **Registo de atividade** | Escreve nos logs (consola e painel web) tudo o que acontece: entradas e saídas, mudanças de nome e cargos, mensagens enviadas/editadas/apagadas, entradas e saídas de chamadas, mute/stream, canais, cargos, convites e bans. Ligado também no bot de dev (só escreve nos logs, não publica nada). | `ACTIVITY_LOG` |
 | **Estado do bot** | "Watching cozyalley.net" no bot principal, "Playing DEV mode" no bot de testes. | sempre ligado |
@@ -159,10 +160,11 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `BOT_MODE` | não | `main` (por omissão) ou `dev` (bot de testes, ver abaixo) |
 | `PREFIX` | não | Muda o prefixo (`!` em main, `?` em dev) |
 | `ADMINS_ONLY` | não | `true` para só os administradores poderem usar comandos (por omissão: `true` em dev, `false` em main) |
-| `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG`, `BACKUPS` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
+| `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG`, `BACKUPS`, `DM_LOG` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
 | `SLASH_COMMANDS` | não | `false` para não registar os slash commands (por omissão `true`) |
 | `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
 | `CALL_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto do chat de cada chamada dinâmica apagada. Sem ela, o bot usa (ou cria) um canal `📁│call-backups` só para mods. |
+| `DM_LOG_CHANNEL` | não | ID do canal onde ficam as DMs que o bot envia e recebe. Sem ela, o bot usa (ou cria) um canal `📬│dm-log` só para mods. |
 | `ERROR_CHANNEL` | não | ID do canal para onde vão os erros. Por omissão o bot principal usa o canal `errors` do `config.js` e o bot de dev não envia erros. |
 | `BACKUP_DIR` | não | Pasta dos backups da BD. Na imagem Docker é `/data/backups` (monta lá um volume!); fora do Docker, `./backups`. |
 | `BACKUP_INTERVAL_HOURS` | não | De quantas em quantas horas é feito o backup automático (por omissão `168` = semanal; `24` = diário). Também se muda no painel. |

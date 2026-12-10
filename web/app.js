@@ -468,6 +468,7 @@ const FIELD_LABELS = {
         xp: ['XP', 'XP de chat e de chamadas'],
         'activity-log': ['Registo de atividade', 'Escreve membros, mensagens, voz, etc. nos logs da consola'],
         backup: ['Backups automáticos', 'Backup periódico da base de dados'],
+        'dm-log': ['Log de DMs recebidas', 'Copia as DMs que os membros enviam ao bot para o canal de log de DMs'],
     },
     channels: {
         botLog: ['Log do bot'],
@@ -481,6 +482,7 @@ const FIELD_LABELS = {
         createCall: ['Criar chamada', 'Canal de voz que cria uma chamada nova ao entrar'],
         surveyBackup: ['Backups de inquéritos', 'Vazio: usa/cria um canal "📁│survey-backups" só para mods'],
         callBackup: ['Backups de chats de chamadas', 'Vazio: usa/cria um canal "📁│call-backups" só para mods'],
+        dmLog: ['Log de DMs', 'Cópia das DMs que o bot envia e recebe. Vazio: usa/cria um canal "📬│dm-log" só para mods'],
         reportsName: ['Nome do canal de reports', 'Nome (não ID) do canal de reports e sugestões'],
     },
     categories: {
@@ -633,7 +635,7 @@ function editObject(section, draft, onChange, ctx) {
         if (typeof value === 'boolean') return field(label, hint, toggleInput(value, set), { inline: true })
         if (typeof value === 'number') control = numberInput(value, set, { min: 1, step: key === 'keep' ? 1 : 'any' })
         else if (Array.isArray(value) && idType) control = editIdList(section, value, idType, set, ctx)
-        else if (idType && (value === null || SNOWFLAKE.test(value))) control = idPicker(value, idType, set, ctx.lookup, { nullable: value === null || key === 'surveyBackup' || key === 'callBackup' })
+        else if (idType && (value === null || SNOWFLAKE.test(value))) control = idPicker(value, idType, set, ctx.lookup, { nullable: value === null || key === 'surveyBackup' || key === 'callBackup' || key === 'dmLog' })
         else if (typeof value === 'string') control = textInput(value, set)
         else return field(label, hint, h('span', { class: 'muted small' }, 'Edita em JSON'))
         return field(label, hint, control)

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const config = require('../config')
 const rules = require('../lib/xpRules')
 const { welcomeMessage, birthdayMessage, sendDm, sendWelcomeDm, sendBirthdayDms, serverTime } = require('../lib/memberDms')
+const { dmLogText } = require('../lib/dmLog')
 
 const DAY = 86_400_000
 const quiet = (t) => {
@@ -20,8 +21,18 @@ function fakeUser(id, { fail } = {}) {
     return user
 }
 
+// A server with the DM log channel (found by name) and the bot log channel; `logged` collects what they get
 function fakeGuild(members) {
+    const logged = { dmLog: [], botLog: [] }
+    const channel = (name, list) => ({ name, type: 0, send: async (msg) => list.push(msg.content) })
+    const cache = new Map([
+        ['dm', channel('📬│dm-log', logged.dmLog)],
+        [config.channels.botLog, channel('bot-log', logged.botLog)],
+    ])
+    cache.find = (fn) => [...cache.values()].find(fn)
     return {
+        logged,
+        channels: { cache },
         members: {
             fetch: async (id) => {
                 if (!members[id]) throw dmError(10007)
@@ -102,11 +113,19 @@ test('sendDm: closed DMs return false, other errors are thrown', async (t) => {
     await assert.rejects(sendDm(fakeUser('1', { fail: new Error('network') }), 'hi'), /network/)
 })
 
-test('sendWelcomeDm never throws', async (t) => {
+test('sendWelcomeDm never throws, and logs the DM', async (t) => {
     quiet(t)
     const ok = fakeUser('1')
-    await sendWelcomeDm(member(ok), { primaryLanguage: 'en', firstJoin: new Date() })
+    const guild = fakeGuild({})
+    await sendWelcomeDm(member(ok, { guild }), { primaryLanguage: 'en', firstJoin: new Date() })
     assert.equal(ok.sent.length, 1)
+    assert.match(guild.logged.dmLog[0], /^📤 \*\*Bot → <@1> \(user1, 1\)\*\* · welcome\n> 🎉 \*\*Welcome to CozyAlley!\*\*/)
+    assert.deepEqual(guild.logged.botLog, ['📬 Sent the welcome DM to <@1> (user1, 1)'])
+    // A log channel that fails doesn't stop anything
+    guild.channels.cache.get('dm').send = async () => {
+        throw new Error('Missing Access')
+    }
+    assert.equal(await sendDm(ok, 'hi', { guild, kind: 'welcome' }), true)
     await sendWelcomeDm(member(fakeUser('2', { fail: dmError(50007) })), {})
     await sendWelcomeDm(member(fakeUser('3', { fail: new Error('boom') })), {})
 })
@@ -140,6 +159,12 @@ test('birthday DMs: only today, once a year, not before 9:00, skipping who left 
     assert.deepEqual(await sendBirthdayDms(guild, { now: BIRTHDAY_MORNING, Users }), { sent: 1, closed: 1, failed: 0 })
     assert.equal(users.a.sent.length, 1)
     assert.match(users.a.sent[0], /Parabéns/)
+    // Both DMs are in the logs: the full text in the DM log, a line in the bot log
+    assert.equal(guild.logged.dmLog.length, 2)
+    assert.ok(guild.logged.dmLog.some((m) => m.startsWith('📤 **Bot → <@a>') && m.includes('> 🎂 **Parabéns!**')))
+    assert.ok(guild.logged.dmLog.some((m) => m.includes('<@closed>') && m.includes('DMs closed')))
+    assert.ok(guild.logged.botLog.some((m) => m === '📬 Sent the birthday DM to <@a> (usera, a)'))
+    assert.ok(guild.logged.botLog.some((m) => m.startsWith("📪 Couldn't send the birthday DM to <@closed>")))
     assert.equal(users.other.sent.length, 0)
     assert.equal(users.unfinished.sent.length, 0)
     assert.equal(Users.docs.find((d) => d.discordId === 'closed').birthdayDmYear, 2027) // not retried
@@ -180,4 +205,11 @@ test('birthday DMs: supporters get the stacked values', async (t) => {
     const guild = fakeGuild({ a: member(user, { premiumSince: new Date() }) })
     await sendBirthdayDms(guild, { now: BIRTHDAY_MORNING, Users })
     assert.match(user.sent[0], /x10 XP/)
+})
+
+test('DM log text: DMs members send, attachments, long DMs cut', () => {
+    const user = { id: '9', tag: 'bob' }
+    assert.equal(dmLogText({ user, direction: 'in', content: 'olá\nobrigado', attachments: ['https://cdn/x.png'] }), '📥 **<@9> (bob, 9) → bot**\n> olá\n> obrigado\nhttps://cdn/x.png')
+    assert.equal(dmLogText({ user, direction: 'in', content: '' }), '📥 **<@9> (bob, 9) → bot**\n> (no text)')
+    assert.equal(dmLogText({ user, direction: 'out', kind: 'birthday', content: 'x'.repeat(3000) }).length, 2000)
 })

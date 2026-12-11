@@ -11,7 +11,7 @@ test('a session token is accepted until it expires and rejected if tampered with
     const auth = createAuth({ user: 'admin', password: 'secret', now: () => clock })
     const { ok, token } = auth.login('1.1.1.1', 'admin', 'secret')
     assert.ok(ok)
-    assert.equal(auth.verify(token), 'admin')
+    assert.deepEqual(auth.verify(token), { name: 'admin', role: 'admin', id: null, avatar: null })
     assert.equal(auth.verify(`${token}x`), null)
     const [payload, sig] = token.split('.')
     const forged = Buffer.from(JSON.stringify({ u: 'admin', exp: clock * 10 })).toString('base64url')
@@ -83,6 +83,9 @@ test('settings are validated, saved and applied in place', async () => {
     assert.match(settings.validate('survey', { kickAfterDays: -1 }), /0 or more/)
     assert.match(settings.validate('survey', { kickAfterDays: 2.5 }), /whole number/)
     assert.equal(settings.validate('survey', { kickAfterDays: 0 }), null)
+    assert.match(settings.validate('logging', { nope: true }), /Unknown log/)
+    assert.match(settings.validate('logging', { consoleVoice: 'no' }), /true or false/)
+    assert.equal(settings.validate('logging', { consoleVoice: false }), null)
     await assert.rejects(settings.set('thematicXp', 'lots'), /must be a number/)
 
     // objects change in place, so modules that destructured them see the new value
@@ -107,6 +110,16 @@ test('settings are validated, saved and applied in place', async () => {
 
     await settings.reset('channels')
     assert.equal(channels.botLog, botLog)
+
+    // log switches apply at once, keys not saved stay on
+    const logging = config.logging
+    await settings.set('logging', { consoleVoice: false, archiveDms: false })
+    assert.equal(config.logging, logging)
+    assert.equal(logging.consoleVoice, false)
+    assert.equal(logging.archiveDms, false)
+    assert.equal(logging.consoleMembers, true)
+    await settings.reset('logging')
+    assert.equal(logging.consoleVoice, true)
 
     // what was saved is applied on the next start
     config.prefix = prefix

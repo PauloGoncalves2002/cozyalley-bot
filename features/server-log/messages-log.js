@@ -1,12 +1,12 @@
 const { EmbedBuilder, Events } = require('discord.js')
-const { channels } = require('../../config')
+const { channels, logging } = require('../../config')
 
 module.exports = (client) => {
     client.on(Events.MessageCreate, (message) => {
         if (message.author.bot || !message.guild || !message.content) return
 
         const logChannel = message.guild.channels.cache.get(channels.messagesLog)
-        if (!logChannel) return
+        if (!logChannel || !logging.channelMessages) return
 
         const embed = new EmbedBuilder()
             .addFields(

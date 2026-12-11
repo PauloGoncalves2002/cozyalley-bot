@@ -77,7 +77,8 @@ client.on(Events.ShardDisconnect, (event) => console.warn(`Disconnected from Dis
 client.on(Events.ShardReconnecting, () => console.log('Reconnecting to Discord...'))
 client.on(Events.ShardResume, (_, replayed) => console.log(`Reconnected to Discord (${replayed} missed event(s) replayed)`))
 client.on(Events.ShardError, (err) => console.error('Discord connection error:', err))
-const rateLimits = createRateLimitLog()
+// Rate limit lines can be switched off in the web panel (Configurações → Logs)
+const rateLimits = createRateLimitLog((...args) => config.logging.consoleRateLimits && console.warn(...args))
 client.rest.on('rateLimited', rateLimits.onRateLimited)
 setInterval(rateLimits.tick, 15_000).unref()
 client.on(Events.GuildCreate, (guild) => console.log(`Joined server: ${guild.name} (${guild.id})`))
@@ -119,13 +120,17 @@ async function main() {
 function startWebPanel(features) {
     const port = Number(process.env.WEB_PORT)
     if (!port) return
-    if (!process.env.WEB_PASSWORD) return console.warn('Web panel: WEB_PORT is set but WEB_PASSWORD is not - the panel stays off')
+    const discordLogin = require('./lib/web/discordAuth').discordLoginConfig()
+    if (!process.env.WEB_PASSWORD && !discordLogin) {
+        return console.warn('Web panel: WEB_PORT is set but neither WEB_PASSWORD nor the Discord login (DISCORD_CLIENT_SECRET + DISCORD_REDIRECT_URI) is - the panel stays off')
+    }
     require('./lib/web/server').createWebServer({
         client,
         features,
         port,
         user: process.env.WEB_USER?.trim() || 'admin',
-        password: process.env.WEB_PASSWORD,
+        password: process.env.WEB_PASSWORD || null,
+        discordLogin,
         trustProxy: ['1', 'true', 'yes', 'on'].includes(process.env.WEB_TRUST_PROXY?.trim().toLowerCase()),
     })
 }

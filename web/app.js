@@ -5,7 +5,7 @@
 
 const app = document.getElementById('app')
 const SNOWFLAKE = /^\d{15,21}$/
-let me = null
+let me = null // { user, role: 'admin' | 'mod' | 'member', id, avatar, full }
 let cleanup = null // stops timers/streams of the page being left
 let lookupCache = null
 
@@ -109,9 +109,37 @@ async function discordLookup() {
 
 // ---- Login & layout ------------------------------------------------------------------------
 
-function renderLogin(error) {
+const LOGIN_ERRORS = {
+    'not-member': 'Essa conta do Discord não está no servidor.',
+    cancelled: 'O login com o Discord foi cancelado.',
+    expired: 'O login demorou demasiado. Tenta outra vez.',
+    offline: 'O bot não está ligado ao Discord neste momento. Tenta daqui a pouco.',
+    unavailable: 'O login com o Discord não está configurado.',
+    failed: 'O Discord não aceitou o login. Tenta outra vez.',
+}
+
+/** The reason the Discord login sent the browser back (?login=...), once. */
+function takeLoginError() {
+    const params = new URLSearchParams(location.search)
+    const reason = params.get('login')
+    if (!reason) return null
+    history.replaceState(null, '', location.pathname + location.hash)
+    return LOGIN_ERRORS[reason] ?? 'O login falhou.'
+}
+
+async function renderLogin(error) {
     if (cleanup) cleanup(), (cleanup = null)
+    error ??= takeLoginError()
+    let options = { password: true, discord: false }
+    try {
+        options = await api('GET', '/api/auth/options')
+    } catch {}
     const errorEl = h('p', { class: 'error-text small' }, error ?? '')
+    const discord = options.discord && h('a', { class: 'button discord', href: '/api/auth/discord' }, 'Entrar com Discord')
+    if (!options.password) {
+        app.replaceChildren(h('div', { class: 'login' }, h('div', { class: 'card login-box' }, h('h1', {}, 'CozyAlley Bot'), h('p', { class: 'muted small' }, 'Painel do servidor'), discord, errorEl)))
+        return
+    }
     const user = h('input', { name: 'user', autocomplete: 'username', required: true, value: 'admin' })
     const password = h('input', { name: 'password', type: 'password', autocomplete: 'current-password', required: true })
     const button = h('button', { class: 'primary', type: 'submit' }, 'Entrar')
@@ -124,8 +152,8 @@ function renderLogin(error) {
                 button.disabled = true
                 errorEl.textContent = ''
                 try {
-                    const data = await api('POST', '/api/login', { user: user.value, password: password.value })
-                    me = data.user
+                    await api('POST', '/api/login', { user: user.value, password: password.value })
+                    me = await api('GET', '/api/me')
                     if (!location.hash || location.hash === '#/') location.hash = '#/status'
                     route()
                 } catch (err) {
@@ -137,13 +165,15 @@ function renderLogin(error) {
         },
         h('h1', {}, 'CozyAlley Bot'),
         h('p', { class: 'muted small' }, 'Painel de administração'),
+        discord,
+        discord && h('p', { class: 'muted small or' }, 'ou com utilizador e password'),
         h('label', {}, 'Utilizador', user),
         h('label', {}, 'Password', password),
         button,
         errorEl,
     )
     app.replaceChildren(h('div', { class: 'login' }, form))
-    password.focus()
+    if (!discord) password.focus()
 }
 
 const PAGES = [
@@ -156,7 +186,8 @@ const PAGES = [
 ]
 
 function layout(active, content) {
-    const nav = h('nav', { class: 'nav' }, PAGES.map(([id, label]) => h('a', { href: `#/${id}`, class: id === active ? 'active' : null }, label)))
+    const pages = me?.full ? PAGES : []
+    const nav = h('nav', { class: 'nav' }, pages.map(([id, label]) => h('a', { href: `#/${id}`, class: id === active ? 'active' : null }, label)))
     const logout = h('button', {
         onclick: async () => {
             await api('POST', '/api/logout').catch(() => {})
@@ -170,7 +201,11 @@ function layout(active, content) {
                 h('div', { class: 'brand' }, h('div', {}, 'CozyAlley Bot', h('small', {}, 'Painel'))),
                 nav,
                 h('div', { class: 'spacer' }),
-                h('div', { class: 'who' }, `Sessão: ${me}`),
+                h('div', { class: 'who' },
+                    me?.avatar && h('img', { src: me.avatar, width: 20, height: 20, alt: '' }),
+                    h('span', {}, `Sessão: ${me?.user ?? ''}`),
+                    me?.role === 'mod' && h('span', { class: 'badge accent' }, 'mod'),
+                ),
                 logout,
             ),
             h('main', {}, content),
@@ -182,11 +217,12 @@ async function route() {
     if (cleanup) cleanup(), (cleanup = null)
     if (!me) {
         try {
-            me = (await api('GET', '/api/me')).user
+            me = await api('GET', '/api/me')
         } catch {
             return
         }
     }
+    if (!me.full) return memberPage()
     const [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/')
     const pages = { status: statusPage, db: dbPage, stats: statsPage, config: configPage, backups: backupsPage, logs: logsPage }
     const render = pages[page] ?? statusPage
@@ -195,6 +231,16 @@ async function route() {
     } catch (err) {
         if (me) layout(page, h('div', { class: 'card error-text' }, err.message))
     }
+}
+
+// ---- Members (not mods) -------------------------------------------------------------------
+
+// Server members who aren't mods can log in, but there is nothing for them in the panel yet.
+function memberPage() {
+    layout(null, h('div', { class: 'card' },
+        h('h1', {}, `Olá, ${me.user}!`),
+        h('p', { class: 'muted' }, 'Estás dentro do painel do CozyAlley. Por agora ainda não há nada para veres aqui, mas vem aí.'),
+    ))
 }
 
 // ---- Status --------------------------------------------------------------------------------
@@ -457,8 +503,55 @@ const CONFIG_TABS = [
     ['xp', 'XP e ranks'],
     ['survey', 'Inquérito'],
     ['backups', 'Backups'],
+    ['logs', 'Logs'],
     ['env', 'Ambiente'],
 ]
+
+// The Logs tab: the switches of the "logging" section, in groups. Keys not listed here (added to
+// config.js later) still show, in a last group.
+const LOG_GROUPS = [
+    ['Consola', 'Linhas nos logs da consola (e na página Logs do painel)', {
+        consoleMembers: ['Membros', 'Entradas, saídas, nomes, cargos, timeouts e bans'],
+        consoleMessages: ['Mensagens', 'Mensagens enviadas, editadas e apagadas'],
+        consoleVoice: ['Voz', 'Entradas e saídas de chamadas, mute, stream e câmara'],
+        consoleServer: ['Servidor', 'Canais, threads, cargos e convites criados/apagados'],
+        consoleDms: ['DMs recebidas', 'DMs que os membros enviam ao bot'],
+        consoleRateLimits: ['Rate limits', 'Esperas por causa dos limites do Discord'],
+    }],
+    ['Canais de log', 'Mensagens nos canais de log do Discord', {
+        channelJoinsLeaves: ['Entradas e saídas', 'Canal "Log de entradas e saídas" (as notícias públicas continuam)'],
+        channelMessages: ['Mensagens', 'Canal "Log de mensagens"'],
+        channelCalls: ['Chamadas', 'Canal "Log de chamadas"'],
+        channelInvites: ['Convites', 'Canal "Log de convites"'],
+        channelBot: ['Log do bot', 'Moderação, mudanças de rank, resumo diário dos ranks e DMs enviadas'],
+    }],
+    ['Erros', null, {
+        errorsChannel: ['Canal de erros', 'Publica cada erro no canal "Erros" (na consola aparecem sempre)'],
+    }],
+    ['Arquivos', 'Cópias em texto nos canais só para mods', {
+        archiveSurveys: ['Inquéritos', '📁│survey-backups. Desligado: o canal do inquérito é apagado sem cópia'],
+        archiveCalls: ['Chats de chamadas', '📁│call-backups. Desligado: o chat é apagado sem cópia'],
+        archiveDms: ['DMs', '📬│dm-log: DMs que o bot envia e recebe'],
+    }],
+]
+
+/** logging: one card of switches per group. */
+function editLogging(section, draft, onChange) {
+    const known = new Set(LOG_GROUPS.flatMap(([, , keys]) => Object.keys(keys)))
+    const rest = Object.fromEntries(Object.keys(draft).filter((k) => !known.has(k)).map((k) => [k, [k]]))
+    const groups = Object.keys(rest).length ? [...LOG_GROUPS, ['Outros', null, rest]] : LOG_GROUPS
+    return {
+        el: h('div', { class: 'log-groups' }, groups.map(([title, hint, keys]) => h('div', { class: 'log-group' },
+            h('h3', {}, title, hint && h('span', { class: 'muted small' }, ` — ${hint}`)),
+            h('div', { class: 'fields switches' }, Object.entries(keys).filter(([key]) => key in draft).map(([key, [label, keyHint]]) =>
+                field(label, keyHint, toggleInput(draft[key], (v) => {
+                    draft[key] = v
+                    onChange(draft)
+                }), { inline: true }),
+            )),
+        ))),
+    }
+}
 
 // Labels for the keys inside sections: [label, hint]. Keys not listed show the key itself.
 const FIELD_LABELS = {
@@ -769,6 +862,7 @@ function editJson(section, draft, onChange) {
 function editorFor(section, draft, onChange, ctx) {
     if (section.key === 'rankRequirements') return editRanks(section, draft, onChange, ctx)
     if (section.key === 'xpChannels') return editXpChannels(section, draft, onChange, ctx)
+    if (section.key === 'logging') return editLogging(section, draft, onChange, ctx)
     if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
     if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
     return editJson(section, draft, onChange, ctx)

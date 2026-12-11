@@ -23,6 +23,7 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. | `SLASH_COMMANDS` |
 | **Backups da BD** | Guarda todas as coleções da base de dados num ficheiro (por omissão uma vez por semana, configurável) e permite restaurá-las pelo painel web ou com `!backup`. Ver [Backups](#backups). | `BACKUPS` |
 | **Log de DMs** | Cada DM que o bot envia (boas-vindas, aniversário) fica copiada por inteiro num canal `📬│dm-log` só para mods e com uma linha no log do bot (também quando a pessoa tem as DMs fechadas). As DMs que os membros enviam ao bot ficam no mesmo canal. | `DM_LOG` (só as recebidas) |
+| **Interruptores de logs** | No painel web, em *Configurações → Logs*, cada tipo de log liga-se e desliga-se sozinho, sem reiniciar: linhas da consola (membros, mensagens, voz, servidor, DMs recebidas, rate limits), cada canal de log do Discord (entradas/saídas, mensagens, chamadas, convites, log do bot), o canal de erros e os arquivos em texto (inquéritos, chats de chamadas, DMs). Tudo ligado por omissão. Com um arquivo desligado, o canal do inquérito ou o chat da chamada é apagado sem cópia. | painel web (`logging` no `config.js`) |
 | **Verificação do config** | Ao arrancar, avisa nos logs se algum canal, categoria ou cargo do `config.js` já não existe no servidor. | sempre ligado |
 | **Registo de atividade** | Escreve nos logs (consola e painel web) tudo o que acontece: entradas e saídas, mudanças de nome e cargos, mensagens enviadas/editadas/apagadas, entradas e saídas de chamadas, mute/stream, canais, cargos, convites e bans. Ligado também no bot de dev (só escreve nos logs, não publica nada). | `ACTIVITY_LOG` |
 | **Estado do bot** | "Watching cozyalley.net" no bot principal, "Playing DEV mode" no bot de testes. | sempre ligado |
@@ -173,8 +174,11 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `BACKUP_KEEP` | não | Quantos backups automáticos guardar (por omissão `8`). Também se muda no painel. |
 | `BACKUP_CHANNEL` | não | ID de um canal **privado** do Discord para onde vai uma cópia de cada backup automático (até 10 MB). Contém dados pessoais dos membros (datas de nascimento, descrições): só admins devem ver o canal. |
 | `WEB_PORT` | não | Porta do painel web (ex.: `3000`). Sem ela o painel fica desligado. |
-| `WEB_PASSWORD` | para o painel | Password do painel. Sem ela o painel não arranca, mesmo com `WEB_PORT`. |
+| `WEB_PASSWORD` | para o painel* | Password do painel (acesso total). *O painel arranca com esta password, com o login com Discord, ou com os dois. Sem nenhum fica desligado, mesmo com `WEB_PORT`. Sem `WEB_PASSWORD` só há login com Discord. |
 | `WEB_USER` | não | Utilizador do painel (por omissão `admin`) |
+| `DISCORD_CLIENT_SECRET` | para o login com Discord | *Client Secret* da aplicação do bot (Developer Portal → a aplicação → OAuth2). Ver [Login com Discord](#login-com-discord). |
+| `DISCORD_REDIRECT_URI` | para o login com Discord | Endereço do painel + `/api/auth/discord/callback` (ex.: `https://bot.exemplo.pt/api/auth/discord/callback`). Tem de estar igual em OAuth2 → Redirects. |
+| `DISCORD_CLIENT_ID` | não | ID da aplicação. Por omissão, o do próprio bot. |
 | `WEB_TRUST_PROXY` | não | `true` se o painel estiver atrás de um reverse proxy (usa `X-Forwarded-For`/`-Proto` para o IP e o cookie `Secure`) |
 
 ### IDs do servidor
@@ -186,8 +190,8 @@ no painel web, sem mexer no código (ver abaixo).
 
 ## Painel web
 
-Com `WEB_PORT` e `WEB_PASSWORD` definidos, o bot serve um painel de
-administração (ex.: `http://ip-do-unraid:3000`) com login:
+Com `WEB_PORT` e `WEB_PASSWORD` (e/ou o [login com Discord](#login-com-discord)) definidos, o bot
+serve um painel de administração (ex.: `http://ip-do-unraid:3000`) com login:
 
 - **Estado** – bot online, latência, versão, BD, memória, servidores, funcionalidades ligadas.
 - **Base de dados** – todas as coleções do MongoDB: procurar por nome/ID de
@@ -242,8 +246,36 @@ administração (ex.: `http://ip-do-unraid:3000`) com login:
   (coleção capped `botLogs`, ~50 MB), por isso os de antes de um reinício ou
   crash continuam visíveis.
 
+### Login com Discord
+
+Além do utilizador e password, o painel tem o botão **Entrar com Discord**:
+
+- quem **não está no servidor** não entra;
+- **membros** do servidor entram, mas por agora só veem uma página de boas-vindas (a API não lhes
+  dá acesso a nada);
+- **mods** têm acesso a tudo, como com a password. Mod = quem tem a permissão **Administrator**
+  (a mesma que os comandos de mod, como `!dm`, pedem) **ou** o cargo de mod (`roles.mod` em
+  Configurações → Canais e cargos).
+
+O cargo é verificado em cada pedido: tirar o cargo de mod a alguém tira-lhe logo o acesso, e quem
+sai do servidor fica com a sessão terminada. O login pede ao Discord só o scope `identify` (quem é
+a pessoa); se está no servidor e que cargos tem, vê-o o bot.
+
+Para ligar:
+
+1. Em <https://discord.com/developers/applications>, abre a aplicação do bot → **OAuth2**.
+2. Copia o **Client Secret** (Reset Secret, se nunca o viste) para `DISCORD_CLIENT_SECRET` no `.env`.
+3. Em **Redirects**, adiciona o endereço do painel + `/api/auth/discord/callback`, exatamente como
+   o browser o vê (ex.: `https://bot.exemplo.pt/api/auth/discord/callback` ou
+   `http://192.168.1.10:3000/api/auth/discord/callback`), e põe o mesmo em `DISCORD_REDIRECT_URI`.
+4. Reinicia o bot. No arranque aparece "Web panel: listening on port 3000 (Discord login on)".
+
+O login com a password (`WEB_PASSWORD`) continua a funcionar e dá acesso total; para ficar só com
+o Discord, tira `WEB_PASSWORD` do `.env`. O bot de dev, se tiver outra aplicação, precisa do seu
+próprio secret e redirect no `.env.dev`.
+
 Segurança: a sessão é um cookie assinado (`HttpOnly`, `SameSite=Strict`, 7
-dias); mudar `WEB_PASSWORD` termina todas as sessões. Ao fim de 5 logins errados
+dias); mudar `WEB_PASSWORD` ou `DISCORD_CLIENT_SECRET` termina todas as sessões. Ao fim de 5 logins errados
 o IP fica bloqueado 15 minutos. Todas as alterações (BD, configurações,
 reinícios, logins) ficam registadas nos logs. O painel usa HTTP simples: não o
 exponhas à Internet sem um reverse proxy com HTTPS (ex.: Nginx Proxy Manager,

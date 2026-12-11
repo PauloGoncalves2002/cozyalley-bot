@@ -1,5 +1,5 @@
 const { EmbedBuilder, Events } = require('discord.js')
-const { channels } = require('../../config')
+const { channels, logging } = require('../../config')
 const { logError } = require('../../lib/utils')
 const history = require('../../lib/history')
 
@@ -26,6 +26,6 @@ module.exports = (client) => {
             .setFooter(footer)
             .setThumbnail(member.user.displayAvatarURL())
             .addFields({ name: member.user.tag, value: member.id })
-        await member.guild.channels.cache.get(channels.joinsAndLeavesLog)?.send({ embeds: [logEmbed] }).catch(logError(`left-message: couldn't post to #joinsAndLeavesLog for ${member.user.tag}`))
+        if (logging.channelJoinsLeaves) await member.guild.channels.cache.get(channels.joinsAndLeavesLog)?.send({ embeds: [logEmbed] }).catch(logError(`left-message: couldn't post to #joinsAndLeavesLog for ${member.user.tag}`))
     })
 }

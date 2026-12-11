@@ -35,6 +35,31 @@ module.exports = {
     },
     color: 0xffb3eb,
 
+    // Each kind of log, on its own: console lines, posts in the Discord log channels, errors and
+    // the text archives. All on by default; switched in the web panel (Configurações → Logs),
+    // without a restart. A feature that is off logs nothing, whatever these say.
+    logging: {
+        // Console (and the web panel's logs)
+        consoleMembers: true, // joins, leaves, nicknames, roles, timeouts, bans
+        consoleMessages: true, // messages sent, edited and deleted
+        consoleVoice: true, // joins/leaves/moves, mute, stream, camera
+        consoleServer: true, // channels, threads, roles and invites created/deleted
+        consoleDms: true, // DMs members send to the bot
+        consoleRateLimits: true, // Discord rate limit waits
+        // Discord log channels
+        channelJoinsLeaves: true, // joinsAndLeavesLog
+        channelMessages: true, // messagesLog
+        channelCalls: true, // callLog
+        channelInvites: true, // inviteLog
+        channelBot: true, // botLog: moderation, rank changes, daily rank summary, DMs sent
+        // Errors
+        errorsChannel: true, // every console error posted to the errors channel
+        // Archives (text copies in the mods-only channels)
+        archiveSurveys: true, // 📁│survey-backups (the survey channel is deleted either way)
+        archiveCalls: true, // 📁│call-backups (the call chat is deleted either way)
+        archiveDms: true, // 📬│dm-log
+    },
+
     // Automatic database backups (features/backup.js). Also editable in the web panel.
     backup: {
         intervalHours: Number(process.env.BACKUP_INTERVAL_HOURS) || 168, // every 7 days

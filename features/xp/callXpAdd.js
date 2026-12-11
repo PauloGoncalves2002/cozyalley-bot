@@ -43,7 +43,7 @@ function whoWasThere(channel, { leaver, joiner, changed } = {}) {
     return [...there.values()]
 }
 
-async function settle(member, people, stillInCall, away) {
+async function settle(member, people, stillInCall, away, { channelId, others } = {}) {
     const memberId = member.id
     const userDb = await User.findOne({ discordId: memberId }, { firstJoin: 1, birthday: 1 }).lean()
     const now = new Date()
@@ -60,6 +60,8 @@ async function settle(member, people, stillInCall, away) {
 
     const event = { u: memberId, t: 'call', at: now, ms, people }
     if (away) event.away = true
+    if (channelId) event.vc = channelId
+    if (others?.length) event.w = others // who they were with, for the yearly recap
     if (isSupporter(member)) event.sup = true
     const xp = await xpStore.record(event, { firstJoin: userDb.firstJoin, birthday: userDb.birthday })
     console.log(`XP: ${member.user.tag} +${xp.toFixed(1)} call XP for ${Math.round(ms / 60_000)} min with ${people} people${away ? ' (away)' : ''}`)
@@ -76,7 +78,8 @@ async function settleChannel(channel, { leaver, joiner, changed } = {}) {
     const there = whoWasThere(channel, { leaver, joiner, changed })
     const people = await countPeople(there.filter((p) => !p.away).map((p) => p.member))
 
-    await Promise.all(there.map((p) => settle(p.member, people, p.stays, p.away)))
+    const ids = there.map((p) => p.member.id)
+    await Promise.all(there.map((p) => settle(p.member, people, p.stays, p.away, { channelId: channel.id, others: ids.filter((id) => id !== p.member.id) })))
     if (joiner && !joiner.user.bot) await settle(joiner, 0, true) // just starts the timer
 }
 

@@ -502,6 +502,7 @@ const CONFIG_TABS = [
     ['discord', 'Canais e cargos'],
     ['xp', 'XP e ranks'],
     ['survey', 'Inquérito'],
+    ['recap', 'Recap'],
     ['backups', 'Backups'],
     ['logs', 'Logs'],
     ['env', 'Ambiente'],
@@ -592,6 +593,16 @@ const FIELD_LABELS = {
     },
     survey: {
         kickAfterDays: ['Expulsar ao fim de (dias)', 'Quem não acabar o inquérito neste tempo é expulso (pode voltar com um convite). 0 = nunca'],
+    },
+    recap: {
+        enabled: ['Recap ligado', 'Os membros veem os seus recaps no painel e com /recap'],
+        openDay: ['Abre no dia (dezembro)', 'O recap do ano abre neste dia de dezembro. Até lá só os mods o veem'],
+        openHour: ['Abre à hora', 'Hora do servidor (Lisboa)'],
+        dm: ['DM a 1 de janeiro', 'Envia o recap por DM'],
+        dmHour: ['Hora da DM', 'A partir desta hora de 1 de janeiro (as que falharem seguem até dia 7)'],
+        dmMinRank: ['Rank mínimo para a DM', '3 = Silver. Abaixo disto só recebe quem a ligar com /recap dm:on'],
+        minMessages: ['Mínimo de mensagens', 'Só há DM para um ano com pelo menos estas mensagens…'],
+        minCallHours: ['Mínimo de horas em call', '…ou estas horas em call'],
     },
     backup: {
         intervalHours: ['Intervalo (horas)', '24 = diário, 168 = semanal'],
@@ -730,7 +741,7 @@ function editObject(section, draft, onChange, ctx) {
         }
         let control
         if (typeof value === 'boolean') return field(label, hint, toggleInput(value, set), { inline: true })
-        if (typeof value === 'number') control = numberInput(value, set, { min: 1, step: key === 'keep' ? 1 : 'any' })
+        if (typeof value === 'number') control = numberInput(value, set, { min: section.key === 'recap' ? 0 : 1, step: key === 'keep' || section.key === 'recap' ? 1 : 'any' })
         else if (Array.isArray(value) && idType) control = editIdList(section, value, idType, set, ctx)
         else if (idType && (value === null || SNOWFLAKE.test(value))) control = idPicker(value, idType, set, ctx.lookup, { nullable: value === null || key === 'surveyBackup' || key === 'callBackup' || key === 'dmLog' })
         else if (typeof value === 'string') control = textInput(value, set)

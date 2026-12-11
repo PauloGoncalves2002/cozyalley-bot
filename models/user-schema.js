@@ -16,7 +16,9 @@ const userSchema = new mongoose.Schema({
     local: String,
     description: String,
     birthday: Date,
-    birthdayDmYear: Number, // year of the last birthday DM (lib/memberDms.js), so it goes out once a year
+    birthdayDmYear: Number,
+    recapDm: Boolean, // the yearly recap DM: true = on, false = off, unset = by rank (config.recap.dmMinRank)
+    recapDmYear: Number, // the last year whose recap DM was sent (features/recap.js) // year of the last birthday DM (lib/memberDms.js), so it goes out once a year
     firstJoin: Date,
     primaryLanguage: String,
     surveyProgress: Number,

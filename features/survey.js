@@ -1,17 +1,22 @@
 const { ChannelType, Events, PermissionFlagsBits } = require('discord.js')
 const User = require('../models/user-schema')
-const { categories, roles } = require('../config')
+const config = require('../config')
+const { categories, roles } = config
 const { sleep, getAge } = require('../lib/utils')
 const { syncRank } = require('../lib/xp')
 const xpStore = require('../lib/xpStore')
 const { archiveSurvey } = require('../lib/survey-backup')
-const { sendWelcomeDm } = require('../lib/memberDms')
+const { sendWelcomeDm, sendDm } = require('../lib/memberDms')
+const { fetchAllMembers } = require('../lib/members')
 
 // New members get a private "welcome-survey" channel (its topic is their user ID)
 // and answer 5 questions. `surveyProgress` stores which question they are on.
 
 const PERMS = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory]
 const code = (text) => `\`\`\`${text}\`\`\``
+const DAY = 86_400_000
+const HOUR = 3_600_000
+const SNOWFLAKE = /^\d{17,20}$/
 
 const TEXT = {
     pt: {
@@ -150,6 +155,73 @@ async function processAnswer(message) {
     }
 }
 
+// --- Survey channels left behind, and members who never finish ------------------------------
+
+const archiving = new Set() // survey channel IDs being archived, so two paths can't archive one twice
+const kicking = new Set() // member IDs being kicked here, so the leave handler leaves their channel to us
+const cantKick = new Set() // member IDs already reported as not kickable (reported once, not every hour)
+
+/** The survey channels of the server: in the survey category, with a member ID as topic. */
+const surveyChannels = (guild) => guild.channels.cache.filter((c) => c.parentId === categories.survey && SNOWFLAKE.test(c.topic ?? ''))
+
+/** Archives a survey channel and starts the member's survey over (also their language). Once per channel. */
+async function closeSurvey(channel, memberId, status, Users = User) {
+    if (archiving.has(channel.id)) return false
+    archiving.add(channel.id)
+    try {
+        await Users.updateOne({ discordId: memberId }, { $set: { surveyProgress: 0 }, $unset: { primaryLanguage: 1 } })
+        await archiveSurvey(channel, memberId, status)
+        return true
+    } finally {
+        archiving.delete(channel.id)
+    }
+}
+
+const kickDm = (days) =>
+    `**CozyAlley:** you were removed from the server because the welcome survey wasn't finished in ${days} days. You can come back anytime with an invite and do it again.\n` +
+    `**CozyAlley:** o bot tirou-te do servidor porque o inquérito de boas-vindas não foi acabado em ${days} dias. Podes voltar quando quiseres com um convite e fazê-lo outra vez.`
+
+/**
+ * Goes through the survey channels: the ones of members no longer in the server (they left while
+ * the bot was offline or restarting) are archived, and members who joined more than
+ * config.survey.kickAfterDays days ago without finishing are kicked (0 = never).
+ */
+async function checkSurveys(guild, { now = Date.now(), Users = User, members } = {}) {
+    const channels = surveyChannels(guild)
+    if (!channels.size) return
+    members ??= await fetchAllMembers(guild)
+    const days = Number(config.survey?.kickAfterDays) || 0
+
+    for (const channel of channels.values()) {
+        const id = channel.topic
+        try {
+            const member = members.get(id)
+            if (!member) {
+                if (await closeSurvey(channel, id, 'uncompleted', Users)) console.log(`Survey: member ${id} is no longer in the server, survey archived`)
+                continue
+            }
+            if (!days || member.user.bot || !member.joinedTimestamp || now - member.joinedTimestamp < days * DAY) continue
+            if (!member.kickable) {
+                if (!cantKick.has(id)) console.error(`Survey: can't kick ${member.user.tag}, who hasn't finished the survey in ${days} days (missing "Kick Members" permission or their role is above the bot's)`)
+                cantKick.add(id)
+                continue
+            }
+
+            kicking.add(id)
+            try {
+                await sendDm(member.user, kickDm(days), { guild, kind: 'survey kick' }).catch((err) => console.error(`Survey: couldn't DM ${member.user.tag} before the kick:`, err))
+                await member.kick(`Welcome survey not finished in ${days} days`)
+                console.log(`Survey: kicked ${member.user.tag}, who hadn't finished the survey ${days} days after joining`)
+                await closeSurvey(channel, id, `kicked (not finished in ${days} days)`, Users)
+            } finally {
+                kicking.delete(id)
+            }
+        } catch (err) {
+            console.error(`survey: check of survey channel #${channel.name} (member ${id}) failed:`, err)
+        }
+    }
+}
+
 module.exports = (client) => {
     client.on(Events.GuildMemberAdd, (member) =>
         startSurvey(member).catch((err) => console.error(`survey: couldn't start for ${member.user.tag}:`, err)),
@@ -157,6 +229,11 @@ module.exports = (client) => {
 
     async function startSurvey(member) {
         if (member.user.bot) return
+
+        // A survey channel left from an earlier join (e.g. they left while the bot was offline)
+        for (const old of surveyChannels(member.guild).filter((c) => c.topic === member.id).values()) {
+            await closeSurvey(old, member.id, 'uncompleted')
+        }
 
         const userDb = await User.findOne({ discordId: member.id })
         if (userDb?.surveyProgress > 4) {
@@ -166,7 +243,8 @@ module.exports = (client) => {
 
         await User.updateOne(
             { discordId: member.id },
-            { $set: { surveyProgress: 0 }, $setOnInsert: { firstJoin: new Date() } },
+            // The language is asked again too: with one left from an earlier try, the first answer was ignored
+            { $set: { surveyProgress: 0 }, $unset: { primaryLanguage: 1 }, $setOnInsert: { firstJoin: new Date() } },
             { upsert: true },
         )
 
@@ -202,15 +280,28 @@ module.exports = (client) => {
     })
 
     client.on(Events.GuildMemberRemove, async (member) => {
+        if (kicking.has(member.id)) return // kicked by checkSurveys, which archives the channel itself
         const surveyChannel = member.guild.channels.cache.find((c) => c.topic === member.id)
         if (!surveyChannel) return
 
         try {
-            await User.updateOne({ discordId: member.id }, { surveyProgress: 0 })
-            await archiveSurvey(surveyChannel, member.id, 'uncompleted')
-            console.log(`Survey: ${member.user.tag} left before finishing, survey archived`)
+            if (await closeSurvey(surveyChannel, member.id, 'uncompleted')) console.log(`Survey: ${member.user.tag} left before finishing, survey archived`)
         } catch (err) {
             console.error(`survey: couldn't archive the survey of ${member.user.tag}:`, err)
         }
     })
+
+    // Hourly, and shortly after startup (after a restart the leaves it missed are caught here)
+    const check = () => {
+        for (const guild of client.guilds.cache.values()) {
+            checkSurveys(guild).catch((err) => console.error(`survey: check of ${guild.name} failed:`, err))
+        }
+    }
+    client.once(Events.ClientReady, () => {
+        setTimeout(check, 30_000).unref()
+        setInterval(check, HOUR).unref()
+    })
 }
+
+module.exports.checkSurveys = checkSurveys
+module.exports.kickDm = kickDm

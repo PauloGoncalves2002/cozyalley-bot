@@ -455,6 +455,7 @@ const CONFIG_TABS = [
     ['general', 'Geral'],
     ['discord', 'Canais e cargos'],
     ['xp', 'XP e ranks'],
+    ['survey', 'Inquérito'],
     ['backups', 'Backups'],
     ['env', 'Ambiente'],
 ]
@@ -495,6 +496,9 @@ const FIELD_LABELS = {
         everyone: ['@everyone'],
         mod: ['Moderadores'],
         ranks: ['Cargos dos ranks'],
+    },
+    survey: {
+        kickAfterDays: ['Expulsar ao fim de (dias)', 'Quem não acabar o inquérito neste tempo é expulso (pode voltar com um convite). 0 = nunca'],
     },
     backup: {
         intervalHours: ['Intervalo (horas)', '24 = diário, 168 = semanal'],

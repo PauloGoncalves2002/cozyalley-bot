@@ -80,6 +80,9 @@ test('settings are validated, saved and applied in place', async () => {
     assert.match(settings.validate('features', { nope: true }), /Unknown feature/)
     assert.match(settings.validate('roles', { ...config.roles, ranks: ['1'] }), /must list/)
     assert.match(settings.validate('mode', 'dev'), /Unknown section/)
+    assert.match(settings.validate('survey', { kickAfterDays: -1 }), /0 or more/)
+    assert.match(settings.validate('survey', { kickAfterDays: 2.5 }), /whole number/)
+    assert.equal(settings.validate('survey', { kickAfterDays: 0 }), null)
     await assert.rejects(settings.set('thematicXp', 'lots'), /must be a number/)
 
     // objects change in place, so modules that destructured them see the new value

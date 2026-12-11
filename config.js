@@ -66,6 +66,12 @@ module.exports = {
         keep: Number(process.env.BACKUP_KEEP) || 8, // automatic backups kept (older ones are deleted)
     },
 
+    // Welcome survey (features/survey.js). Also editable in the web panel.
+    survey: {
+        // Members who haven't finished the survey this many days after joining are kicked. 0 = never.
+        kickAfterDays: process.env.SURVEY_KICK_DAYS ? Number(process.env.SURVEY_KICK_DAYS) : 7,
+    },
+
     channels: {
         botLog: '782340550141280315',
         goodNews: '782340549268209676',

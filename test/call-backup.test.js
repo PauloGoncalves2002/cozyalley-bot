@@ -143,6 +143,17 @@ test('archiveAndDeleteChat saves then deletes the chat', async () => {
     assert.equal(chat.deleted, true)
 })
 
+test('with call archives off the chat is deleted without a copy', async (t) => {
+    const { logging } = require('../config')
+    logging.archiveCalls = false
+    t.after(() => (logging.archiveCalls = true))
+    const guild = fakeGuild()
+    const chat = fakeChat([message(ana, 'olá')], { guild })
+    await archiveAndDeleteChat(chat, "🔊│ ana's call")
+    assert.equal(guild.sent.length, 0)
+    assert.equal(chat.deleted, true)
+})
+
 test('archiveAndDeleteChat keeps the chat when saving fails', async (t) => {
     t.mock.method(console, 'error', () => {})
     const guild = fakeGuild({ sendError: new Error('Missing Access') })

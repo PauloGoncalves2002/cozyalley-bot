@@ -1,11 +1,11 @@
 const { EmbedBuilder, Events } = require('discord.js')
-const { channels } = require('../../config')
+const { channels, logging } = require('../../config')
 
 // Logs when someone creates an invite
 module.exports = (client) => {
     client.on(Events.InviteCreate, (invite) => {
         const logChannel = invite.guild?.channels.cache.get(channels.inviteLog)
-        if (!logChannel) return
+        if (!logChannel || !logging.channelInvites) return
 
         const embed = new EmbedBuilder()
             .addFields(

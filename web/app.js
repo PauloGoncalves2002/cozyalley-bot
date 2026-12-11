@@ -502,8 +502,55 @@ const CONFIG_TABS = [
     ['discord', 'Canais e cargos'],
     ['xp', 'XP e ranks'],
     ['backups', 'Backups'],
+    ['logs', 'Logs'],
     ['env', 'Ambiente'],
 ]
+
+// The Logs tab: the switches of the "logging" section, in groups. Keys not listed here (added to
+// config.js later) still show, in a last group.
+const LOG_GROUPS = [
+    ['Consola', 'Linhas nos logs da consola (e na página Logs do painel)', {
+        consoleMembers: ['Membros', 'Entradas, saídas, nomes, cargos, timeouts e bans'],
+        consoleMessages: ['Mensagens', 'Mensagens enviadas, editadas e apagadas'],
+        consoleVoice: ['Voz', 'Entradas e saídas de chamadas, mute, stream e câmara'],
+        consoleServer: ['Servidor', 'Canais, threads, cargos e convites criados/apagados'],
+        consoleDms: ['DMs recebidas', 'DMs que os membros enviam ao bot'],
+        consoleRateLimits: ['Rate limits', 'Esperas por causa dos limites do Discord'],
+    }],
+    ['Canais de log', 'Mensagens nos canais de log do Discord', {
+        channelJoinsLeaves: ['Entradas e saídas', 'Canal "Log de entradas e saídas" (as notícias públicas continuam)'],
+        channelMessages: ['Mensagens', 'Canal "Log de mensagens"'],
+        channelCalls: ['Chamadas', 'Canal "Log de chamadas"'],
+        channelInvites: ['Convites', 'Canal "Log de convites"'],
+        channelBot: ['Log do bot', 'Moderação, mudanças de rank, resumo diário dos ranks e DMs enviadas'],
+    }],
+    ['Erros', null, {
+        errorsChannel: ['Canal de erros', 'Publica cada erro no canal "Erros" (na consola aparecem sempre)'],
+    }],
+    ['Arquivos', 'Cópias em texto nos canais só para mods', {
+        archiveSurveys: ['Inquéritos', '📁│survey-backups. Desligado: o canal do inquérito é apagado sem cópia'],
+        archiveCalls: ['Chats de chamadas', '📁│call-backups. Desligado: o chat é apagado sem cópia'],
+        archiveDms: ['DMs', '📬│dm-log: DMs que o bot envia e recebe'],
+    }],
+]
+
+/** logging: one card of switches per group. */
+function editLogging(section, draft, onChange) {
+    const known = new Set(LOG_GROUPS.flatMap(([, , keys]) => Object.keys(keys)))
+    const rest = Object.fromEntries(Object.keys(draft).filter((k) => !known.has(k)).map((k) => [k, [k]]))
+    const groups = Object.keys(rest).length ? [...LOG_GROUPS, ['Outros', null, rest]] : LOG_GROUPS
+    return {
+        el: h('div', { class: 'log-groups' }, groups.map(([title, hint, keys]) => h('div', { class: 'log-group' },
+            h('h3', {}, title, hint && h('span', { class: 'muted small' }, ` — ${hint}`)),
+            h('div', { class: 'fields switches' }, Object.entries(keys).filter(([key]) => key in draft).map(([key, [label, keyHint]]) =>
+                field(label, keyHint, toggleInput(draft[key], (v) => {
+                    draft[key] = v
+                    onChange(draft)
+                }), { inline: true }),
+            )),
+        ))),
+    }
+}
 
 // Labels for the keys inside sections: [label, hint]. Keys not listed show the key itself.
 const FIELD_LABELS = {
@@ -811,6 +858,7 @@ function editJson(section, draft, onChange) {
 function editorFor(section, draft, onChange, ctx) {
     if (section.key === 'rankRequirements') return editRanks(section, draft, onChange, ctx)
     if (section.key === 'xpChannels') return editXpChannels(section, draft, onChange, ctx)
+    if (section.key === 'logging') return editLogging(section, draft, onChange, ctx)
     if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
     if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
     return editJson(section, draft, onChange, ctx)

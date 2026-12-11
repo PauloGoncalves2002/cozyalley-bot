@@ -180,13 +180,16 @@ const PAGES = [
     ['status', 'Estado'],
     ['db', 'Base de dados'],
     ['stats', 'Estatísticas'],
+    ['recap', 'Recap'],
     ['config', 'Configurações'],
     ['backups', 'Backups'],
     ['logs', 'Logs'],
 ]
 
+const MEMBER_PAGES = [['recap', 'Recap']] // what members who aren't mods can open
+
 function layout(active, content) {
-    const pages = me?.full ? PAGES : []
+    const pages = me?.full ? PAGES : MEMBER_PAGES
     const nav = h('nav', { class: 'nav' }, pages.map(([id, label]) => h('a', { href: `#/${id}`, class: id === active ? 'active' : null }, label)))
     const logout = h('button', {
         onclick: async () => {
@@ -222,25 +225,16 @@ async function route() {
             return
         }
     }
-    if (!me.full) return memberPage()
     const [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/')
-    const pages = { status: statusPage, db: dbPage, stats: statsPage, config: configPage, backups: backupsPage, logs: logsPage }
-    const render = pages[page] ?? statusPage
+    const pages = me.full
+        ? { status: statusPage, db: dbPage, stats: statsPage, recap: recapPage, config: configPage, backups: backupsPage, logs: logsPage }
+        : { recap: recapPage }
+    const render = pages[page] ?? (me.full ? statusPage : recapPage)
     try {
         await render(rest.map(decodeURIComponent))
     } catch (err) {
         if (me) layout(page, h('div', { class: 'card error-text' }, err.message))
     }
-}
-
-// ---- Members (not mods) -------------------------------------------------------------------
-
-// Server members who aren't mods can log in, but there is nothing for them in the panel yet.
-function memberPage() {
-    layout(null, h('div', { class: 'card' },
-        h('h1', {}, `Olá, ${me.user}!`),
-        h('p', { class: 'muted' }, 'Estás dentro do painel do CozyAlley. Por agora ainda não há nada para veres aqui, mas vem aí.'),
-    ))
 }
 
 // ---- Status --------------------------------------------------------------------------------
@@ -2022,6 +2016,481 @@ async function timelineStats(container) {
         clearTimeout(poll)
     }
     await load()
+}
+
+// ---- Yearly recap ----------------------------------------------------------------------------
+
+// The member's year (lib/recap.js): an introduction in slides, the stats of each year, and an
+// image to share, drawn here on a canvas. Members see their own; mods can open anyone's.
+
+const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+const MONTHS_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+const WEEKDAYS_PT = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+const PERSONALITIES = {
+    callKing: ['Lenda da call', 'Passaste mais tempo em call do que quase toda a gente. A call sem ti não é a mesma.'],
+    chatterbox: ['Tagarela oficial', 'Poucos escreveram tanto como tu. O chat nunca esteve parado contigo.'],
+    nightOwl: ['Coruja noturna', 'A tua melhor hora é quando os outros dormem.'],
+    regular: ['Sempre presente', 'Dias e dias seguidos por cá. A casa é tua.'],
+    earlyBird: ['Madrugador', 'Bom dia, CozyAlley! Chegas antes de toda a gente.'],
+    weekender: ['Fã de fins de semana', 'Sábado e domingo são contigo.'],
+    cozy: ['Alma cozy', 'Discreto mas sempre por perto. É disso que a CozyAlley é feita.'],
+}
+const RECAP_COLORS = ['#ffb3eb', '#8fb8ff', '#7fd8a4', '#f3c969']
+const HOUR_MS = 3_600_000
+
+const hoursOf = (ms) => Math.round(ms / HOUR_MS)
+const fmtDay = (iso) => {
+    const d = new Date(`${iso}T12:00:00Z`)
+    return `${d.getUTCDate()} de ${MONTHS_LONG[d.getUTCMonth()]}`
+}
+const recapSeenKey = (r) => `recapSeen:${r.id}:${r.year}`
+
+async function recapPage(args) {
+    const [yearArg, idArg] = args
+    const asked = me.full && idArg && SNOWFLAKE.test(idArg) ? idArg : null
+    const q = asked ? `?u=${asked}` : ''
+    const container = h('div', { class: 'recap' })
+    layout('recap', container)
+
+    const list = await api('GET', `/api/recap${q}`)
+    const header = h('div', { class: 'row between recap-head' }, h('div', {}, h('h1', {}, 'Recap'), h('p', { class: 'muted' }, 'O teu ano na CozyAlley, um recap por ano.')))
+    if (me.full) header.append(recapMemberPicker(asked, yearArg))
+    if (!list.enabled && !me.full) return container.replaceChildren(header, h('div', { class: 'card' }, h('p', { class: 'muted' }, 'O recap está desligado de momento.')))
+    if (!list.id) return container.replaceChildren(header, h('div', { class: 'card muted' }, 'Escolhe um membro para veres o recap dele (a sessão por palavra-passe não tem conta do Discord).'))
+    if (!list.years.length) {
+        return container.replaceChildren(header, h('div', { class: 'card' },
+            h('h2', {}, 'Ainda não há recap para ti'),
+            h('p', { class: 'muted' }, `O recap do ano abre a 31 de dezembro à noite. Até lá, continua a aparecer nas calls e nos chats! 👀`),
+        ))
+    }
+    const year = list.years.some((y) => String(y.year) === yearArg) ? Number(yearArg) : list.years.find((y) => y.open)?.year ?? list.years[0].year
+    const latestOpen = list.years.find((y) => y.open)?.year
+    const tabs = h('div', { class: 'segmented recap-years', role: 'tablist', 'aria-label': 'Ano' },
+        list.years.map((y) => h('button', {
+            role: 'tab',
+            'aria-selected': String(y.year === year),
+            class: y.year === year ? 'active' : null,
+            onclick: () => (location.hash = `#/recap/${y.year}${asked ? `/${asked}` : ''}`),
+        }, String(y.year), y.year === latestOpen && y.year !== year && h('span', { class: 'badge accent' }, 'novo'), !y.open && h('span', { class: 'badge warn' }, 'pré-visualização'))),
+    )
+    header.append(tabs)
+    const body = h('div', {}, h('p', { class: 'muted' }, 'A carregar…'))
+    container.replaceChildren(header, body)
+
+    const r = await api('GET', `/api/recap/${year}${q}`)
+    const self = r.id === me.id
+    body.replaceChildren(recapView(r, { latest: year === latestOpen, self }))
+    // The first time someone opens their newest recap, the introduction plays by itself
+    if (self && r.open && year === latestOpen && !localStorage.getItem(recapSeenKey(r))) recapIntro(r)
+}
+
+/** Mods: whose recap to see (by Discord ID or name). */
+function recapMemberPicker(asked, yearArg) {
+    const input = h('input', { placeholder: 'ID do membro…', value: asked ?? '', class: 'mono', style: 'width: 200px' })
+    const go = () => {
+        const id = input.value.trim()
+        if (id && !SNOWFLAKE.test(id)) return toast('Escreve o ID do Discord do membro', 'error')
+        location.hash = `#/recap/${yearArg ?? ''}${id ? `/${id}` : ''}`
+    }
+    input.addEventListener('keydown', (e) => e.key === 'Enter' && go())
+    return h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Ver recap de:'), input, h('button', { onclick: go }, 'Ver'), asked && h('button', { onclick: () => (location.hash = `#/recap/${yearArg ?? ''}`) }, 'O meu'))
+}
+
+function recapView(r, { latest, self }) {
+    const person = r.people?.[r.id] ?? {}
+    const name = person.name ?? r.id
+    const top = r.position.call.top <= r.position.messages.top ? { n: r.position.call.top, what: 'em horas de call' } : { n: r.position.messages.top, what: 'em mensagens' }
+    const rankName = (n) => (n ? r.rankNames[n - 1] ?? `rank ${n}` : null)
+    const badges = [
+        top.n <= 50 && [`Top ${top.n}%`, top.what],
+        r.rank.to && r.rank.from && r.rank.to !== r.rank.from ? [rankName(r.rank.to), `${r.rank.to > r.rank.from ? 'subiste' : 'estavas'} de ${rankName(r.rank.from)}`] : r.rank.now && r.partial && [rankName(r.rank.now), 'o teu rank'],
+        r.memberSince && [memberFor(r.memberSince, r.year), 'na CozyAlley'],
+    ].filter(Boolean)
+    const hero = h('section', { class: `card recap-hero${latest ? ' latest' : ''}` },
+        h('div', { class: 'recap-hero-text' },
+            h('div', { class: 'recap-kicker' }, latest ? (self ? 'O TEU RECAP MAIS RECENTE' : 'RECAP MAIS RECENTE') : `RECAP DE ${r.year}`),
+            h('h2', {}, self ? `O teu ${r.year} na CozyAlley` : `O ${r.year} de ${name} na CozyAlley`),
+            h('p', { class: 'muted' }, PERSONALITIES[r.personality]?.[0] ? `${PERSONALITIES[r.personality][0]}. ${PERSONALITIES[r.personality][1]}` : ''),
+            r.partial && h('p', { class: 'small warn-text' }, 'O ano ainda não acabou: os números vão mudando até 31 de dezembro.'),
+            h('div', { class: 'row' },
+                h('button', { class: 'primary', onclick: () => recapIntro(r) }, '▶ Ver a introdução outra vez'),
+                h('button', { onclick: () => downloadRecapImage(r) }, '⬇ Descarregar imagem'),
+            ),
+        ),
+        h('div', { class: 'recap-badges' }, badges.map(([value, label]) => h('div', { class: 'recap-badge' }, h('strong', {}, value), h('span', {}, label)))),
+    )
+
+    const stat = (label, value, sub) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), sub && h('div', { class: 'muted small' }, sub))
+    const stats = h('div', { class: 'stats' },
+        stat('Mensagens', fmtNumber(r.messages), r.bestMonth !== null && `mais em ${MONTHS_LONG[r.bestMonth]}`),
+        stat('Horas em call', `${fmtNumber(hoursOf(r.callMs))} h`, r.longestSessionMs ? `maior sessão: ${fmtHours(r.longestSessionMs)}` : null),
+        stat('Dias ativos', fmtNumber(r.activeDays), `de ${r.days.length}`),
+        stat('Maior sequência', `${fmtNumber(r.streak)} dias`, 'seguidos com atividade'),
+        stat('XP ganho', fmtNumber(r.xp), r.xpEstimated ? 'estimado (parte do ano antes do registo de XP)' : null),
+        r.favHour !== null && stat('Hora favorita', `${r.favHour}h`, PERSONALITIES[r.personality]?.[0]),
+    )
+
+    const people = r.partners.map((p, i) => {
+        const info = r.people?.[p.id] ?? {}
+        return h('div', { class: 'recap-person' },
+            info.avatar ? h('img', { src: info.avatar, alt: '', width: 40, height: 40 }) : h('span', { class: 'recap-avatar', style: `background:${RECAP_COLORS[i]}` }, (info.name ?? '?').slice(0, 1).toUpperCase()),
+            h('div', { class: 'grow' }, h('strong', {}, info.name ?? p.id), h('div', { class: 'muted small' }, i === 0 ? 'A tua dupla do ano' : `${i + 1}.º lugar`)),
+            h('strong', { class: 'recap-big' }, `${fmtNumber(hoursOf(p.ms))} h`),
+        )
+    })
+    const maxCh = r.channels[0]?.n || 1
+    const more = [
+        r.bestDay && ['Dia mais ativo', `${fmtDay(r.bestDay.day)} (${fmtNumber(r.bestDay.messages)} mensagens)`],
+        r.favWeekday !== null && ['Dia da semana favorito', WEEKDAYS_PT[r.favWeekday]],
+        r.bestCallMonth !== null && ['Mês com mais call', MONTHS_LONG[r.bestCallMonth]],
+        ['Pessoas que convidaste', fmtNumber(r.invites)],
+        ['Awards recebidos', fmtNumber(r.awards)],
+        r.dailies > 0 && ['!daily feitos', fmtNumber(r.dailies)],
+        r.position.messages.pos && ['Posição em mensagens', `#${r.position.messages.pos} de ${r.position.messages.of}`],
+        r.position.call.pos && ['Posição em horas de call', `#${r.position.call.pos} de ${r.position.call.of}`],
+        r.memberSince && ['Membro desde', new Date(r.memberSince).toLocaleDateString('pt-PT', { dateStyle: 'long' })],
+    ].filter(Boolean)
+
+    return h('div', { class: 'recap-body' },
+        hero,
+        stats,
+        h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Atividade ao longo do ano'), recapLegend()), recapHeatmap(r)),
+        h('div', { class: 'recap-grid' },
+            h('section', { class: 'card' }, h('h2', {}, 'Por mês'), recapMonths(r)),
+            h('section', { class: 'card' },
+                h('h2', {}, 'Canais onde mais escreveste'),
+                r.channels.length
+                    ? h('ol', { class: 'recap-channels' }, r.channels.map((c) => h('li', {},
+                        h('div', { class: 'grow' }, h('strong', {}, c.name), h('div', { class: 'recap-bar' }, h('span', { style: `width:${Math.round((c.n / maxCh) * 100)}%` }))),
+                        h('span', { class: 'muted' }, fmtNumber(c.n)))))
+                    : h('p', { class: 'muted' }, 'Sem mensagens este ano.'),
+                h('p', { class: 'muted small' }, 'Os chats de todas as calls contam como um só.'),
+            ),
+            h('section', { class: 'card' }, h('h2', {}, 'Com quem estiveste mais em call'), people.length ? people : h('p', { class: 'muted' }, 'Sem calls com outras pessoas este ano.')),
+            h('section', { class: 'card' }, h('h2', {}, 'Mais do teu ano'), h('dl', { class: 'recap-more' }, more.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))),
+        ),
+    )
+}
+
+function fmtHours(ms) {
+    const minutes = Math.round(ms / 60_000)
+    return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`
+}
+
+/** "2 anos", "8 meses"... a member had been in the server at the end of `year`. */
+function memberFor(since, year) {
+    const end = Math.min(Date.now(), Date.UTC(year + 1, 0, 1))
+    const months = Math.floor((end - new Date(since)) / (30.44 * 86_400_000))
+    if (months >= 12) return `${Math.floor(months / 12)} ano${months >= 24 ? 's' : ''}`
+    return months >= 1 ? `${months} ${months === 1 ? 'mês' : 'meses'}` : 'novo'
+}
+
+const HEAT_LEVELS = ['var(--panel-2)', '#5a3a58', '#8f5584', '#c97ab5', '#ffb3eb']
+function recapLegend() {
+    return h('div', { class: 'recap-legend muted small' }, 'menos', HEAT_LEVELS.map((c) => h('span', { style: `background:${c}` })), 'mais')
+}
+
+/** One square per day, a column per week (Monday first), darker = more messages and call time. */
+function recapHeatmap(r) {
+    const score = r.days.map(([m, min]) => m + min / 10)
+    const nonZero = score.filter(Boolean).sort((a, b) => a - b)
+    const q = (p) => nonZero[Math.min(nonZero.length - 1, Math.floor(p * nonZero.length))] ?? 0
+    const cuts = [q(0.25), q(0.5), q(0.75)]
+    const level = (v) => (!v ? 0 : v <= cuts[0] ? 1 : v <= cuts[1] ? 2 : v <= cuts[2] ? 3 : 4)
+    const first = new Date(Date.UTC(r.year, 0, 1))
+    const pad = (first.getUTCDay() + 6) % 7
+    const cells = []
+    for (let i = 0; i < pad; i++) cells.push(h('span', { class: 'empty' }))
+    r.days.forEach(([m, min], i) => {
+        const d = new Date(first.getTime() + i * 86_400_000)
+        cells.push(h('span', { title: `${d.getUTCDate()} ${MONTHS_SHORT[d.getUTCMonth()]}: ${fmtNumber(m)} mensagens, ${fmtNumber(min)} min em call`, style: `background:${HEAT_LEVELS[level(score[i])]}` }))
+    })
+    return h('div', { class: 'recap-heat-wrap' },
+        h('div', { class: 'recap-heat', role: 'img', 'aria-label': 'Mapa de calor da atividade: um quadrado por dia' }, cells),
+        h('div', { class: 'recap-heat-months muted small' }, MONTHS_SHORT.map((m) => h('span', {}, m))),
+    )
+}
+
+function recapMonths(r) {
+    const width = 340
+    const height = 180
+    const bottom = 20
+    const maxM = Math.max(1, ...r.months.map((m) => m.messages))
+    const maxC = Math.max(1, ...r.months.map((m) => m.callMs))
+    const col = width / 12
+    const bar = Math.max(4, col * 0.32)
+    const usable = height - bottom - 6
+    return h('div', {},
+        h('div', { class: 'recap-legend muted small' }, h('span', { style: 'background:#ffb3eb' }), 'Mensagens', h('span', { style: 'background:#8fb8ff; margin-left: 10px' }), 'Horas em call'),
+        svg('svg', { viewBox: `0 0 ${width} ${height}`, width: '100%', role: 'img', 'aria-label': 'Mensagens e horas em call por mês' },
+            r.months.map((m, i) => {
+                const x = i * col + col / 2
+                const hm = (m.messages / maxM) * usable
+                const hc = (m.callMs / maxC) * usable
+                return svg('g', {},
+                    svg('rect', { x: x - bar - 1, y: height - bottom - hm, width: bar, height: hm, rx: 2, fill: '#ffb3eb' }, svg('title', {}, `${MONTHS_LONG[i]}: ${fmtNumber(m.messages)} mensagens`)),
+                    svg('rect', { x: x + 1, y: height - bottom - hc, width: bar, height: hc, rx: 2, fill: '#8fb8ff' }, svg('title', {}, `${MONTHS_LONG[i]}: ${fmtNumber(hoursOf(m.callMs))} h em call`)),
+                    svg('text', { x, y: height - 5, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }, MONTHS_SHORT[i]),
+                )
+            }),
+        ),
+    )
+}
+
+// ---- The introduction: one thing per slide ----
+
+/** The slides of a recap: { bg, kicker, big, line, list }, only those with something to say. */
+function recapSlides(r) {
+    const person = r.people?.[r.id] ?? {}
+    const first = (person.name ?? '').split(/\s+/)[0]
+    const self = r.id === me.id
+    const hours = hoursOf(r.callMs)
+    const slides = [{ bg: 'dark', kicker: self ? `Olá${first ? `, ${first}` : ''}.` : `O ano de ${person.name ?? r.id}`, big: r.partial ? `${r.year} está a acabar.` : `${r.year} acabou.`, line: 'Bora ver o que andaste a fazer por aqui? Toca para avançar.' }]
+    if (r.messages) {
+        const line = r.messages >= 10_000 ? 'mensagens. Se fossem SMS, o teu tarifário estava a chorar.' : r.messages >= 2_000 ? 'mensagens. Os teclados agradecem o exercício.' : 'mensagens. Pouco mas bom: qualidade acima de quantidade.'
+        slides.push({ bg: 'pink', kicker: 'Este ano escreveste', big: fmtNumber(r.messages), line })
+    }
+    if (r.bestDay && r.bestDay.messages >= 20) slides.push({ bg: 'blue', kicker: 'O teu dia mais falador foi', big: fmtDay(r.bestDay.day), line: `${fmtNumber(r.bestDay.messages)} mensagens num só dia. Estava tudo bem em casa?` })
+    if (hours >= 1) {
+        const line = hours >= 48 ? `em call. São ${fmtNumber(Math.round(hours / 24))} dias seguidos a falar, sem pausas para respirar.` : 'em call. Cada minuto contou.'
+        slides.push({ bg: 'green', kicker: 'Passaste', big: `${fmtNumber(hours)} ${hours === 1 ? 'hora' : 'horas'}`, line })
+    }
+    if (r.longestSessionMs >= 3 * HOUR_MS) slides.push({ bg: 'dark', kicker: 'A tua maratona do ano', big: fmtHours(r.longestSessionMs), line: 'seguidas numa call. Alguém se lembrou de beber água?' })
+    const buddy = r.partners[0]
+    if (buddy && buddy.ms >= HOUR_MS) {
+        const name = r.people?.[buddy.id]?.name ?? 'alguém'
+        slides.push({
+            bg: 'yellow',
+            kicker: 'A tua dupla do ano',
+            big: name,
+            line: `${fmtNumber(hoursOf(buddy.ms))} horas juntos em call. Já dividem a renda?`,
+            list: r.partners.slice(1).map((p, i) => [`${i + 2}. ${r.people?.[p.id]?.name ?? p.id}`, `${fmtNumber(hoursOf(p.ms))} h`]),
+        })
+    }
+    if (r.channels.length) {
+        const [top, ...rest] = r.channels
+        slides.push({ bg: 'pink', kicker: 'Os teus cantinhos favoritos', big: top.name, line: `${fmtNumber(top.n)} mensagens no ${top.name}. A casa é tua.`, list: rest.slice(0, 3).map((c, i) => [`${i + 2}. ${c.name}`, fmtNumber(c.n)]) })
+    }
+    if (r.favHour !== null) {
+        const hr = r.favHour
+        const line = hr >= 23 || hr < 5 ? 'Coruja noturna certificada. O sono pode esperar.' : hr < 11 ? 'Madrugador! O café já estava feito?' : hr < 18 ? 'Hora de lanche, hora de conversa.' : 'Depois do jantar é que é.'
+        slides.push({ bg: 'dark', kicker: 'A tua hora favorita', big: `${hr}h`, line })
+    }
+    if (r.streak >= 5) slides.push({ bg: 'blue', kicker: 'A tua maior sequência', big: `${fmtNumber(r.streak)} dias`, line: 'seguidos com atividade. Consistência é contigo.' })
+    const top = r.position.call.top <= r.position.messages.top ? { n: r.position.call.top, what: 'de quem passou mais tempo em call' } : { n: r.position.messages.top, what: 'de quem mais escreveu' }
+    if (top.n <= 25) slides.push({ bg: 'green', kicker: 'Ficaste no', big: `Top ${top.n}%`, line: `${top.what} no servidor. ${top.n <= 5 ? 'Lenda.' : 'Nada mau!'}` })
+    if (r.invites > 0) slides.push({ bg: 'yellow', kicker: 'Trouxeste', big: `${r.invites} ${r.invites === 1 ? 'pessoa' : 'pessoas'}`, line: 'para a CozyAlley. Obrigado por fazeres crescer a casa!' })
+    const p = PERSONALITIES[r.personality]
+    if (p) slides.push({ bg: 'pink', kicker: 'Se o teu ano fosse uma etiqueta', big: p[0], line: p[1] })
+    slides.push({ bg: 'dark', last: true })
+    return slides
+}
+
+function recapIntro(r) {
+    localStorage.setItem(recapSeenKey(r), '1')
+    const slides = recapSlides(r)
+    let i = 0
+    let image = null
+    const bars = h('div', { class: 'story-bars' }, slides.map(() => h('span')))
+    const content = h('div', { class: 'story-content' })
+    const counter = h('span', { class: 'small' })
+    const close = () => {
+        bg.remove()
+        document.removeEventListener('keydown', onKey)
+    }
+    const show = (n) => {
+        i = Math.max(0, Math.min(slides.length - 1, n))
+        const s = slides[i]
+        story.className = `story story-${s.bg}`
+        ;[...bars.children].forEach((b, j) => b.classList.toggle('done', j <= i))
+        counter.textContent = `${i + 1} / ${slides.length}`
+        if (s.last) {
+            image ??= recapImage(r)
+            const img = h('img', { class: 'story-image', alt: `Imagem do recap de ${r.year}` })
+            image.then((canvas) => (img.src = canvas.toDataURL('image/png'))).catch(() => img.remove())
+            content.replaceChildren(
+                h('div', { class: 'story-final' },
+                    h('div', { class: 'story-kicker' }, `Isto foi o teu ${r.year}.`),
+                    img,
+                    h('button', { class: 'primary', onclick: () => downloadRecapImage(r) }, 'Descarregar imagem'),
+                    h('button', { onclick: close }, 'Ver todas as estatísticas'),
+                    h('button', { class: 'link', onclick: () => show(0) }, 'Ver outra vez'),
+                ),
+            )
+        } else {
+            content.replaceChildren(
+                h('button', { class: 'story-tap', onclick: () => show(i + 1), 'aria-label': 'Seguinte' },
+                    h('span', { class: 'story-kicker' }, s.kicker),
+                    h('span', { class: `story-big${String(s.big).length > 10 ? ' long' : ''}` }, s.big),
+                    s.list?.length && h('span', { class: 'story-list' }, s.list.map(([a, b]) => h('span', {}, h('span', {}, a), h('span', {}, b)))),
+                    h('span', { class: 'story-line' }, s.line),
+                ),
+            )
+        }
+    }
+    const onKey = (e) => {
+        if (e.key === 'Escape') close()
+        else if (e.key === 'ArrowRight') show(i + 1)
+        else if (e.key === 'ArrowLeft') show(i - 1)
+    }
+    const story = h('div', { class: 'story', role: 'dialog', 'aria-label': `Recap de ${r.year}` },
+        bars,
+        h('div', { class: 'story-top' }, h('span', {}, `COZYALLEY · ${r.year}`), h('button', { class: 'link', onclick: close }, 'Saltar')),
+        content,
+        h('div', { class: 'story-nav' },
+            h('button', { 'aria-label': 'Anterior', onclick: () => show(i - 1) }, '‹'),
+            counter,
+            h('button', { 'aria-label': 'Seguinte', onclick: () => show(i + 1) }, '›'),
+        ),
+    )
+    const bg = h('div', { class: 'story-bg', onclick: (e) => e.target === bg && close() }, story)
+    document.body.append(bg)
+    document.addEventListener('keydown', onKey)
+    show(0)
+}
+
+// ---- The image to share (1080 × 1350), drawn on a canvas ----
+
+function loadImage(src) {
+    return new Promise((resolve) => {
+        if (!src) return resolve(null)
+        const img = new Image()
+        img.crossOrigin = 'anonymous' // Discord's CDN allows it, so the canvas can still be saved
+        img.onload = () => resolve(img)
+        img.onerror = () => resolve(null)
+        img.src = src.replace(/size=\d+/, 'size=256')
+    })
+}
+
+async function recapImage(r) {
+    const W = 1080
+    const H = 1350
+    const P = 72
+    const canvas = document.createElement('canvas')
+    canvas.width = W
+    canvas.height = H
+    const c = canvas.getContext('2d')
+    const font = (weight, size) => `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
+    const person = r.people?.[r.id] ?? {}
+    const name = person.name ?? r.id
+    const round = (x, y, w, hh, rad, fill) => {
+        c.beginPath()
+        c.roundRect(x, y, w, hh, rad)
+        c.fillStyle = fill
+        c.fill()
+    }
+    const fit = (text, weight, size, max) => {
+        let s = size
+        c.font = font(weight, s)
+        while (c.measureText(text).width > max && s > 20) c.font = font(weight, (s -= 2))
+        return text
+    }
+
+    c.fillStyle = '#15131a'
+    c.fillRect(0, 0, W, H)
+    c.textBaseline = 'alphabetic'
+    c.font = font(800, 26)
+    c.fillStyle = '#ffb3eb'
+    c.fillText('COZYALLEY RECAP', P, P + 26)
+    c.fillStyle = '#9a93a8'
+    c.textAlign = 'right'
+    c.fillText(String(r.year), W - P, P + 26)
+    c.textAlign = 'left'
+
+    // Avatar and name
+    const avatar = await loadImage(person.avatar)
+    const ay = P + 70
+    c.save()
+    c.beginPath()
+    c.arc(P + 72, ay + 72, 72, 0, Math.PI * 2)
+    c.clip()
+    if (avatar) c.drawImage(avatar, P, ay, 144, 144)
+    else {
+        c.fillStyle = '#ffb3eb'
+        c.fillRect(P, ay, 144, 144)
+        c.fillStyle = '#2a1024'
+        c.font = font(900, 64)
+        c.textAlign = 'center'
+        c.fillText(name.slice(0, 1).toUpperCase(), P + 72, ay + 95)
+        c.textAlign = 'left'
+    }
+    c.restore()
+    c.fillStyle = '#ece8f2'
+    fit(name, 900, 68, W - P * 2 - 180)
+    c.fillText(name, P + 176, ay + 78)
+    c.fillStyle = '#c9c2d6'
+    c.font = font(500, 30)
+    const tag = [r.rank.now && r.partial ? r.rankNames[r.rank.now - 1] : null, PERSONALITIES[r.personality]?.[0]].filter(Boolean).join(' · ')
+    c.fillText(tag, P + 176, ay + 126)
+
+    // Four big numbers
+    const top = r.position.call.top <= r.position.messages.top ? [`Top ${r.position.call.top}%`, 'em horas de call'] : [`Top ${r.position.messages.top}%`, 'em mensagens']
+    const tiles = [
+        [fmtNumber(r.messages), 'mensagens'],
+        [`${fmtNumber(hoursOf(r.callMs))} h`, 'em call'],
+        [fmtNumber(r.activeDays), 'dias ativos'],
+        top,
+    ]
+    const gy = ay + 200
+    const tw = (W - P * 2 - 24) / 2
+    const th = 230
+    tiles.forEach(([value, label], i) => {
+        const x = P + (i % 2) * (tw + 24)
+        const y = gy + Math.floor(i / 2) * (th + 24)
+        round(x, y, tw, th, 28, RECAP_COLORS[i])
+        c.fillStyle = '#15131a'
+        fit(value, 900, 86, tw - 64)
+        c.fillText(value, x + 32, y + 120)
+        c.font = font(600, 32)
+        c.fillText(label, x + 32, y + 178)
+    })
+
+    // Call buddy and favourite channel
+    const by = gy + th * 2 + 48 + 24
+    const boxes = [
+        ['DUPLA DO ANO', r.partners[0] ? `${r.people?.[r.partners[0].id]?.name ?? '—'} · ${fmtNumber(hoursOf(r.partners[0].ms))} h` : '—'],
+        ['CANAL FAVORITO', r.channels[0]?.name ?? '—'],
+        ['HORA FAVORITA', r.favHour !== null ? `${r.favHour}h` : '—'],
+        ['MAIOR SEQUÊNCIA', `${fmtNumber(r.streak)} dias`],
+    ]
+    boxes.forEach(([label, value], n) => {
+        const i = n % 2
+        const y = by + Math.floor(n / 2) * 174
+        const x = P + i * (tw + 24)
+        c.beginPath()
+        c.roundRect(x, y, tw, 150, 24)
+        c.strokeStyle = '#353042'
+        c.lineWidth = 3
+        c.stroke()
+        c.fillStyle = '#9a93a8'
+        c.font = font(700, 24)
+        c.fillText(label, x + 32, y + 52)
+        c.fillStyle = '#ece8f2'
+        fit(value, 800, 36, tw - 64)
+        c.fillText(value, x + 32, y + 110)
+    })
+
+    c.fillStyle = '#9a93a8'
+    c.font = font(500, 26)
+    c.fillText(location.host, P, H - P + 8)
+    c.textAlign = 'right'
+    c.fillText('O teu recap em /recap', W - P, H - P + 8)
+    return canvas
+}
+
+async function downloadRecapImage(r) {
+    try {
+        const canvas = await recapImage(r)
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+        const url = URL.createObjectURL(blob)
+        const a = h('a', { href: url, download: `cozyalley-recap-${r.year}.png` })
+        document.body.append(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    } catch (err) {
+        toast(`Não deu para criar a imagem: ${err.message}`, 'error')
+    }
 }
 
 // ---- Backups -------------------------------------------------------------------------------

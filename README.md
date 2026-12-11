@@ -20,6 +20,7 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **Convites** | Guarda quem convidou cada membro novo (compara os usos de cada convite). Quem convida ganha 1000 XP + 10% do XP do convidado (AffiliateXp) quando este acaba o questionário. Precisa da permissão **Gerir servidor**. | `XP` |
 | **Contas secundárias** | Uma conta ligada a outra com `!alt` dá todo o seu XP à conta principal, categoria a categoria (chat como chat, call como call...), e não conta para o bónus de grupo nas chamadas. Não tem rank nem aparece no `!top`. | `XP` |
 | **Registo de XP** | Cada mensagem, tempo em chamada e `!daily` fica guardado como um evento (`xpEvents`), sem o XP. O XP sai das regras em `lib/xpRules.js`: mudar uma regra (no código ou o XP por canal no painel web) faz o bot recalcular tudo, passado incluído, e também as fotos diárias usadas pelos ranks. Os comandos leem o XP da memória, por isso respondem logo. Ver *Como o XP é guardado* abaixo. | `XP` |
+| **Recap anual** | O ano de cada membro: mensagens, horas em call, mapa de calor por dia, canais onde mais escreveu (os chats das calls contam como um), com quem esteve mais em call, dia e hora favoritos, posição no servidor e uma etiqueta divertida. No painel (aba Recap, um separador por ano, com uma introdução em slides e uma imagem para partilhar), com `/recap`, e por DM a 1 de janeiro (Silver para cima, ou quem ligar com `/recap dm:on`). Abre a 31 de dezembro às 20h; tudo ajustável no painel (Configurações → Recap). Os anos antes do registo de XP vêm da importação do histórico do Discord. | — |
 | **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. | `SLASH_COMMANDS` |
 | **Backups da BD** | Guarda todas as coleções da base de dados num ficheiro (por omissão uma vez por semana, configurável) e permite restaurá-las pelo painel web ou com `!backup`. Ver [Backups](#backups). | `BACKUPS` |
 | **Log de DMs** | Cada DM que o bot envia (boas-vindas, aniversário) fica copiada por inteiro num canal `📬│dm-log` só para mods e com uma linha no log do bot (também quando a pessoa tem as DMs fechadas). As DMs que os membros enviam ao bot ficam no mesmo canal. | `DM_LOG` (só as recebidas) |
@@ -45,6 +46,7 @@ command: `/rank`, `/play`, `/award`…
 | `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters) |
 | `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
 | `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Ao vivo; só contas principais. |
+| `!recap [ano] [@membro] [dm on\|off]` | O teu recap do ano em resumo, com o link para o recap completo no painel (`/recap`, `!wrapped`). Só os mods veem o de outros membros. `dm off`/`dm on` desliga/liga a DM de 1 de janeiro. |
 | `!linktree <nome \| link \| remove>` | Define o Linktree que aparece no `!about` |
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
@@ -178,6 +180,7 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `WEB_USER` | não | Utilizador do painel (por omissão `admin`) |
 | `DISCORD_CLIENT_SECRET` | para o login com Discord | *Client Secret* da aplicação do bot (Developer Portal → a aplicação → OAuth2). Ver [Login com Discord](#login-com-discord). |
 | `DISCORD_REDIRECT_URI` | para o login com Discord | Endereço do painel + `/api/auth/discord/callback` (ex.: `https://bot.exemplo.pt/api/auth/discord/callback`). Tem de estar igual em OAuth2 → Redirects. |
+| `WEB_PUBLIC_URL` | não | Endereço público do painel (ex.: `https://bot.cozyalley.net`), para o link do recap no `/recap` e na DM. Vazio: usa o endereço de `DISCORD_REDIRECT_URI`. |
 | `DISCORD_CLIENT_ID` | não | ID da aplicação. Por omissão, o do próprio bot. |
 | `WEB_TRUST_PROXY` | não | `true` se o painel estiver atrás de um reverse proxy (usa `X-Forwarded-For`/`-Proto` para o IP e o cookie `Secure`) |
 

@@ -80,6 +80,9 @@ test('settings are validated, saved and applied in place', async () => {
     assert.match(settings.validate('features', { nope: true }), /Unknown feature/)
     assert.match(settings.validate('roles', { ...config.roles, ranks: ['1'] }), /must list/)
     assert.match(settings.validate('mode', 'dev'), /Unknown section/)
+    assert.match(settings.validate('logging', { nope: true }), /Unknown log/)
+    assert.match(settings.validate('logging', { consoleVoice: 'no' }), /true or false/)
+    assert.equal(settings.validate('logging', { consoleVoice: false }), null)
     await assert.rejects(settings.set('thematicXp', 'lots'), /must be a number/)
 
     // objects change in place, so modules that destructured them see the new value
@@ -104,6 +107,16 @@ test('settings are validated, saved and applied in place', async () => {
 
     await settings.reset('channels')
     assert.equal(channels.botLog, botLog)
+
+    // log switches apply at once, keys not saved stay on
+    const logging = config.logging
+    await settings.set('logging', { consoleVoice: false, archiveDms: false })
+    assert.equal(config.logging, logging)
+    assert.equal(logging.consoleVoice, false)
+    assert.equal(logging.archiveDms, false)
+    assert.equal(logging.consoleMembers, true)
+    await settings.reset('logging')
+    assert.equal(logging.consoleVoice, true)
 
     // what was saved is applied on the next start
     config.prefix = prefix

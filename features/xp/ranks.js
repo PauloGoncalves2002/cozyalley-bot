@@ -1,7 +1,7 @@
 const { Events } = require('discord.js')
 const XpSnapshot = require('../../models/xpSnapshot-schema')
 const User = require('../../models/user-schema')
-const { channels, roles } = require('../../config')
+const { channels, roles, logging } = require('../../config')
 const { startOfDay } = require('../../lib/ranks')
 const { KEEP_HISTORY, evaluate, applyRank } = require('../../lib/rankUpdate')
 const { fetchAllMembers } = require('../../lib/members')
@@ -60,7 +60,7 @@ async function dailyUpdate(client) {
         (count.skipped ? `, ${count.skipped} already done` : '') +
         (count.failed ? `, ${count.failed} failed` : '')
     console.log(summary)
-    await guild.channels.cache.get(channels.botLog)?.send(`🗓️ ${summary}`).catch(logError("ranks: couldn't post the summary"))
+    if (logging.channelBot) await guild.channels.cache.get(channels.botLog)?.send(`🗓️ ${summary}`).catch(logError("ranks: couldn't post the summary"))
 }
 
 module.exports = (client) => {

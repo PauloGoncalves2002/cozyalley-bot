@@ -1,12 +1,12 @@
 const { EmbedBuilder, Events } = require('discord.js')
-const { channels } = require('../../config')
+const { channels, logging } = require('../../config')
 
 module.exports = (client) => {
     client.on(Events.VoiceStateUpdate, (oldState, newState) => {
         if (oldState.channelId === newState.channelId) return // mute/deafen etc.
 
         const logChannel = newState.guild.channels.cache.get(channels.callLog)
-        if (!logChannel) return
+        if (!logChannel || !logging.channelCalls) return
 
         const embed = new EmbedBuilder()
             .addFields({ name: 'Who:', value: `${newState.member} (${newState.id})` })

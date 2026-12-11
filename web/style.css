@@ -120,6 +120,8 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .field-label > span:first-child { font-weight: 600; font-size: 13px; }
 .field-control input[type=text], .field-control input[type=number], .field-control select { width: 100%; }
 .field.inline { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.log-groups { display: grid; gap: 18px; }
+.log-group h3 { margin-bottom: 8px; }
 .switches .field { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
 .mono, input.mono { font-family: var(--mono); font-size: 12.5px; }
 input.short { max-width: 90px; }

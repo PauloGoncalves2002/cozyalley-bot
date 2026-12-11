@@ -274,3 +274,11 @@ details.import-card[open] summary { margin-bottom: 8px; }
 .person-dialog { display: flex; flex-direction: column; gap: 14px; }
 .person-field { display: flex; flex-direction: column; gap: 6px; }
 .person-picker input { min-width: 0; }
+
+/* Discord login */
+a.button.discord { background: #5865f2; border-color: #5865f2; color: #fff; font-weight: 600; text-align: center; }
+a.button.discord:hover { background: #4752c4; border-color: #4752c4; }
+.login .or { text-align: center; margin: 4px 0 0; }
+.login-box { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 10px; }
+.sidebar .who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sidebar .who img { border-radius: 50%; }

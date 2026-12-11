@@ -119,13 +119,17 @@ async function main() {
 function startWebPanel(features) {
     const port = Number(process.env.WEB_PORT)
     if (!port) return
-    if (!process.env.WEB_PASSWORD) return console.warn('Web panel: WEB_PORT is set but WEB_PASSWORD is not - the panel stays off')
+    const discordLogin = require('./lib/web/discordAuth').discordLoginConfig()
+    if (!process.env.WEB_PASSWORD && !discordLogin) {
+        return console.warn('Web panel: WEB_PORT is set but neither WEB_PASSWORD nor the Discord login (DISCORD_CLIENT_SECRET + DISCORD_REDIRECT_URI) is - the panel stays off')
+    }
     require('./lib/web/server').createWebServer({
         client,
         features,
         port,
         user: process.env.WEB_USER?.trim() || 'admin',
-        password: process.env.WEB_PASSWORD,
+        password: process.env.WEB_PASSWORD || null,
+        discordLogin,
         trustProxy: ['1', 'true', 'yes', 'on'].includes(process.env.WEB_TRUST_PROXY?.trim().toLowerCase()),
     })
 }

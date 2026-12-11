@@ -63,6 +63,11 @@ Para o **painel web** (opcional), junta mais duas *Variable* e uma *Port*:
 
 O painel fica em `http://ip-do-unraid:3000` (ver "Painel web" no README).
 
+Para o **login com Discord** no painel, junta também (ver "Login com Discord" no README):
+
+- Key `DISCORD_CLIENT_SECRET` → o Client Secret (Developer Portal → OAuth2)
+- Key `DISCORD_REDIRECT_URI` → `http://ip-do-unraid:3000/api/auth/discord/callback` (o mesmo em OAuth2 → Redirects)
+
 Para os **backups da base de dados** não se perderem a cada atualização, junta um **Path**:
 
 - Container Path `/data/backups`, Host Path `/mnt/user/appdata/cozyalley-bot/backups`
@@ -80,6 +85,8 @@ container → *Logs* (ou no painel). Para atualizar: *Check for Updates* → *Up
    TOKEN=...
    MONGO_URI=...
    WEB_PASSWORD=...   # painel web na porta 3000 (opcional)
+   DISCORD_CLIENT_SECRET=...   # login com Discord no painel (opcional)
+   DISCORD_REDIRECT_URI=http://ip-do-unraid:3000/api/auth/discord/callback
    ```
 
 4. *Compose Up*.

@@ -6,7 +6,7 @@ services:
     env_file: .env   # TOKEN=..., MONGO_URI=... and WEB_PASSWORD=... of the main bot
     environment:
       - BOT_MODE=main
-      - WEB_PORT=3000  # web panel (needs WEB_PASSWORD in .env)
+      - WEB_PORT=3000  # web panel (needs WEB_PASSWORD and/or DISCORD_CLIENT_SECRET + DISCORD_REDIRECT_URI in .env)
     ports:
       - "3000:3000"
     volumes:

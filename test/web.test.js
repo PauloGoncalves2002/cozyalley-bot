@@ -11,7 +11,7 @@ test('a session token is accepted until it expires and rejected if tampered with
     const auth = createAuth({ user: 'admin', password: 'secret', now: () => clock })
     const { ok, token } = auth.login('1.1.1.1', 'admin', 'secret')
     assert.ok(ok)
-    assert.equal(auth.verify(token), 'admin')
+    assert.deepEqual(auth.verify(token), { name: 'admin', role: 'admin', id: null, avatar: null })
     assert.equal(auth.verify(`${token}x`), null)
     const [payload, sig] = token.split('.')
     const forged = Buffer.from(JSON.stringify({ u: 'admin', exp: clock * 10 })).toString('base64url')

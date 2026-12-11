@@ -7,7 +7,7 @@ const at = (s) => Date.parse(s)
 const callMsg = (what, when, who = `<@${ID}> (${ID})`) => ({ createdTimestamp: at(when), embeds: [{ fields: [{ name: 'Who:', value: who }, { name: 'Where:', value: 'Call' }, { name: 'What:', value: what }] }] })
 
 test('call log embeds are read, old and new', () => {
-    assert.deepEqual(parseCallLog(callMsg('Joined the channel', '2021-05-01T10:00:00Z')), { u: ID, at: at('2021-05-01T10:00:00Z'), what: 'join' })
+    assert.deepEqual(parseCallLog(callMsg('Joined the channel', '2021-05-01T10:00:00Z')), { u: ID, at: at('2021-05-01T10:00:00Z'), what: 'join', where: 'Call' })
     assert.equal(parseCallLog(callMsg('Left the channel', '2021-05-01T10:00:00Z')).what, 'leave')
     const moved = { createdTimestamp: 1, embeds: [{ fields: [{ name: 'Who:', value: `<@!${ID}> (${ID})` }, { name: 'Where(old):', value: 'a' }, { name: 'What:', value: 'Changed channel' }] }] }
     assert.equal(parseCallLog(moved).what, 'move')

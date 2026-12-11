@@ -72,6 +72,19 @@ module.exports = {
         kickAfterDays: process.env.SURVEY_KICK_DAYS ? Number(process.env.SURVEY_KICK_DAYS) : 7,
     },
 
+    // Yearly recap (lib/recap.js, features/recap.js, the Recap page in the web panel). Also
+    // editable in the web panel. Times are server time (Europe/Lisbon).
+    recap: {
+        enabled: true, // members see their recaps in the panel and with /recap
+        openDay: 31, // the year's recap opens on this day of December...
+        openHour: 20, // ...at this hour (until then only mods can see it)
+        dm: true, // a DM with the recap on 1 January
+        dmHour: 12, // from this hour on 1 January (late ones go out until the 7th)
+        dmMinRank: 3, // only to this rank and up (3 = Silver), unless the member turns it on with /recap dm:on
+        minMessages: 50, // a DM only for a year with at least this many messages...
+        minCallHours: 2, // ...or this many hours in calls
+    },
+
     channels: {
         botLog: '782340550141280315',
         goodNews: '782340549268209676',

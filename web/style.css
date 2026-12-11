@@ -284,3 +284,72 @@ a.button.discord:hover { background: #4752c4; border-color: #4752c4; }
 .login-box { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 10px; }
 .sidebar .who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .sidebar .who img { border-radius: 50%; }
+
+/* Yearly recap */
+.warn-text { color: var(--warn); }
+button.link { background: none; border: 0; color: inherit; text-decoration: underline; opacity: .8; }
+.recap-head { align-items: flex-end; margin-bottom: 16px; gap: 12px; }
+.recap-head h1 { margin-bottom: 2px; }
+.recap-head p { margin: 0; }
+.recap-years button { min-height: 40px; padding: 6px 16px; display: inline-flex; gap: 6px; align-items: center; }
+.recap-hero { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; padding: 24px; }
+.recap-hero.latest { background: #2a1d2f; border-color: #6b4566; }
+.recap-hero-text { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.recap-hero h2 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 800; }
+.recap-hero p { margin: 0; }
+.recap-kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--accent); }
+.recap-badges { display: flex; gap: 10px; flex-wrap: wrap; }
+.recap-badge { background: var(--bg); border: 1px solid #4a4358; border-radius: 10px; padding: 12px 14px; min-width: 120px; display: flex; flex-direction: column; }
+.recap-badge strong { font-size: 22px; color: var(--accent); }
+.recap-badge span { font-size: 12px; color: var(--muted); }
+.recap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.recap-grid .card { margin-bottom: 0; }
+.recap-body > .card { margin-bottom: 16px; }
+.recap-body .stats { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.recap-legend { display: inline-flex; align-items: center; gap: 4px; }
+.recap-legend span { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.recap-heat-wrap { overflow-x: auto; padding-bottom: 4px; }
+.recap-heat { display: grid; grid-template-rows: repeat(7, 12px); grid-auto-flow: column; grid-auto-columns: 12px; gap: 3px; width: max-content; }
+.recap-heat span { width: 12px; height: 12px; border-radius: 3px; }
+.recap-heat span.empty { background: transparent; }
+.recap-heat-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); width: 795px; margin-top: 6px; }
+.recap-channels { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; counter-reset: ch; }
+.recap-channels li { display: flex; align-items: center; gap: 10px; counter-increment: ch; }
+.recap-channels li::before { content: counter(ch); color: var(--muted); font-weight: 700; width: 16px; }
+.recap-bar { height: 6px; background: var(--panel-2); border-radius: 99px; margin-top: 4px; }
+.recap-bar span { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.recap-person { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.recap-person img, .recap-avatar { width: 40px; height: 40px; border-radius: 50%; }
+.recap-avatar { display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: var(--bg); }
+.recap-big { font-size: 18px; font-weight: 800; }
+.recap-more { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
+.recap-more dt { color: var(--muted); }
+.recap-more dd { margin: 0; font-weight: 600; text-align: right; }
+
+/* The recap's introduction, one thing per slide */
+.story-bg { position: fixed; inset: 0; background: rgb(0 0 0 / .75); display: grid; place-items: center; z-index: 20; padding: 12px; }
+.story { width: min(420px, 100%); height: min(820px, calc(100vh - 24px)); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; }
+.story-dark { background: #15131a; color: #ece8f2; border: 1px solid var(--border); }
+.story-pink { background: #ffb3eb; color: #15131a; }
+.story-blue { background: #8fb8ff; color: #15131a; }
+.story-green { background: #7fd8a4; color: #15131a; }
+.story-yellow { background: #f3c969; color: #15131a; }
+.story-bars { display: flex; gap: 4px; padding: 14px 16px 0; }
+.story-bars span { flex: 1; height: 4px; border-radius: 99px; background: currentColor; opacity: .25; }
+.story-bars span.done { opacity: .9; }
+.story-top { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; opacity: .8; }
+.story-content { flex: 1; display: flex; min-height: 0; }
+.story-tap { white-space: normal; flex: 1; border: 0; background: transparent; color: inherit; text-align: left; padding: 24px 28px; display: flex; flex-direction: column; justify-content: center; gap: 14px; cursor: pointer; }
+.story-tap:hover { border: 0; }
+.story-kicker { font-size: 18px; font-weight: 600; opacity: .85; }
+.story-big { font-size: 72px; font-weight: 900; line-height: 1; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.story-big.long { font-size: 48px; }
+.story-line { font-size: 20px; line-height: 1.35; font-weight: 500; }
+.story-list { display: flex; flex-direction: column; gap: 8px; }
+.story-list > span { display: flex; justify-content: space-between; gap: 12px; font-size: 19px; font-weight: 700; border-bottom: 2px solid rgb(21 19 26 / .15); padding-bottom: 6px; }
+.story-final { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 10px; padding: 16px 24px; overflow-y: auto; }
+.story-final .story-kicker { text-align: center; font-size: 22px; font-weight: 800; opacity: 1; }
+.story-image { width: min(260px, 70%); aspect-ratio: 4 / 5; align-self: center; border-radius: 12px; background: var(--panel-2); }
+.story-final button { min-height: 44px; }
+.story-nav { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 16px; }
+.story-nav button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgb(127 127 127 / .2); color: inherit; font-size: 22px; line-height: 1; }

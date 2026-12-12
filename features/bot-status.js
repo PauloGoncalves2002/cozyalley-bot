@@ -1,12 +1,15 @@
-const { ActivityType, Events } = require('discord.js')
-const { isDev, prefix } = require('../config')
+const { Events } = require('discord.js')
+const settings = require('../lib/settings')
+const { applyPresence } = require('../lib/presence')
+
+// The bot's status and activity in Discord (config.presence). Changed in the web panel
+// (Configurações → Geral) or with !status, without a restart.
 
 module.exports = (client) => {
-    client.once(Events.ClientReady, () => {
-        client.user.setPresence(
-            isDev
-                ? { status: 'idle', activities: [{ name: `DEV mode (${prefix}help)`, type: ActivityType.Playing }] }
-                : { status: 'online', activities: [{ name: 'cozyalley.net', type: ActivityType.Watching }] },
-        )
+    client.once(Events.ClientReady, () => applyPresence(client))
+    // Discord drops the presence when the connection is resumed from scratch
+    client.on(Events.ShardReady, () => applyPresence(client))
+    settings.events.on('change', (section) => {
+        if (section === 'presence') applyPresence(client)
     })
 }

@@ -1,12 +1,11 @@
 const { EmbedBuilder, Events } = require('discord.js')
-const { channels, logging } = require('../../config')
+const log = require('../../lib/logRoutes')
 
 module.exports = (client) => {
     client.on(Events.VoiceStateUpdate, (oldState, newState) => {
         if (oldState.channelId === newState.channelId) return // mute/deafen etc.
 
-        const logChannel = newState.guild.channels.cache.get(channels.callLog)
-        if (!logChannel || !logging.channelCalls) return
+        if (!log.hasChannels('voiceMove')) return
 
         const embed = new EmbedBuilder()
             .addFields({ name: 'Who:', value: `${newState.member} (${newState.id})` })
@@ -24,6 +23,6 @@ module.exports = (client) => {
             )
         }
 
-        logChannel.send({ embeds: [embed] }).catch((err) => console.error('call-log:', err.message))
+        log.post('voiceMove', { embeds: [embed] }, newState.guild)
     })
 }

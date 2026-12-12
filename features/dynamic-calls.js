@@ -2,6 +2,7 @@ const { ChannelType, Events, PermissionFlagsBits, SnowflakeUtil } = require('dis
 const { categories, roles } = require('../config')
 const { fetchAllMembers } = require('../lib/members')
 const { archiveAndDeleteChat } = require('../lib/call-backup')
+const log = require('../lib/logRoutes')
 
 // Joining a channel in the "create call" category creates a personal voice call,
 // plus a private text chat that only people in that call (role named after the
@@ -50,16 +51,16 @@ async function createCall(member) {
         // E.g. they left "create call" before being moved: nobody would ever join the new call, so it
         // would stay empty until the next restart. Delete it now.
         await Promise.all([voice, chat, role].map((thing) => safeDelete(thing).catch(() => {})))
-        if (!member.voice.channelId) return console.log(`Dynamic call: ${member.user.tag} left before their call was ready, deleted it`)
+        if (!member.voice.channelId) return log('dynamicCalls', `Dynamic call: ${member.user.tag} left before their call was ready, deleted it`)
         throw err
     }
-    console.log(`Dynamic call created for ${member.user.tag}`)
+    log('dynamicCalls', `Dynamic call created for ${member.user.tag}`)
 }
 
 async function joinCall(member, channel) {
     const role = callRole(member.guild, channel.id)
     if (role) await member.roles.add(role)
-    console.log(`Dynamic call: ${member.user.tag} joined ${channel.name}${role ? '' : ' (no call role found)'}`)
+    log('dynamicCalls', `Dynamic call: ${member.user.tag} joined ${channel.name}${role ? '' : ' (no call role found)'}`)
 }
 
 async function leaveCall(member, channel) {
@@ -68,7 +69,7 @@ async function leaveCall(member, channel) {
 
     if (channel.members.size > 0) {
         if (role) await member.roles.remove(role)
-        console.log(`Dynamic call: ${member.user.tag} left ${channel.name} (${channel.members.size} still in it)`)
+        log('dynamicCalls', `Dynamic call: ${member.user.tag} left ${channel.name} (${channel.members.size} still in it)`)
         return
     }
 
@@ -79,7 +80,7 @@ async function leaveCall(member, channel) {
         await safeDelete(channel)
         await safeDelete(role)
         await archiveAndDeleteChat(guild.channels.cache.find((c) => c.topic === channel.id), channel.name)
-        console.log(`Dynamic call ${channel.name} deleted`)
+        log('dynamicCalls', `Dynamic call ${channel.name} deleted`)
     } finally {
         deleting.delete(channel.id)
     }
@@ -136,7 +137,7 @@ async function recover(guild) {
         for (const member of channel.members.values()) if (!member.user.bot) await createCall(member)
     }
 
-    console.log(`Dynamic calls: startup check done (${calls.size} call(s) found, ${deleted} leftover(s) deleted)`)
+    log('dynamicCalls', `Dynamic calls: startup check done (${calls.size} call(s) found, ${deleted} leftover(s) deleted)`)
 }
 
 module.exports = (client) => {

@@ -92,7 +92,7 @@ async function discordLookup() {
     for (const g of guilds) {
         map.set(g.id, { name: g.name, kind: 'servidor' })
         for (const c of g.channels) {
-            const item = { id: c.id, name: c.type === 4 ? c.name : `#${c.name}`, kind: typeName[c.type] ?? 'canal', type: c.type === 4 ? 'category' : 'channel', guild: g.name }
+            const item = { id: c.id, name: c.type === 4 ? c.name : `#${c.name}`, kind: typeName[c.type] ?? 'canal', type: c.type === 4 ? 'category' : 'channel', typeCode: c.type, guild: g.name }
             map.set(c.id, item)
             map.items.push(item)
         }
@@ -498,53 +498,212 @@ const CONFIG_TABS = [
     ['survey', 'Inquérito'],
     ['recap', 'Recap'],
     ['backups', 'Backups'],
-    ['logs', 'Logs'],
+    ['logs', 'Logs e arquivos'],
     ['env', 'Ambiente'],
 ]
 
-// The Logs tab: the switches of the "logging" section, in groups. Keys not listed here (added to
+// The "Logs e arquivos" tab: a matrix, one row per kind of log and one column per destination
+// (the console, then Discord channels). Each cell is a switch. Kinds not listed here (added to
 // config.js later) still show, in a last group.
-const LOG_GROUPS = [
-    ['Consola', 'Linhas nos logs da consola (e na página Logs do painel)', {
-        consoleMembers: ['Membros', 'Entradas, saídas, nomes, cargos, timeouts e bans'],
-        consoleMessages: ['Mensagens', 'Mensagens enviadas, editadas e apagadas'],
-        consoleVoice: ['Voz', 'Entradas e saídas de chamadas, mute, stream e câmara'],
-        consoleServer: ['Servidor', 'Canais, threads, cargos e convites criados/apagados'],
-        consoleDms: ['DMs recebidas', 'DMs que os membros enviam ao bot'],
-        consoleRateLimits: ['Rate limits', 'Esperas por causa dos limites do Discord'],
+const LOG_ROWS = [
+    ['Membros', {
+        memberJoin: ['Entradas no servidor', 'Quem entra (as notícias públicas continuam)'],
+        memberLeave: ['Saídas do servidor', 'Quem sai (as notícias públicas continuam)'],
+        memberNick: ['Nicknames', 'Mudanças de nickname'],
+        memberRoles: ['Cargos dados/tirados'],
+        memberTimeout: ['Timeouts'],
+        memberBan: ['Bans e unbans', 'Feitos por qualquer pessoa, também fora do bot'],
+        inviteUsed: ['Convite usado ao entrar', 'Quem convidou quem'],
     }],
-    ['Canais de log', 'Mensagens nos canais de log do Discord', {
-        channelJoinsLeaves: ['Entradas e saídas', 'Canal "Log de entradas e saídas" (as notícias públicas continuam)'],
-        channelMessages: ['Mensagens', 'Canal "Log de mensagens"'],
-        channelCalls: ['Chamadas', 'Canal "Log de chamadas"'],
-        channelInvites: ['Convites', 'Canal "Log de convites"'],
-        channelBot: ['Log do bot', 'Moderação, mudanças de rank, resumo diário dos ranks e DMs enviadas'],
+    ['Mensagens', {
+        messageSent: ['Mensagens enviadas', 'Cada mensagem nos canais de texto'],
+        messageEdit: ['Mensagens editadas', 'Antes e depois'],
+        messageDelete: ['Mensagens apagadas', 'Incluindo apagar em massa'],
     }],
-    ['Erros', null, {
-        errorsChannel: ['Canal de erros', 'Publica cada erro no canal "Erros" (na consola aparecem sempre)'],
+    ['Chamadas', {
+        voiceMove: ['Entrar, sair e mudar de call'],
+        voiceState: ['Mute, deafen, stream e câmara'],
+        dynamicCalls: ['Calls dinâmicas', 'Criadas e apagadas'],
+        music: ['Música', 'O que toca, a fila e a saída do bot'],
     }],
-    ['Arquivos', 'Cópias em texto nos canais só para mods', {
-        archiveSurveys: ['Inquéritos', '📁│survey-backups. Desligado: o canal do inquérito é apagado sem cópia'],
-        archiveCalls: ['Chats de chamadas', '📁│call-backups. Desligado: o chat é apagado sem cópia'],
-        archiveDms: ['DMs', '📬│dm-log: DMs que o bot envia e recebe'],
+    ['Servidor', {
+        serverChannels: ['Canais e threads', 'Criados, renomeados e apagados'],
+        serverRoles: ['Cargos', 'Criados e apagados'],
+        serverInvites: ['Convites', 'Criados e apagados'],
+    }],
+    ['Moderação e comandos', {
+        moderation: ['Ban e kick pelo bot', 'Sem nenhum canal, a confirmação aparece onde se usou o comando'],
+        modXp: ['XP dado/tirado por mods', '!award e !warn'],
+        modEdits: ['Alts e "convidado por"', 'Alterados por mods'],
+        commands: ['Comandos usados', 'Quem usou o quê'],
+        commandDenied: ['Comandos negados', 'Sem permissão'],
+    }],
+    ['XP e ranks', {
+        xpGain: ['XP ganho', 'No chat e em calls (muitas linhas)'],
+        rankChange: ['Mudanças de rank'],
+        rankSummary: ['Resumo diário dos ranks'],
+    }],
+    ['Inquérito', {
+        survey: ['Inquérito', 'Começado, respostas e concluído'],
+        surveyKick: ['Expulsos sem inquérito', 'Não o acabaram a tempo'],
+    }],
+    ['DMs', {
+        dmSent: ['DMs enviadas pelo bot', 'Boas-vindas, aniversários, recap e !dm (uma linha por DM)'],
+        dmFailed: ['DMs que não chegaram', 'DMs fechadas ou desligadas'],
+        dmReceived: ['DMs recebidas', 'O que os membros escrevem ao bot'],
+    }],
+    ['Painel web', {
+        webLogin: ['Logins', 'Password e Discord, incluindo os falhados'],
+        webSettings: ['Definições alteradas', 'No painel e com !status, e pedidos de reinício'],
+        webDb: ['Edições à base de dados', 'Adicionar, editar e apagar documentos, convites e alts'],
+        backups: ['Backups', 'Criar, enviar, restaurar e apagar'],
+    }],
+    ['Sistema', {
+        system: ['Arranque e ligações', 'Arranque, Discord, MongoDB, importações e limpezas'],
+        version: ['Versão e atualizações'],
+        rateLimits: ['Rate limits', 'Esperas por causa dos limites do Discord'],
+        warnings: ['Avisos', 'Coisas que falharam mas não são erros'],
+        errors: ['Erros', 'Na consola aparecem sempre'],
+    }],
+    ['Arquivos (cópias em texto)', {
+        archiveSurveys: ['Inquéritos acabados', 'Um .txt por inquérito. Sem nenhum canal, o canal é apagado sem cópia'],
+        archiveCalls: ['Chats de calls apagadas', 'Um .txt por chat. Sem nenhum canal, o chat é apagado sem cópia'],
+        archiveDms: ['DMs (conversa completa)', 'Cada DM enviada e recebida, por inteiro'],
     }],
 ]
+// Mods-only channels the bot finds or creates by name ("auto:" in config.js)
+const AUTO_CHANNELS = { 'auto:dm-log': '📬│dm-log', 'auto:survey-backups': '📁│survey-backups', 'auto:call-backups': '📁│call-backups' }
+const noConsole = (key) => key.startsWith('archive')
 
-/** logging: one card of switches per group. */
-function editLogging(section, draft, onChange) {
-    const known = new Set(LOG_GROUPS.flatMap(([, , keys]) => Object.keys(keys)))
+/** logging: the matrix. */
+function editLogging(section, draft, onChange, ctx) {
+    const known = new Set(LOG_ROWS.flatMap(([, keys]) => Object.keys(keys)))
     const rest = Object.fromEntries(Object.keys(draft).filter((k) => !known.has(k)).map((k) => [k, [k]]))
-    const groups = Object.keys(rest).length ? [...LOG_GROUPS, ['Outros', null, rest]] : LOG_GROUPS
+    const groups = (Object.keys(rest).length ? [...LOG_ROWS, ['Outros', rest]] : LOG_ROWS)
+        .map(([title, keys]) => [title, Object.entries(keys).filter(([key]) => key in draft)])
+        .filter(([, rows]) => rows.length)
+    const extra = [] // columns added here that no row uses yet
+    const el = h('div', { class: 'log-matrix' })
+    const nameOf = (ref) => AUTO_CHANNELS[ref] ?? ctx.lookup.get?.(ref)?.name ?? null
+
+    function columns() {
+        const refs = []
+        for (const [, rows] of groups) for (const [key] of rows) for (const ref of draft[key].channels) if (!refs.includes(ref)) refs.push(ref)
+        for (const ref of extra) if (!refs.includes(ref)) refs.push(ref)
+        return refs
+    }
+    function emit() {
+        onChange(draft)
+        render()
+    }
+    function setCell(key, ref, on) {
+        const route = draft[key]
+        if (ref === 'console') route.console = on
+        else route.channels = on ? [...route.channels.filter((r) => r !== ref), ref] : route.channels.filter((r) => r !== ref)
+        emit()
+    }
+    function removeColumn(ref) {
+        const used = Object.values(draft).filter((r) => r.channels.includes(ref)).length
+        if (used && !confirm(`Tirar ${nameOf(ref) ?? ref} de ${used} tipo(s) de log?`)) return
+        for (const route of Object.values(draft)) route.channels = route.channels.filter((r) => r !== ref)
+        extra.splice(0, extra.length, ...extra.filter((r) => r !== ref))
+        emit()
+    }
+    function addPicker(cols) {
+        const textChannels = (ctx.lookup.items ?? []).filter((i) => i.type === 'channel' && [0, 5].includes(i.typeCode ?? 0) && !cols.includes(i.id))
+        const select = h('select', { class: 'picker', 'aria-label': 'Adicionar canal como coluna' },
+            h('option', { value: '' }, '+ Adicionar canal…'),
+            Object.entries(AUTO_CHANNELS).filter(([ref]) => !cols.includes(ref)).map(([ref, name]) => h('option', { value: ref }, `${name} (só mods, criado se faltar)`)),
+            textChannels.map((i) => h('option', { value: i.id }, i.name)),
+            h('option', { value: '__other__' }, 'Outro ID…'),
+        )
+        select.addEventListener('change', () => {
+            let ref = select.value
+            if (ref === '__other__') {
+                ref = prompt('ID do canal:')?.trim() ?? ''
+                if (ref && !SNOWFLAKE.test(ref)) {
+                    toast('ID inválido', 'error')
+                    ref = ''
+                }
+            }
+            if (ref) {
+                extra.push(ref)
+                render()
+            } else select.value = ''
+        })
+        return select
+    }
+    function cell(key, ref, label) {
+        const route = draft[key]
+        if (ref === 'console' && noConsole(key)) return h('td', { class: 'na', title: 'Os arquivos não têm linha na consola' }, '—')
+        const locked = ref === 'console' && key === 'errors'
+        const on = ref === 'console' ? route.console : route.channels.includes(ref)
+        const input = h('input', { type: 'checkbox', checked: on, disabled: locked, 'aria-label': `${label} → ${ref === 'console' ? 'consola' : (nameOf(ref) ?? ref)}`, onchange: () => setCell(key, ref, input.checked) })
+        return h('td', {}, h('label', { class: `switch${locked ? ' locked' : ''}`, title: locked ? 'Os erros aparecem sempre na consola' : null }, input, h('span', { class: 'slider', 'aria-hidden': 'true' })))
+    }
+    function render() {
+        const cols = columns()
+        const head = h('tr', {},
+            h('th', { class: 'what' }, 'Tipo de informação'),
+            h('th', {}, h('div', { class: 'col' }, 'Consola', h('span', { class: 'muted small' }, '+ página Logs'))),
+            cols.map((ref) => {
+                const name = nameOf(ref)
+                return h('th', { title: ref }, h('div', { class: 'col' },
+                    name ? h('span', {}, name) : h('span', { class: 'error-text' }, `⚠ ${ref}`),
+                    h('span', { class: 'muted small' }, ref in AUTO_CHANNELS ? 'só mods' : name ? 'canal' : 'canal desconhecido'),
+                    h('button', { class: 'link-btn', onclick: () => removeColumn(ref) }, 'remover'),
+                ))
+            }),
+            h('th', { class: 'num' }, 'Destinos'),
+        )
+        const body = groups.flatMap(([title, rows]) => [
+            h('tr', { class: 'group' }, h('td', { class: 'what' }, title), h('td', { colspan: cols.length + 2 })),
+            ...rows.map(([key, [label, hint]]) => {
+                const route = draft[key]
+                const channelCount = route.channels.length
+                const total = channelCount + (route.console && !noConsole(key) ? 1 : 0)
+                return h('tr', {},
+                    h('td', { class: 'what' }, h('span', { class: 'label' }, label), hint && h('span', { class: 'muted small' }, hint)),
+                    cell(key, 'console', label),
+                    cols.map((ref) => cell(key, ref, label)),
+                    h('td', { class: `num ${channelCount > 1 ? 'warn-text' : 'muted'}`, title: channelCount > 1 ? 'Vai para mais do que um canal' : null }, total ? String(total) : 'desligado'),
+                )
+            }),
+        ])
+        el.replaceChildren(
+            h('div', { class: 'row between', style: 'margin-bottom:10px' },
+                h('span', { class: 'muted small' }, 'Cada linha é um tipo de informação, cada coluna um destino. Uma linha pode ir para vários canais.'),
+                addPicker(cols),
+            ),
+            h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, head), h('tbody', {}, body))),
+        )
+    }
+    render()
+    return { el }
+}
+
+/** presence: the bot's status in Discord. */
+const PRESENCE_LABELS = {
+    status: [['online', 'Online'], ['idle', 'Ausente'], ['dnd', 'Não incomodar'], ['invisible', 'Invisível']],
+    activity: [['playing', 'A jogar…'], ['watching', 'A ver…'], ['listening', 'A ouvir…'], ['competing', 'A competir em…'], ['custom', 'Estado personalizado (só o texto)'], ['none', 'Nenhuma']],
+}
+function editPresence(section, draft, onChange) {
+    const set = (key) => (value) => {
+        draft[key] = value
+        onChange(draft)
+    }
+    const select = (key) => {
+        const el = h('select', {}, PRESENCE_LABELS[key].map(([value, label]) => h('option', { value }, label)))
+        el.value = draft[key]
+        el.addEventListener('change', () => set(key)(el.value))
+        return el
+    }
     return {
-        el: h('div', { class: 'log-groups' }, groups.map(([title, hint, keys]) => h('div', { class: 'log-group' },
-            h('h3', {}, title, hint && h('span', { class: 'muted small' }, ` — ${hint}`)),
-            h('div', { class: 'fields switches' }, Object.entries(keys).filter(([key]) => key in draft).map(([key, [label, keyHint]]) =>
-                field(label, keyHint, toggleInput(draft[key], (v) => {
-                    draft[key] = v
-                    onChange(draft)
-                }), { inline: true }),
-            )),
-        ))),
+        el: h('div', { class: 'fields' },
+            field('Estado', null, select('status')),
+            field('Atividade', null, select('activity')),
+            field('Texto', 'Ex.: cozyalley.net. Também se muda com !status', textInput(draft.text, set('text'), { maxlength: 128 })),
+        ),
     }
 }
 
@@ -557,21 +716,12 @@ const FIELD_LABELS = {
         xp: ['XP', 'XP de chat e de chamadas'],
         'activity-log': ['Registo de atividade', 'Escreve membros, mensagens, voz, etc. nos logs da consola'],
         backup: ['Backups automáticos', 'Backup periódico da base de dados'],
-        'dm-log': ['Log de DMs recebidas', 'Copia as DMs que os membros enviam ao bot para o canal de log de DMs'],
+        'dm-log': ['Log de DMs recebidas', 'Regista as DMs que os membros enviam ao bot (onde, em Logs e arquivos)'],
     },
     channels: {
-        botLog: ['Log do bot'],
         goodNews: ['Boas notícias', 'Onde se anunciam as entradas'],
         badNews: ['Más notícias', 'Onde se anunciam as saídas'],
-        joinsAndLeavesLog: ['Log de entradas e saídas'],
-        messagesLog: ['Log de mensagens', 'Mensagens editadas e apagadas'],
-        callLog: ['Log de chamadas'],
-        inviteLog: ['Log de convites'],
-        errors: ['Erros', 'Onde o bot reporta erros'],
         createCall: ['Criar chamada', 'Canal de voz que cria uma chamada nova ao entrar'],
-        surveyBackup: ['Backups de inquéritos', 'Vazio: usa/cria um canal "📁│survey-backups" só para mods'],
-        callBackup: ['Backups de chats de chamadas', 'Vazio: usa/cria um canal "📁│call-backups" só para mods'],
-        dmLog: ['Log de DMs', 'Cópia das DMs que o bot envia e recebe. Vazio: usa/cria um canal "📬│dm-log" só para mods'],
         reportsName: ['Nome do canal de reports', 'Nome (não ID) do canal de reports e sugestões'],
     },
     categories: {
@@ -737,7 +887,7 @@ function editObject(section, draft, onChange, ctx) {
         if (typeof value === 'boolean') return field(label, hint, toggleInput(value, set), { inline: true })
         if (typeof value === 'number') control = numberInput(value, set, { min: section.key === 'recap' ? 0 : 1, step: key === 'keep' || section.key === 'recap' ? 1 : 'any' })
         else if (Array.isArray(value) && idType) control = editIdList(section, value, idType, set, ctx)
-        else if (idType && (value === null || SNOWFLAKE.test(value))) control = idPicker(value, idType, set, ctx.lookup, { nullable: value === null || key === 'surveyBackup' || key === 'callBackup' || key === 'dmLog' })
+        else if (idType && (value === null || SNOWFLAKE.test(value))) control = idPicker(value, idType, set, ctx.lookup, { nullable: value === null })
         else if (typeof value === 'string') control = textInput(value, set)
         else return field(label, hint, h('span', { class: 'muted small' }, 'Edita em JSON'))
         return field(label, hint, control)
@@ -868,6 +1018,7 @@ function editorFor(section, draft, onChange, ctx) {
     if (section.key === 'rankRequirements') return editRanks(section, draft, onChange, ctx)
     if (section.key === 'xpChannels') return editXpChannels(section, draft, onChange, ctx)
     if (section.key === 'logging') return editLogging(section, draft, onChange, ctx)
+    if (section.key === 'presence') return editPresence(section, draft, onChange, ctx)
     if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
     if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
     return editJson(section, draft, onChange, ctx)

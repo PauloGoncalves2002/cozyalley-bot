@@ -73,7 +73,7 @@ test('settings are validated, saved and applied in place', async () => {
     await settings.load(connection)
     const channels = config.channels
     const ranks = config.roles.ranks
-    const botLog = channels.botLog
+    const createCall = channels.createCall
 
     assert.match(settings.validate('channels', []), /must be an object/)
     assert.match(settings.validate('prefix', '  '), /empty/)
@@ -84,16 +84,23 @@ test('settings are validated, saved and applied in place', async () => {
     assert.match(settings.validate('survey', { kickAfterDays: 2.5 }), /whole number/)
     assert.equal(settings.validate('survey', { kickAfterDays: 0 }), null)
     assert.match(settings.validate('logging', { nope: true }), /Unknown log/)
-    assert.match(settings.validate('logging', { consoleVoice: 'no' }), /true or false/)
-    assert.equal(settings.validate('logging', { consoleVoice: false }), null)
+    assert.match(settings.validate('logging', { voiceState: false }), /console: true\/false/)
+    assert.match(settings.validate('logging', { voiceState: { console: true, channels: ['#bot-log'] } }), /not a channel ID/)
+    assert.match(settings.validate('logging', { voiceState: { console: true, channels: ['123456789012345678', '123456789012345678'] } }), /twice/)
+    assert.match(settings.validate('logging', { archiveDms: { console: true, channels: [] } }), /no console line/)
+    assert.match(settings.validate('logging', { errors: { console: false, channels: [] } }), /always go to the console/)
+    assert.equal(settings.validate('logging', { voiceState: { console: false, channels: ['123456789012345678', 'auto:dm-log'] } }), null)
+    assert.match(settings.validate('presence', { status: 'busy' }), /presence.status/)
+    assert.match(settings.validate('presence', { activity: 'watching', text: ' ' }), /needed/)
+    assert.equal(settings.validate('presence', { status: 'dnd', activity: 'none', text: '' }), null)
     await assert.rejects(settings.set('thematicXp', 'lots'), /must be a number/)
 
     // objects change in place, so modules that destructured them see the new value
-    await settings.set('channels', { botLog: '123456789012345678' })
+    await settings.set('channels', { createCall: '123456789012345678' })
     assert.equal(config.channels, channels)
-    assert.equal(channels.botLog, '123456789012345678')
+    assert.equal(channels.createCall, '123456789012345678')
     assert.equal(channels.goodNews, '782340549268209676') // keys not saved keep the default
-    assert.deepEqual(connection.docs.get(`config:${config.mode}`).values, { channels: { botLog: '123456789012345678' } })
+    assert.deepEqual(connection.docs.get(`config:${config.mode}`).values, { channels: { createCall: '123456789012345678' } })
 
     const newRanks = ranks.map((_, i) => String(100000000000000000 + i))
     await settings.set('roles', { ...config.roles, ranks: newRanks })
@@ -109,17 +116,18 @@ test('settings are validated, saved and applied in place', async () => {
     assert.equal(described.running, prefix)
 
     await settings.reset('channels')
-    assert.equal(channels.botLog, botLog)
+    assert.equal(channels.createCall, createCall)
 
-    // log switches apply at once, keys not saved stay on
+    // log routes apply at once, types not saved keep their default
     const logging = config.logging
-    await settings.set('logging', { consoleVoice: false, archiveDms: false })
+    const memberJoin = structuredClone(logging.memberJoin)
+    await settings.set('logging', { voiceState: { console: false, channels: ['123456789012345678'] }, archiveDms: { console: false, channels: [] } })
     assert.equal(config.logging, logging)
-    assert.equal(logging.consoleVoice, false)
-    assert.equal(logging.archiveDms, false)
-    assert.equal(logging.consoleMembers, true)
+    assert.deepEqual(logging.voiceState, { console: false, channels: ['123456789012345678'] })
+    assert.deepEqual(logging.archiveDms.channels, [])
+    assert.deepEqual(logging.memberJoin, memberJoin)
     await settings.reset('logging')
-    assert.equal(logging.consoleVoice, true)
+    assert.deepEqual(logging.voiceState, { console: true, channels: [] })
 
     // what was saved is applied on the next start
     config.prefix = prefix
@@ -128,4 +136,30 @@ test('settings are validated, saved and applied in place', async () => {
     await settings.reset('prefix')
     await settings.reset('roles')
     config.prefix = prefix
+})
+
+test('old log switches and log channels saved before the matrix become routes', async (t) => {
+    t.mock.method(console, 'log', () => {})
+    const connection = fakeConnection()
+    connection.docs.set(`config:${config.mode}`, {
+        _id: `config:${config.mode}`,
+        values: {
+            channels: { botLog: '111111111111111111', goodNews: '222222222222222222' },
+            logging: { consoleVoice: false, channelMessages: false, archiveDms: false, consoleMembers: true },
+        },
+    })
+    await settings.load(connection)
+    const saved = connection.docs.get(`config:${config.mode}`).values
+    assert.deepEqual(saved.channels, { goodNews: '222222222222222222' }) // the log channels moved out
+    assert.equal(config.logging.voiceMove.console, false)
+    assert.equal(config.logging.voiceState.console, false)
+    assert.deepEqual(config.logging.messageSent.channels, [])
+    assert.deepEqual(config.logging.archiveDms.channels, [])
+    assert.deepEqual(config.logging.moderation.channels, ['111111111111111111'])
+    assert.deepEqual(config.logging.rankSummary.channels, ['111111111111111111'])
+    assert.deepEqual(config.logging.dmSent.channels, []) // DMs sent no longer also go to the bot log
+    assert.equal(config.logging.memberJoin.console, true)
+    assert.equal(settings.validate('logging', saved.logging), null)
+    await settings.reset('logging')
+    await settings.reset('channels')
 })

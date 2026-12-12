@@ -5,6 +5,7 @@ const { prefix } = require('../../config')
 const { SERVER_OWNER_ID } = require('../../lib/xpRules')
 const names = require('../../lib/names')
 const { wouldLoop, setInviter } = require('../../lib/links')
+const log = require('../../lib/logRoutes')
 
 // Sets or clears who invited a member (users.invitedById), for when the invite tracking got it
 // wrong or couldn't tell. The inviter gets AffiliateXp for the member (see lib/xp.js).
@@ -56,7 +57,7 @@ module.exports = {
         if (args[1].toLowerCase() === 'remove') {
             const result = await setInviter(memberId, null)
             if (!result.ok) return message.reply({ content: `${await show(message, memberId)} has no inviter saved.`, allowedMentions: { parse: [] } })
-            console.log(`Invites: ${message.author.tag} cleared who invited ${tag(message, memberId)}`)
+            log('modEdits', `Invites: ${message.author.tag} cleared who invited ${tag(message, memberId)}`)
             return message.reply({ content: `${await show(message, memberId)} no longer has an inviter.`, allowedMentions: { parse: [] } })
         }
 
@@ -69,7 +70,7 @@ module.exports = {
         }
         const before = result.before
         const was = isId(before) ? ` (was ${tag(message, before)})` : ''
-        console.log(`Invites: ${message.author.tag} set ${tag(message, inviterId)} as the inviter of ${tag(message, memberId)}${was}`)
+        log('modEdits', `Invites: ${message.author.tag} set ${tag(message, inviterId)} as the inviter of ${tag(message, memberId)}${was}`)
         const wasShown = isId(before) ? ` (was ${await show(message, before)})` : ''
         return message.reply({ content: `${await show(message, memberId)} was invited by ${await show(message, inviterId)}${wasShown}.`, allowedMentions: { parse: [] } })
     },

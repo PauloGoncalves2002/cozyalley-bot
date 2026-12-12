@@ -4,6 +4,7 @@ const UserXp = require('../../models/userXp-schema')
 const { channels } = require('../../config')
 const xpStore = require('../../lib/xpStore')
 const { isSupporter } = require('../../lib/xp')
+const log = require('../../lib/logRoutes')
 
 // Call XP is settled whenever someone joins or leaves a call: everyone in it
 // gets XP for the time since their last settlement, based on how many people
@@ -64,7 +65,7 @@ async function settle(member, people, stillInCall, away, { channelId, others } =
     if (others?.length) event.w = others // who they were with, for the yearly recap
     if (isSupporter(member)) event.sup = true
     const xp = await xpStore.record(event, { firstJoin: userDb.firstJoin, birthday: userDb.birthday })
-    console.log(`XP: ${member.user.tag} +${xp.toFixed(1)} call XP for ${Math.round(ms / 60_000)} min with ${people} people${away ? ' (away)' : ''}`)
+    log('xpGain', `XP: ${member.user.tag} +${xp.toFixed(1)} call XP for ${Math.round(ms / 60_000)} min with ${people} people${away ? ' (away)' : ''}`)
 }
 
 /**
@@ -110,7 +111,7 @@ async function resumeTimers(client) {
     if (missing.length) await UserXp.insertMany(missing.map((discordId) => ({ discordId, inCallSince: now })))
 
     const startedCount = started.modifiedCount + missing.length
-    console.log(`Call XP: ${inCall.length} in calls at startup (${kept} timer(s) kept, ${startedCount} started), ${stopped.modifiedCount} stale timer(s) stopped`)
+    log('system', `Call XP: ${inCall.length} in calls at startup (${kept} timer(s) kept, ${startedCount} started), ${stopped.modifiedCount} stale timer(s) stopped`)
 }
 
 module.exports = (client) => {

@@ -4,8 +4,14 @@ const config = require('../config')
 const dm = require('../commands/mod/dm')
 const { dmLogText, botLogText } = require('../lib/dmLog')
 
+// DMs sent and not delivered also get a line in a "bot log" channel, like before the logging matrix
+const BOT_LOG = '900000000000000001'
+config.logging.dmSent = { console: true, channels: [BOT_LOG] }
+config.logging.dmFailed = { console: true, channels: [BOT_LOG] }
+
 const quiet = (t) => {
     t.mock.method(console, 'log', () => {})
+    t.mock.method(console, 'warn', () => {})
     t.mock.method(console, 'error', () => {})
 }
 
@@ -17,7 +23,7 @@ function setup({ content, closed = false, failCode = closed ? 50007 : null, ment
     }
     const cache = new Map([
         ['dm', { name: '📬│dm-log', type: 0, send: send(logged.dmLog) }],
-        [config.channels.botLog, { name: 'bot-log', type: 0, send: send(logged.botLog) }],
+        [BOT_LOG, { name: 'bot-log', type: 0, send: send(logged.botLog) }],
     ])
     cache.find = (fn) => [...cache.values()].find(fn)
     const target = { id: '111111111111111111', tag: 'ana', bot: false, sent: [] }

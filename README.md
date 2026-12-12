@@ -23,11 +23,11 @@ num container Docker que se atualiza sozinho a cada push para `main`.
 | **Recap anual** | O ano de cada membro: mensagens, horas em call, mapa de calor por dia, canais onde mais escreveu (os chats das calls contam como um), com quem esteve mais em call, dia e hora favoritos, posição no servidor e uma etiqueta divertida. No painel (aba Recap, um separador por ano, com uma introdução em slides e uma imagem para partilhar), com `/recap`, e por DM a 1 de janeiro (Silver para cima, ou quem ligar com `/recap dm:on`). Abre a 31 de dezembro às 20h; tudo ajustável no painel (Configurações → Recap). Os anos antes do registo de XP vêm da importação do histórico do Discord. | — |
 | **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. | `SLASH_COMMANDS` |
 | **Backups da BD** | Guarda todas as coleções da base de dados num ficheiro (por omissão uma vez por semana, configurável) e permite restaurá-las pelo painel web ou com `!backup`. Ver [Backups](#backups). | `BACKUPS` |
-| **Log de DMs** | Cada DM que o bot envia (boas-vindas, aniversário) fica copiada por inteiro num canal `📬│dm-log` só para mods e com uma linha no log do bot (também quando a pessoa tem as DMs fechadas). As DMs que os membros enviam ao bot ficam no mesmo canal. | `DM_LOG` (só as recebidas) |
-| **Interruptores de logs** | No painel web, em *Configurações → Logs*, cada tipo de log liga-se e desliga-se sozinho, sem reiniciar: linhas da consola (membros, mensagens, voz, servidor, DMs recebidas, rate limits), cada canal de log do Discord (entradas/saídas, mensagens, chamadas, convites, log do bot), o canal de erros e os arquivos em texto (inquéritos, chats de chamadas, DMs). Tudo ligado por omissão. Com um arquivo desligado, o canal do inquérito ou o chat da chamada é apagado sem cópia. | painel web (`logging` no `config.js`) |
+| **Log de DMs** | Cada DM que o bot envia (boas-vindas, aniversário, recap, `!dm`) e cada DM que os membros enviam ao bot fica registada uma vez: uma linha (DMs enviadas, DMs que não chegaram, DMs recebidas) e a DM inteira no arquivo de DMs, por omissão um canal `📬│dm-log` só para mods. Onde vai cada uma escolhe-se em *Logs e arquivos*. | `DM_LOG` (só as recebidas) |
+| **Logs e arquivos** | No painel web, em *Configurações → Logs e arquivos*, uma tabela: cada linha é um tipo de log (42: membros, mensagens, chamadas, servidor, moderação e comandos, XP e ranks, inquérito, DMs, painel web, sistema, erros e os arquivos em texto) e cada coluna um destino (a consola e os canais do Discord que quiseres, vários por linha). Muda sem reiniciar. Sem nenhum canal para um arquivo, o canal do inquérito ou o chat da chamada é apagado sem cópia. Os erros aparecem sempre na consola. | painel web (`logging` no `config.js`) |
 | **Verificação do config** | Ao arrancar, avisa nos logs se algum canal, categoria ou cargo do `config.js` já não existe no servidor. | sempre ligado |
 | **Registo de atividade** | Escreve nos logs (consola e painel web) tudo o que acontece: entradas e saídas, mudanças de nome e cargos, mensagens enviadas/editadas/apagadas, entradas e saídas de chamadas, mute/stream, canais, cargos, convites e bans. Ligado também no bot de dev (só escreve nos logs, não publica nada). | `ACTIVITY_LOG` |
-| **Estado do bot** | "Watching cozyalley.net" no bot principal, "Playing DEV mode" no bot de testes. | sempre ligado |
+| **Estado do bot** | Estado (online, ausente, não incomodar, invisível) e atividade ("Watching cozyalley.net" por omissão; "Playing DEV mode" no bot de testes). Muda-se no painel web (*Configurações → Geral → Status do bot*) ou com `!status`, sem reiniciar. | sempre ligado |
 
 ## Comandos
 
@@ -90,7 +90,8 @@ command: `/rank`, `/play`, `/award`…
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |
 | `!backup [now \| restore <n.º \| nome> [confirm]]` | Lista os backups da BD, faz um agora (`now`) ou restaura um (`restore`; sem `confirm` só mostra o que vai fazer). Ver [Backups](#backups). |
 | `!say <texto>` | Escreve uma mensagem como o bot |
-| `!dm <@user> <texto>` | Envia uma DM ao membro como o bot (fica no `📬│dm-log` e no log do bot, com o mod que a enviou) |
+| `!dm <@user> <texto>` | Envia uma DM ao membro como o bot (fica registada em *Logs e arquivos*, com o mod que a enviou) |
+| `!status [online\|idle\|dnd\|invisible] [playing\|watching\|listening\|competing\|custom\|none] [texto]` | Mostra ou muda o estado do bot (`!status reset` volta ao do `config.js`). Também no painel web |
 | `!simjoin` / `!simleft` | Simula a entrada/saída de um membro (para testes) |
 
 ## Como o XP é guardado
@@ -166,11 +167,11 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `ADMINS_ONLY` | não | `true` para só os administradores poderem usar comandos (por omissão: `true` em dev, `false` em main) |
 | `DYNAMIC_CALLS`, `SURVEY`, `SERVER_LOG`, `XP`, `ACTIVITY_LOG`, `BACKUPS`, `DM_LOG` | não | `true`/`false` para ligar ou desligar cada funcionalidade |
 | `SLASH_COMMANDS` | não | `false` para não registar os slash commands (por omissão `true`) |
-| `SURVEY_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto de cada questionário terminado. Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
+| `SURVEY_BACKUP_CHANNEL` | não | Canal por omissão do arquivo de inquéritos (antes de mudar em *Logs e arquivos*). Sem ela, o bot usa (ou cria) um canal `📁│survey-backups` só para mods. |
 | `SURVEY_KICK_DAYS` | não | Ao fim de quantos dias é expulso quem não acabou o questionário (por omissão `7`; `0` = nunca). Também se muda no painel. O bot precisa da permissão "Expulsar membros". |
-| `CALL_BACKUP_CHANNEL` | não | ID do canal onde fica a cópia em texto do chat de cada chamada dinâmica apagada. Sem ela, o bot usa (ou cria) um canal `📁│call-backups` só para mods. |
-| `DM_LOG_CHANNEL` | não | ID do canal onde ficam as DMs que o bot envia e recebe. Sem ela, o bot usa (ou cria) um canal `📬│dm-log` só para mods. |
-| `ERROR_CHANNEL` | não | ID do canal para onde vão os erros. Por omissão o bot principal usa o canal `errors` do `config.js` e o bot de dev não envia erros. |
+| `CALL_BACKUP_CHANNEL` | não | Canal por omissão do arquivo de chats de chamadas (antes de mudar em *Logs e arquivos*). Sem ela, o bot usa (ou cria) um canal `📁│call-backups` só para mods. |
+| `DM_LOG_CHANNEL` | não | Canal por omissão do arquivo de DMs (antes de mudar em *Logs e arquivos*). Sem ela, o bot usa (ou cria) um canal `📬│dm-log` só para mods. |
+| `ERROR_CHANNEL` | não | Canal extra para os erros, por omissão. Os canais dos erros mudam-se em *Logs e arquivos*; o bot de dev só envia erros para este. |
 | `BACKUP_DIR` | não | Pasta dos backups da BD. Na imagem Docker é `/data/backups` (monta lá um volume!); fora do Docker, `./backups`. |
 | `BACKUP_INTERVAL_HOURS` | não | De quantas em quantas horas é feito o backup automático (por omissão `168` = semanal; `24` = diário). Também se muda no painel. |
 | `BACKUP_KEEP` | não | Quantos backups automáticos guardar (por omissão `8`). Também se muda no painel. |

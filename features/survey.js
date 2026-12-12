@@ -8,6 +8,7 @@ const xpStore = require('../lib/xpStore')
 const { archiveSurvey } = require('../lib/survey-backup')
 const { sendWelcomeDm, sendDm } = require('../lib/memberDms')
 const { fetchAllMembers } = require('../lib/members')
+const log = require('../lib/logRoutes')
 
 // New members get a private "welcome-survey" channel (its topic is their user ID)
 // and answer 5 questions. `surveyProgress` stores which question they are on.
@@ -70,7 +71,7 @@ async function advance(message, t, userDb, update, confirmation) {
     const nextStep = userDb.surveyProgress + 1
     await User.updateOne({ discordId: message.author.id }, { ...update, surveyProgress: nextStep })
     const answered = Object.keys(update).join(', ') || 'skipped'
-    console.log(`Survey: ${message.author.tag} answered question ${userDb.surveyProgress + 1}/5 (${answered})`)
+    log('survey', `Survey: ${message.author.tag} answered question ${userDb.surveyProgress + 1}/5 (${answered})`)
     await message.channel.send(confirmation)
     await sleep(1000)
 
@@ -94,7 +95,7 @@ async function finish(message, t, userDb) {
     xpStore.invalidate() // now counts as an invite
     await message.member.roles.add(roles.ranks[0])
     await archiveSurvey(message.channel, message.author.id, 'completed')
-    console.log(`${message.author.tag} completed the welcome survey`)
+    log('survey', `${message.author.tag} completed the welcome survey`)
     await sendWelcomeDm(message.member, userDb) // the new member bonus and how to see their XP
 }
 
@@ -109,7 +110,7 @@ async function handleAnswer(message, userDb) {
         if (!TEXT[answer]) return message.channel.send(`"${content}" isn't a supported language...`)
         const lang = TEXT[answer]
         await User.updateOne({ discordId: message.author.id }, { primaryLanguage: answer, surveyProgress: 1 })
-        console.log(`Survey: ${message.author.tag} chose ${answer.toUpperCase()}`)
+        log('survey', `Survey: ${message.author.tag} chose ${answer.toUpperCase()}`)
         await message.channel.send(lang.languageSet)
         await sleep(1000)
         return sendAll(message.channel, [...lang.questions[1], lang.skipHint])
@@ -121,7 +122,7 @@ async function handleAnswer(message, userDb) {
     switch (step) {
         case 1: // gender
             if (!t.genderSet[answer]) {
-                console.log(`Survey: ${message.author.tag} gave an invalid gender option`)
+                log('survey', `Survey: ${message.author.tag} gave an invalid gender option`)
                 return message.channel.send(t.invalidOption(content))
             }
             return advance(message, t, userDb, { gender: answer }, t.genderSet[answer])
@@ -131,7 +132,7 @@ async function handleAnswer(message, userDb) {
             // birthday
             const date = new Date(content)
             if (getAge(date) === undefined) {
-                console.log(`Survey: ${message.author.tag} gave an invalid date`)
+                log('survey', `Survey: ${message.author.tag} gave an invalid date`)
                 return message.channel.send(t.invalidDate(content))
             }
             return advance(message, t, userDb, { birthday: date }, t.birthdaySet(date.toLocaleDateString('en-GB')))
@@ -197,7 +198,7 @@ async function checkSurveys(guild, { now = Date.now(), Users = User, members } =
         try {
             const member = members.get(id)
             if (!member) {
-                if (await closeSurvey(channel, id, 'uncompleted', Users)) console.log(`Survey: member ${id} is no longer in the server, survey archived`)
+                if (await closeSurvey(channel, id, 'uncompleted', Users)) log('survey', `Survey: member ${id} is no longer in the server, survey archived`)
                 continue
             }
             if (!days || member.user.bot || !member.joinedTimestamp || now - member.joinedTimestamp < days * DAY) continue
@@ -211,7 +212,7 @@ async function checkSurveys(guild, { now = Date.now(), Users = User, members } =
             try {
                 await sendDm(member.user, kickDm(days), { guild, kind: 'survey kick' }).catch((err) => console.error(`Survey: couldn't DM ${member.user.tag} before the kick:`, err))
                 await member.kick(`Welcome survey not finished in ${days} days`)
-                console.log(`Survey: kicked ${member.user.tag}, who hadn't finished the survey ${days} days after joining`)
+                log('surveyKick', `Survey: kicked ${member.user.tag}, who hadn't finished the survey ${days} days after joining`)
                 await closeSurvey(channel, id, `kicked (not finished in ${days} days)`, Users)
             } finally {
                 kicking.delete(id)
@@ -237,7 +238,7 @@ module.exports = (client) => {
 
         const userDb = await User.findOne({ discordId: member.id })
         if (userDb?.surveyProgress > 4) {
-            console.log(`Survey: ${member.user.tag} returned with the survey done, restoring rank ${userDb.rank}`)
+            log('survey', `Survey: ${member.user.tag} returned with the survey done, restoring rank ${userDb.rank}`)
             return syncRank(member, userDb)
         }
 
@@ -265,7 +266,7 @@ module.exports = (client) => {
             code("Type 'EN' to set your main language to English (1/5)"),
             code("Escreve 'PT' para definir o teu idioma principal para Português (1/5)"),
         ])
-        console.log(`Survey: started for ${member.user.tag} in #${surveyChannel.name} (${surveyChannel.id})`)
+        log('survey', `Survey: started for ${member.user.tag} in #${surveyChannel.name} (${surveyChannel.id})`)
     }
 
     client.on(Events.MessageCreate, async (message) => {
@@ -285,7 +286,7 @@ module.exports = (client) => {
         if (!surveyChannel) return
 
         try {
-            if (await closeSurvey(surveyChannel, member.id, 'uncompleted')) console.log(`Survey: ${member.user.tag} left before finishing, survey archived`)
+            if (await closeSurvey(surveyChannel, member.id, 'uncompleted')) log('survey', `Survey: ${member.user.tag} left before finishing, survey archived`)
         } catch (err) {
             console.error(`survey: couldn't archive the survey of ${member.user.tag}:`, err)
         }

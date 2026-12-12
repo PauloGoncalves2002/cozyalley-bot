@@ -1,9 +1,12 @@
 const { Events } = require('discord.js')
-const { logging } = require('../config')
+const log = require('../lib/logRoutes')
 
 // Writes what happens in the server to the console (and so to the web panel's logs): members
 // joining, leaving and changing, messages sent, edited and deleted, voice activity, channels,
-// roles, invites and bans. Bots' own messages are left out.
+// roles, invites and bans. Bots' own messages are left out. Where each kind goes (console and/or
+// Discord channels) is set in the web panel (lib/logRoutes.js). Joins, leaves, messages sent, call
+// joins/leaves and new invites are only console lines here: their channel posts are embeds, from
+// features/server-log.
 
 const who = (user) => (user ? `${user.tag} (${user.id})` : 'unknown user')
 const where = (channel) => (channel ? `#${channel.name}` : 'unknown channel')
@@ -43,81 +46,76 @@ function voiceChange(oldState, newState) {
     return changes.length ? `Voice: ${user} ${changes.join(', ')} in ${where(to)}` : null
 }
 
-// Each group of lines can be switched off in the web panel (Configurações → Logs)
-const log = (kind) => (...args) => {
-    if (logging[kind] !== false) console.log(...args)
-}
-const members = log('consoleMembers')
-const messages = log('consoleMessages')
-const voice = log('consoleVoice')
-const server = log('consoleServer')
 
 module.exports = (client) => {
     // ---- Members
     client.on(Events.GuildMemberAdd, (member) => {
         const age = Math.floor((Date.now() - member.user.createdTimestamp) / 86_400_000)
-        members(`Member joined: ${who(member.user)}${member.user.bot ? ' [bot]' : ''}, account ${age} day(s) old`)
+        log.console('memberJoin', `Member joined: ${who(member.user)}${member.user.bot ? ' [bot]' : ''}, account ${age} day(s) old`)
     })
     client.on(Events.GuildMemberRemove, (member) => {
         const since = member.joinedAt ? `, member since ${member.joinedAt.toISOString().slice(0, 10)}` : ''
-        members(`Member left: ${who(member.user)}${since}`)
+        log.console('memberLeave', `Member left: ${who(member.user)}${since}`)
     })
     client.on(Events.GuildMemberUpdate, (before, after) => {
         const user = who(after.user)
         if (before.partial) return
         if (before.nickname !== after.nickname) {
-            members(`Member: ${user} nickname "${before.nickname ?? ''}" -> "${after.nickname ?? ''}"`)
+            log('memberNick', `Member: ${user} nickname "${before.nickname ?? ''}" -> "${after.nickname ?? ''}"`)
         }
         const added = after.roles.cache.filter((r) => !before.roles.cache.has(r.id))
         const removed = before.roles.cache.filter((r) => !after.roles.cache.has(r.id))
-        if (added.size) members(`Member: ${user} got role(s) ${added.map((r) => r.name).join(', ')}`)
-        if (removed.size) members(`Member: ${user} lost role(s) ${removed.map((r) => r.name).join(', ')}`)
+        if (added.size) log('memberRoles', `Member: ${user} got role(s) ${added.map((r) => r.name).join(', ')}`)
+        if (removed.size) log('memberRoles', `Member: ${user} lost role(s) ${removed.map((r) => r.name).join(', ')}`)
         if (before.communicationDisabledUntilTimestamp !== after.communicationDisabledUntilTimestamp) {
             const until = after.communicationDisabledUntil
-            members(`Member: ${user} ${until && until > new Date() ? `timed out until ${until.toISOString()}` : 'timeout removed'}`)
+            log('memberTimeout', `Member: ${user} ${until && until > new Date() ? `timed out until ${until.toISOString()}` : 'timeout removed'}`)
         }
     })
-    client.on(Events.GuildBanAdd, (ban) => members(`Member banned: ${who(ban.user)}${ban.reason ? ` - ${short(ban.reason)}` : ''}`))
-    client.on(Events.GuildBanRemove, (ban) => members(`Member unbanned: ${who(ban.user)}`))
+    client.on(Events.GuildBanAdd, (ban) => log('memberBan', `Member banned: ${who(ban.user)}${ban.reason ? ` - ${short(ban.reason)}` : ''}`))
+    client.on(Events.GuildBanRemove, (ban) => log('memberBan', `Member unbanned: ${who(ban.user)}`))
 
     // ---- Messages
     client.on(Events.MessageCreate, (message) => {
         if (message.author.bot || !message.guild) return
-        messages(`Message in ${where(message.channel)} from ${who(message.author)}: ${short(message.content)}${extras(message)}`)
+        log.console('messageSent', `Message in ${where(message.channel)} from ${who(message.author)}: ${short(message.content)}${extras(message)}`)
     })
     client.on(Events.MessageUpdate, (before, after) => {
         if (!after.guild || after.author?.bot || before.partial || before.content === after.content) return
-        messages(`Message edited in ${where(after.channel)} by ${who(after.author)}: "${short(before.content, 200)}" -> "${short(after.content, 200)}"`)
+        log('messageEdit', `Message edited in ${where(after.channel)} by ${who(after.author)}: "${short(before.content, 200)}" -> "${short(after.content, 200)}"`)
     })
     client.on(Events.MessageDelete, (message) => {
         if (!message.guild || message.author?.bot) return
         const content = message.partial ? '(not cached, content unknown)' : `${short(message.content)}${extras(message)}`
-        messages(`Message deleted in ${where(message.channel)} from ${who(message.author)}: ${content}`)
+        log('messageDelete', `Message deleted in ${where(message.channel)} from ${who(message.author)}: ${content}`)
     })
-    client.on(Events.MessageBulkDelete, (deleted, channel) => messages(`Messages deleted: ${deleted.size} in ${where(channel)}`))
+    client.on(Events.MessageBulkDelete, (deleted, channel) => log('messageDelete', `Messages deleted: ${deleted.size} in ${where(channel)}`))
 
     // ---- Voice
     client.on(Events.VoiceStateUpdate, (oldState, newState) => {
         const line = voiceChange(oldState, newState)
-        if (line) voice(line)
+        if (!line) return
+        // Joining, leaving and moving: the call log embed is posted by features/server-log/call-log.js
+        if (oldState.channelId !== newState.channelId) log.console('voiceMove', line)
+        else log('voiceState', line)
     })
 
     // ---- Channels, roles, invites
-    client.on(Events.ChannelCreate, (channel) => server(`Channel created: ${where(channel)} (${channel.id})`))
-    client.on(Events.ChannelDelete, (channel) => server(`Channel deleted: ${where(channel)} (${channel.id})`))
+    client.on(Events.ChannelCreate, (channel) => log('serverChannels', `Channel created: ${where(channel)} (${channel.id})`))
+    client.on(Events.ChannelDelete, (channel) => log('serverChannels', `Channel deleted: ${where(channel)} (${channel.id})`))
     client.on(Events.ChannelUpdate, (before, after) => {
-        if (before.name !== after.name) server(`Channel renamed: #${before.name} -> #${after.name} (${after.id})`)
+        if (before.name !== after.name) log('serverChannels', `Channel renamed: #${before.name} -> #${after.name} (${after.id})`)
     })
     client.on(Events.ThreadCreate, (thread, isNew) => {
-        if (isNew) server(`Thread created: ${where(thread)} in ${where(thread.parent)}`)
+        if (isNew) log('serverChannels', `Thread created: ${where(thread)} in ${where(thread.parent)}`)
     })
-    client.on(Events.GuildRoleCreate, (role) => server(`Role created: ${role.name} (${role.id})`))
-    client.on(Events.GuildRoleDelete, (role) => server(`Role deleted: ${role.name} (${role.id})`))
+    client.on(Events.GuildRoleCreate, (role) => log('serverRoles', `Role created: ${role.name} (${role.id})`))
+    client.on(Events.GuildRoleDelete, (role) => log('serverRoles', `Role deleted: ${role.name} (${role.id})`))
     client.on(Events.InviteCreate, (invite) => {
         const uses = invite.maxUses ? `, max ${invite.maxUses} use(s)` : ''
-        server(`Invite created: ${invite.code} by ${who(invite.inviter)} for ${where(invite.channel)}${uses}`)
+        log.console('serverInvites', `Invite created: ${invite.code} by ${who(invite.inviter)} for ${where(invite.channel)}${uses}`)
     })
-    client.on(Events.InviteDelete, (invite) => server(`Invite deleted: ${invite.code}`))
+    client.on(Events.InviteDelete, (invite) => log('serverInvites', `Invite deleted: ${invite.code}`))
 }
 
 module.exports.voiceChange = voiceChange

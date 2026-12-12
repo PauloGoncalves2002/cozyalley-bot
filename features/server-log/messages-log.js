@@ -1,12 +1,11 @@
 const { EmbedBuilder, Events } = require('discord.js')
-const { channels, logging } = require('../../config')
+const log = require('../../lib/logRoutes')
 
 module.exports = (client) => {
     client.on(Events.MessageCreate, (message) => {
         if (message.author.bot || !message.guild || !message.content) return
 
-        const logChannel = message.guild.channels.cache.get(channels.messagesLog)
-        if (!logChannel || !logging.channelMessages) return
+        if (!log.hasChannels('messageSent')) return
 
         const embed = new EmbedBuilder()
             .addFields(
@@ -16,6 +15,6 @@ module.exports = (client) => {
             )
             .setTimestamp(message.createdAt)
 
-        logChannel.send({ embeds: [embed] }).catch((err) => console.error('messages-log:', err.message))
+        log.post('messageSent', { embeds: [embed] }, message.guild)
     })
 }

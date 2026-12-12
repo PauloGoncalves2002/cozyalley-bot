@@ -6,8 +6,13 @@ const { welcomeMessage, birthdayMessage, sendDm, trySendDm, sendWelcomeDm, sendB
 const { dmLogText } = require('../lib/dmLog')
 
 const DAY = 86_400_000
+// DMs sent and not delivered also get a line in a "bot log" channel, like before the logging matrix
+const BOT_LOG = '900000000000000001'
+config.logging.dmSent = { console: true, channels: [BOT_LOG] }
+config.logging.dmFailed = { console: true, channels: [BOT_LOG] }
 const quiet = (t) => {
     t.mock.method(console, 'log', () => {})
+    t.mock.method(console, 'warn', () => {})
     t.mock.method(console, 'error', () => {})
 }
 const dmError = (code) => Object.assign(new Error('DiscordAPIError'), { code })
@@ -27,7 +32,7 @@ function fakeGuild(members) {
     const channel = (name, list) => ({ name, type: 0, send: async (msg) => list.push(msg.content) })
     const cache = new Map([
         ['dm', channel('📬│dm-log', logged.dmLog)],
-        [config.channels.botLog, channel('bot-log', logged.botLog)],
+        [BOT_LOG, channel('bot-log', logged.botLog)],
     ])
     cache.find = (fn) => [...cache.values()].find(fn)
     return {

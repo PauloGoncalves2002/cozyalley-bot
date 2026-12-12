@@ -14,6 +14,7 @@ const errorReport = require('./lib/errorReport')
 const { version, commitsBehind } = require('./lib/version')
 const { checkConfig } = require('./lib/configCheck')
 const { createRateLimitLog } = require('./lib/rateLimitLog')
+const log = require('./lib/logRoutes')
 
 // Prefix every log line with a timestamp so the container logs show when things happened,
 // and keep the lines for the web panel.
@@ -37,7 +38,7 @@ process.on('uncaughtException', (err) => {
 // docker stop / Ctrl+C: say so in the logs and save the last lines before exiting
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.once(signal, () => {
-        console.log(`Stopping (${signal})...`)
+        log('system', `Stopping (${signal})...`)
         exitAfterReporting(0)
     })
 }
@@ -66,31 +67,32 @@ const client = new Client({
 // than Node's default of 10 before it warns.
 client.setMaxListeners(30)
 
+log.setClient(client) // to post logs in Discord channels
 client.once(Events.ClientReady, () => {
-    console.log(`Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
+    log('system', `Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
     checkConfig(client)
     commitsBehind().then((status) => {
-        if (!status) console.warn(`Version v${version.number}: couldn't check GitHub for updates`)
-        else if (status.behind === 0) console.log(`Version v${version.number}: up to date with main`)
-        else console.warn(`Version v${version.number}: ${status.behind} commit(s) behind main (latest ${status.latest.slice(0, 7)})`)
+        if (!status) log.warn('version', `Version v${version.number}: couldn't check GitHub for updates`)
+        else if (status.behind === 0) log('version', `Version v${version.number}: up to date with main`)
+        else log.warn('version', `Version v${version.number}: ${status.behind} commit(s) behind main (latest ${status.latest.slice(0, 7)})`)
     })
 })
 client.on(Events.Error, (err) => console.error('Discord client error:', err))
-client.on(Events.Warn, (info) => console.warn('Discord client warning:', info))
-client.on(Events.ShardDisconnect, (event) => console.warn(`Disconnected from Discord (code ${event.code})`))
-client.on(Events.ShardReconnecting, () => console.log('Reconnecting to Discord...'))
-client.on(Events.ShardResume, (_, replayed) => console.log(`Reconnected to Discord (${replayed} missed event(s) replayed)`))
+client.on(Events.Warn, (info) => log.warn('warnings', `Discord client warning: ${info}`))
+client.on(Events.ShardDisconnect, (event) => log.warn('system', `Disconnected from Discord (code ${event.code})`))
+client.on(Events.ShardReconnecting, () => log('system', 'Reconnecting to Discord...'))
+client.on(Events.ShardResume, (_, replayed) => log('system', `Reconnected to Discord (${replayed} missed event(s) replayed)`))
 client.on(Events.ShardError, (err) => console.error('Discord connection error:', err))
-// Rate limit lines can be switched off in the web panel (Configurações → Logs)
-const rateLimits = createRateLimitLog((...args) => config.logging.consoleRateLimits && console.warn(...args))
+// Where rate limit lines go is set in the web panel (Configurações → Logs e arquivos)
+const rateLimits = createRateLimitLog((text) => log.warn('rateLimits', text))
 client.rest.on('rateLimited', rateLimits.onRateLimited)
 setInterval(rateLimits.tick, 15_000).unref()
-client.on(Events.GuildCreate, (guild) => console.log(`Joined server: ${guild.name} (${guild.id})`))
-client.on(Events.GuildDelete, (guild) => console.log(`Left server: ${guild.name} (${guild.id})`))
+client.on(Events.GuildCreate, (guild) => log('system', `Joined server: ${guild.name} (${guild.id})`))
+client.on(Events.GuildDelete, (guild) => log('system', `Left server: ${guild.name} (${guild.id})`))
 
-mongoose.connection.on('connected', () => console.log(`MongoDB: connected (database "${mongoose.connection.name}")`))
-mongoose.connection.on('disconnected', () => console.warn('MongoDB: disconnected'))
-mongoose.connection.on('reconnected', () => console.log('MongoDB: reconnected'))
+mongoose.connection.on('connected', () => log('system', `MongoDB: connected (database "${mongoose.connection.name}")`))
+mongoose.connection.on('disconnected', () => log.warn('system', 'MongoDB: disconnected'))
+mongoose.connection.on('reconnected', () => log('system', 'MongoDB: reconnected'))
 mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message))
 
 async function main() {
@@ -104,18 +106,18 @@ async function main() {
         // Every member's XP, from the event log (see lib/xpStore.js). Loads in the background:
         // XP reads and writes wait for it, everything else can start at once.
         require('./lib/xpStore').init()
-    } else console.warn('MONGO_URI is not set - database features will not work')
+    } else log.warn('system', 'MONGO_URI is not set - database features will not work')
 
-    console.log(`Starting bot v${version.number} (${version.shortCommit}) in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)
+    log('system', `Starting bot v${version.number} (${version.shortCommit}) in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)
     client.commands = loadCommands(path.join(__dirname, 'commands'))
     client.distube = require('./lib/music').createDisTube(client)
     require('./lib/commandHandler')(client)
     if (config.slashCommands) require('./lib/slashCommands')(client)
     const features = loadFeatures(path.join(__dirname, 'features'), client, config.features)
-    console.log(`Loaded ${new Set(client.commands.values()).size} commands`)
-    console.log(`Features on: ${features.enabled.join(', ') || 'none'}`)
-    if (features.disabled.length) console.log(`Features off: ${features.disabled.join(', ')}`)
-    if (config.adminsOnly) console.log('Commands are restricted to administrators')
+    log('system', `Loaded ${new Set(client.commands.values()).size} commands`)
+    log('system', `Features on: ${features.enabled.join(', ') || 'none'}`)
+    if (features.disabled.length) log('system', `Features off: ${features.disabled.join(', ')}`)
+    if (config.adminsOnly) log('system', 'Commands are restricted to administrators')
 
     startWebPanel(features)
     await client.login(TOKEN)
@@ -126,7 +128,7 @@ function startWebPanel(features) {
     if (!port) return
     const discordLogin = require('./lib/web/discordAuth').discordLoginConfig()
     if (!process.env.WEB_PASSWORD && !discordLogin) {
-        return console.warn('Web panel: WEB_PORT is set but neither WEB_PASSWORD nor the Discord login (DISCORD_CLIENT_SECRET + DISCORD_REDIRECT_URI) is - the panel stays off')
+        return log.warn('system', 'Web panel: WEB_PORT is set but neither WEB_PASSWORD nor the Discord login (DISCORD_CLIENT_SECRET + DISCORD_REDIRECT_URI) is - the panel stays off')
     }
     require('./lib/web/server').createWebServer({
         client,

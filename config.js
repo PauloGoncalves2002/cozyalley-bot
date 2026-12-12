@@ -35,30 +35,88 @@ module.exports = {
     },
     color: 0xffb3eb,
 
-    // Each kind of log, on its own: console lines, posts in the Discord log channels, errors and
-    // the text archives. All on by default; switched in the web panel (Configurações → Logs),
-    // without a restart. A feature that is off logs nothing, whatever these say.
-    logging: {
-        // Console (and the web panel's logs)
-        consoleMembers: true, // joins, leaves, nicknames, roles, timeouts, bans
-        consoleMessages: true, // messages sent, edited and deleted
-        consoleVoice: true, // joins/leaves/moves, mute, stream, camera
-        consoleServer: true, // channels, threads, roles and invites created/deleted
-        consoleDms: true, // DMs members send to the bot
-        consoleRateLimits: true, // Discord rate limit waits
-        // Discord log channels
-        channelJoinsLeaves: true, // joinsAndLeavesLog
-        channelMessages: true, // messagesLog
-        channelCalls: true, // callLog
-        channelInvites: true, // inviteLog
-        channelBot: true, // botLog: moderation, rank changes, daily rank summary, DMs sent
-        // Errors
-        errorsChannel: true, // every console error posted to the errors channel
-        // Archives (text copies in the mods-only channels)
-        archiveSurveys: true, // 📁│survey-backups (the survey channel is deleted either way)
-        archiveCalls: true, // 📁│call-backups (the call chat is deleted either way)
-        archiveDms: true, // 📬│dm-log
-    },
+    // The bot's status in Discord (features/bot-status.js). Also editable in the web panel
+    // (Configurações → Geral) and with !status, without a restart. `status`: online, idle, dnd or
+    // invisible. `activity`: playing, watching, listening, competing, custom (only the text) or none.
+    presence: isDev
+        ? { status: 'idle', activity: 'playing', text: `DEV mode (${process.env.PREFIX?.trim() || '?'}help)` }
+        : { status: 'online', activity: 'watching', text: 'cozyalley.net' },
+
+    // Where each kind of log goes: `console` (the console and the web panel's Logs page) and
+    // `channels`, any number of Discord channels (an ID, or "auto:<name>" for a mods-only channel
+    // the bot finds or creates by name). Edited in the web panel (Configurações → Logs e
+    // arquivos), without a restart. A feature that is off logs nothing, whatever these say.
+    // Archives (text copies) have no console line; errors always go to the console.
+    logging: (() => {
+        const ch = isDev
+            ? {} // the dev bot posts nothing in the real server's log channels
+            : {
+                  bot: '782340550141280315',
+                  joins: '795687642645790740',
+                  messages: '782340550141280312',
+                  calls: '782340550141280313',
+                  invites: '782340550141280314',
+                  errors: '782340550342344705',
+              }
+        const to = (...keys) => keys.map((k) => ch[k]).filter(Boolean)
+        const route = (consoleOn, channels = []) => ({ console: consoleOn, channels })
+        const archive = (env, auto) => route(false, [process.env[env]?.trim() || auto])
+        return {
+            // Members
+            memberJoin: route(true, to('joins')),
+            memberLeave: route(true, to('joins')),
+            memberNick: route(true),
+            memberRoles: route(true),
+            memberTimeout: route(true),
+            memberBan: route(true),
+            inviteUsed: route(true),
+            // Messages
+            messageSent: route(true, to('messages')),
+            messageEdit: route(true),
+            messageDelete: route(true),
+            // Calls
+            voiceMove: route(true, to('calls')),
+            voiceState: route(true),
+            dynamicCalls: route(true),
+            music: route(true),
+            // Server
+            serverChannels: route(true),
+            serverRoles: route(true),
+            serverInvites: route(true, to('invites')),
+            // Moderation and commands
+            moderation: route(true, to('bot')),
+            modXp: route(true, to('bot')),
+            modEdits: route(true),
+            commands: route(true),
+            commandDenied: route(true),
+            // XP and ranks
+            xpGain: route(true),
+            rankChange: route(true, to('bot')),
+            rankSummary: route(true, to('bot')),
+            // Welcome survey
+            survey: route(true),
+            surveyKick: route(true),
+            // DMs
+            dmSent: route(true),
+            dmFailed: route(true),
+            dmReceived: route(true),
+            // Web panel
+            webLogin: route(true),
+            webSettings: route(true),
+            webDb: route(true),
+            backups: route(true),
+            // System
+            system: route(true),
+            version: route(true),
+            rateLimits: route(true),
+            warnings: route(true),
+            errors: route(true, [process.env.ERROR_CHANNEL?.trim(), ...to('errors')].filter(Boolean)),
+            // Archives: text copies in mods-only channels
+            archiveSurveys: archive('SURVEY_BACKUP_CHANNEL', 'auto:survey-backups'),
+            archiveCalls: archive('CALL_BACKUP_CHANNEL', 'auto:call-backups'),
+            archiveDms: archive('DM_LOG_CHANNEL', 'auto:dm-log'),
+        }
+    })(),
 
     // Automatic database backups (features/backup.js). Also editable in the web panel.
     backup: {
@@ -85,25 +143,11 @@ module.exports = {
         minCallHours: 2, // ...or this many hours in calls
     },
 
+    // Channels the bot uses (log channels are set per kind of log in `logging`)
     channels: {
-        botLog: '782340550141280315',
         goodNews: '782340549268209676',
         badNews: '782340549268209677',
-        joinsAndLeavesLog: '795687642645790740',
-        messagesLog: '782340550141280312',
-        callLog: '782340550141280313',
-        inviteLog: '782340550141280314',
-        errors: '782340550342344705',
         createCall: '805808994551726131',
-        // Where finished welcome surveys are saved as text files. Unset: a mods-only
-        // "📁│survey-backups" channel is found or created by name.
-        surveyBackup: process.env.SURVEY_BACKUP_CHANNEL?.trim() || null,
-        // Where the chats of deleted dynamic calls are saved as text files. Unset: a mods-only
-        // "📁│call-backups" channel is found or created by name.
-        callBackup: process.env.CALL_BACKUP_CHANNEL?.trim() || null,
-        // Where the DMs the bot sends and receives are copied. Unset: a mods-only
-        // "📬│dm-log" channel is found or created by name.
-        dmLog: process.env.DM_LOG_CHANNEL?.trim() || null,
         reportsName: '⛔│reports-and-suggests',
     },
 

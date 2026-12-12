@@ -5,6 +5,7 @@ const config = require('../config')
 const backup = require('../lib/backup')
 const { version } = require('../lib/version')
 const { logError } = require('../lib/utils')
+const log = require('../lib/logRoutes')
 
 // Automatic database backup (see lib/backup.js). Checked every hour: when the newest automatic
 // backup is older than config.backup.intervalHours (7 days by default, editable in the web panel)
@@ -46,7 +47,7 @@ async function runIfDue(client) {
 module.exports = (client) => {
     if (!process.env.MONGO_URI) return
     const dir = backup.backupDir()
-    console.log(`Backup: automatic backups every ${config.backup.intervalHours} h in ${dir} (keeping the last ${backup.keepAuto()})${process.env.BACKUP_CHANNEL ? ', copies posted on Discord' : ''}`)
+    log('backups', `Backup: automatic backups every ${config.backup.intervalHours} h in ${dir} (keeping the last ${backup.keepAuto()})${process.env.BACKUP_CHANNEL ? ', copies posted on Discord' : ''}`)
     if (!backup.isPersistent(dir)) {
         console.error(`Backup: ${dir} is not on a Docker volume - backups are lost whenever the container is recreated (e.g. on every update). Mount a volume there (see README).`)
     }

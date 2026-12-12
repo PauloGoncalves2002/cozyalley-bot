@@ -4,6 +4,7 @@ const UserXp = require('../../models/userXp-schema')
 const xpStore = require('../../lib/xpStore')
 const { channelXp } = require('../../lib/xpRules')
 const { isSupporter } = require('../../lib/xp')
+const log = require('../../lib/logRoutes')
 
 // Every message is saved as an XP event; what it is worth comes from lib/xpRules.js.
 
@@ -27,7 +28,7 @@ module.exports = (client) => {
             const event = { u: message.author.id, t: 'msg', at, ch: message.channel.id, cat: message.channel.parentId ?? null }
             if (isSupporter(message.member)) event.sup = true
             const xp = await xpStore.record(event, { firstJoin: userDb.firstJoin, birthday: userDb.birthday, last: before?.[`${key}Last`] })
-            console.log(`XP: ${message.author.tag} +${xp.toFixed(1)} chat XP (${key})`)
+            log('xpGain', `XP: ${message.author.tag} +${xp.toFixed(1)} chat XP (${key})`)
         } catch (err) {
             console.error(`chatXpAdd: ${message.author.tag}:`, err)
         }

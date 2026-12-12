@@ -1,6 +1,7 @@
 const { Events, PermissionFlagsBits } = require('discord.js')
 const User = require('../../models/user-schema')
 const { snapshot, findUsedInvite } = require('../../lib/invites')
+const log = require('../../lib/logRoutes')
 
 // Remembers who invited each new member (users.invitedById), which gives the inviter
 // AffiliateXp once the new member finishes the welcome survey (see lib/xp.js).
@@ -54,13 +55,13 @@ async function onJoin(member) {
     if (!before || !after) return
 
     const used = findUsedInvite(before, after)
-    if (!used) return console.log(`Invites: couldn't tell which invite ${member.user.tag} used`)
-    if (!used.inviterId) return console.log(`Invites: ${member.user.tag} joined with invite ${used.code} (no inviter)`)
+    if (!used) return log('inviteUsed', `Invites: couldn't tell which invite ${member.user.tag} used`)
+    if (!used.inviterId) return log('inviteUsed', `Invites: ${member.user.tag} joined with invite ${used.code} (no inviter)`)
     if (used.inviterId === member.id) return
 
     const saved = await saveInviter(member, used.inviterId)
     const inviter = member.guild.members.cache.get(used.inviterId)?.user.tag ?? used.inviterId
-    console.log(`Invites: ${member.user.tag} joined with invite ${used.code} from ${inviter}${saved ? '' : ' (kept the inviter they already had)'}`)
+    log('inviteUsed', `Invites: ${member.user.tag} joined with invite ${used.code} from ${inviter}${saved ? '' : ' (kept the inviter they already had)'}`)
 }
 
 module.exports = (client) => {

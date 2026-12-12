@@ -1,11 +1,11 @@
 const { Events } = require('discord.js')
 const XpSnapshot = require('../../models/xpSnapshot-schema')
 const User = require('../../models/user-schema')
-const { channels, roles, logging } = require('../../config')
+const { roles } = require('../../config')
 const { startOfDay } = require('../../lib/ranks')
 const { KEEP_HISTORY, evaluate, applyRank } = require('../../lib/rankUpdate')
 const { fetchAllMembers } = require('../../lib/members')
-const { logError } = require('../../lib/utils')
+const log = require('../../lib/logRoutes')
 
 // Once a day: save every member's XP (the history the "recent XP" requirements need),
 // then move each member to the rank their XP gives them. !rankupdate does the same by hand.
@@ -32,7 +32,7 @@ async function dailyUpdate(client) {
     const guild = client.guilds.cache.get(roles.everyone) // the @everyone role has the server's ID
     if (!guild) return console.error('ranks: server not found')
 
-    console.log('Daily rank update: starting')
+    log('rankSummary', 'Daily rank update: starting')
     const members = await fetchAllMembers(guild)
     // Main accounts only: a secondary account's XP counts for its main, so it has no rank of its own
     const users = await User.find({ rank: { $gte: 1 }, accFrom: { $in: [null, ''] } })
@@ -54,13 +54,13 @@ async function dailyUpdate(client) {
     await XpSnapshot.deleteMany({ date: { $lt: new Date(today - KEEP_HISTORY) } })
 
     // Nothing to report when a restart found the day already done
-    if (!count.done && !count.failed) return console.log('Daily rank update: already done today')
+    if (!count.done && !count.failed) return log('rankSummary', 'Daily rank update: already done today')
     const summary =
         `Daily rank update done: ${count.done} members, ${count.up} up, ${count.dropped} down` +
         (count.skipped ? `, ${count.skipped} already done` : '') +
         (count.failed ? `, ${count.failed} failed` : '')
-    console.log(summary)
-    if (logging.channelBot) await guild.channels.cache.get(channels.botLog)?.send(`🗓️ ${summary}`).catch(logError("ranks: couldn't post the summary"))
+    log.console('rankSummary', summary)
+    await log.post('rankSummary', `🗓️ ${summary}`, guild)
 }
 
 module.exports = (client) => {

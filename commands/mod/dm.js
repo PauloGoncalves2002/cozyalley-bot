@@ -44,7 +44,6 @@ module.exports = {
         if (text.length > 2000) return replyTemp(message, `Too long: ${text.length}/2000 characters.`)
 
         const { sent, reason } = await trySendDm(member.user, text, { guild: message.guild, kind: 'mod', by: message.author })
-        console.log(`Moderation: ${message.author.tag} ${sent ? 'sent a DM to' : `couldn't DM (${reason})`} ${member.user.tag}`)
         return replyTemp(message, sent ? `✅ DM sent to ${member.user.tag}.` : `❌ ${NOT_SENT[reason](member.user.tag)}`)
     },
 }

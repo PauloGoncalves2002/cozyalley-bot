@@ -1,6 +1,7 @@
 const { Events } = require('discord.js')
 const { roles } = require('../../config')
 const { sendBirthdayDms } = require('../../lib/memberDms')
+const log = require('../../lib/logRoutes')
 
 // Every hour: a birthday DM to the members whose birthday is today (server time), once a year.
 // The birthday XP bonus itself is in lib/xpRules.js.
@@ -13,7 +14,7 @@ module.exports = (client) => {
         if (!guild) return console.error('birthdays: server not found')
         const count = await sendBirthdayDms(guild)
         if (count.sent || count.closed || count.failed)
-            console.log(`Birthday DMs: ${count.sent} sent, ${count.closed} with DMs closed, ${count.failed} failed`)
+            log('dmSent', `Birthday DMs: ${count.sent} sent, ${count.closed} with DMs closed, ${count.failed} failed`)
     }
     const safeRun = () => run().catch((err) => console.error('birthdays: check failed, trying again within the hour:', err))
     client.once(Events.ClientReady, () => {

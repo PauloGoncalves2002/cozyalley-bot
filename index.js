@@ -61,6 +61,10 @@ const client = new Client({
     ],
     partials: [Partials.Channel], // DM channels aren't cached, so their messages need this
 })
+// Each feature sets itself up with its own client.once(ClientReady) (11 of them), and some events
+// (messageCreate, voiceStateUpdate...) have many listeners too. They're not a leak, so allow more
+// than Node's default of 10 before it warns.
+client.setMaxListeners(30)
 
 client.once(Events.ClientReady, () => {
     console.log(`Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)

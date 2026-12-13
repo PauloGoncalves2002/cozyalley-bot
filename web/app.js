@@ -5,7 +5,9 @@
 
 const app = document.getElementById('app')
 const SNOWFLAKE = /^\d{15,21}$/
-let me = null // { user, role: 'admin' | 'mod' | 'member', id, avatar, full }
+let me = null // { user, role: 'admin' | 'mod' | 'member' | 'plex', id, avatar, plexId, full }
+// The recap on its own (/recap, or the recap's own address): no sidebar, only the recap pages
+let recapOnly = location.pathname.startsWith('/recap')
 let cleanup = null // stops timers/streams of the page being left
 let lookupCache = null
 
@@ -116,6 +118,10 @@ const LOGIN_ERRORS = {
     offline: 'O bot não está ligado ao Discord neste momento. Tenta daqui a pouco.',
     unavailable: 'O login com o Discord não está configurado.',
     failed: 'O Discord não aceitou o login. Tenta outra vez.',
+    'plex-unavailable': 'O login com Plex não está ligado.',
+    'plex-failed': 'O Plex não aceitou o login. Tenta outra vez.',
+    'plex-not-user': 'Essa conta Plex não usa o servidor da CozyAlley.',
+    'plex-link-login': 'Para ligar o Plex, entra primeiro com o Discord.',
 }
 
 /** The reason the Discord login sent the browser back (?login=...), once. */
@@ -130,14 +136,28 @@ function takeLoginError() {
 async function renderLogin(error) {
     if (cleanup) cleanup(), (cleanup = null)
     error ??= takeLoginError()
-    let options = { password: true, discord: false }
+    let options = { password: true, discord: false, plex: false }
     try {
         options = await api('GET', '/api/auth/options')
     } catch {}
+    if (options.recapOnly) recapOnly = true
     const errorEl = h('p', { class: 'error-text small' }, error ?? '')
-    const discord = options.discord && h('a', { class: 'button discord', href: '/api/auth/discord' }, 'Entrar com Discord')
+    const discord = options.discord && h('a', { class: 'button discord', href: recapOnly ? '/api/auth/discord?to=recap' : '/api/auth/discord' }, 'Entrar com Discord')
+    const plex = options.plex && h('a', { class: 'button plex', href: '/api/auth/plex' }, 'Entrar com Plex')
+    if (recapOnly) {
+        app.replaceChildren(h('div', { class: 'login' }, h('div', { class: 'card login-box recap-login' },
+            h('div', { class: 'recap-kicker' }, 'COZYALLEY RECAP'),
+            h('h1', {}, 'O teu ano na CozyAlley'),
+            h('p', { class: 'muted small' }, options.plex ? 'Entra com o Discord, com o Plex, ou com os dois: cada um mostra a sua parte do ano.' : 'Entra com o Discord para veres o teu ano.'),
+            discord,
+            plex,
+            !discord && !plex && h('p', { class: 'muted small' }, 'O login não está configurado.'),
+            errorEl,
+        )))
+        return
+    }
     if (!options.password) {
-        app.replaceChildren(h('div', { class: 'login' }, h('div', { class: 'card login-box' }, h('h1', {}, 'CozyAlley Bot'), h('p', { class: 'muted small' }, 'Painel do servidor'), discord, errorEl)))
+        app.replaceChildren(h('div', { class: 'login' }, h('div', { class: 'card login-box' }, h('h1', {}, 'CozyAlley Bot'), h('p', { class: 'muted small' }, 'Painel do servidor'), discord, plex && h('p', { class: 'muted small or' }, 'Só usas o Plex? Vê o teu recap:'), plex, errorEl)))
         return
     }
     const user = h('input', { name: 'user', autocomplete: 'username', required: true, value: 'admin' })
@@ -166,7 +186,8 @@ async function renderLogin(error) {
         h('h1', {}, 'CozyAlley Bot'),
         h('p', { class: 'muted small' }, 'Painel de administração'),
         discord,
-        discord && h('p', { class: 'muted small or' }, 'ou com utilizador e password'),
+        plex,
+        (discord || plex) && h('p', { class: 'muted small or' }, 'ou com utilizador e password'),
         h('label', {}, 'Utilizador', user),
         h('label', {}, 'Password', password),
         button,
@@ -188,16 +209,38 @@ const PAGES = [
 
 const MEMBER_PAGES = [['recap', 'Recap']] // what members who aren't mods can open
 
-function layout(active, content) {
-    const pages = me?.full ? PAGES : MEMBER_PAGES
-    const nav = h('nav', { class: 'nav' }, pages.map(([id, label]) => h('a', { href: `#/${id}`, class: id === active ? 'active' : null }, label)))
-    const logout = h('button', {
+function logoutButton() {
+    return h('button', {
         onclick: async () => {
             await api('POST', '/api/logout').catch(() => {})
             me = null
             renderLogin()
         },
     }, 'Sair')
+}
+
+function layout(active, content) {
+    if (recapOnly || me?.role === 'plex') {
+        app.replaceChildren(
+            h('div', { class: 'recap-layout' },
+                h('header', { class: 'recap-top' },
+                    h('a', { class: 'recap-brand', href: '#/recap' }, 'CozyAlley ', h('span', {}, 'Recap')),
+                    h('div', { class: 'row' },
+                        me?.avatar && h('img', { src: me.avatar, width: 24, height: 24, alt: '', class: 'recap-me' }),
+                        h('span', { class: 'muted small' }, me?.user ?? ''),
+                        me?.role === 'plex' && h('span', { class: 'badge plex' }, 'Plex'),
+                        me?.full && !location.host.startsWith('recap.') && h('a', { class: 'button', href: '/#/status' }, 'Painel'),
+                        logoutButton(),
+                    ),
+                ),
+                h('main', {}, content),
+            ),
+        )
+        return
+    }
+    const pages = me?.full ? PAGES : MEMBER_PAGES
+    const nav = h('nav', { class: 'nav' }, pages.map(([id, label]) => h('a', { href: `#/${id}`, class: id === active ? 'active' : null }, label)))
+    const logout = logoutButton()
     app.replaceChildren(
         h('div', { class: 'layout' },
             h('aside', { class: 'sidebar' },
@@ -226,10 +269,11 @@ async function route() {
         }
     }
     const [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/')
-    const pages = me.full
-        ? { status: statusPage, db: dbPage, stats: statsPage, recap: recapPage, config: configPage, backups: backupsPage, logs: logsPage }
-        : { recap: recapPage }
-    const render = pages[page] ?? (me.full ? statusPage : recapPage)
+    const recapPages = { recap: recapPage, plexano: plexServerPage }
+    const pages = me.full && !recapOnly
+        ? { status: statusPage, db: dbPage, stats: statsPage, ...recapPages, config: configPage, backups: backupsPage, logs: logsPage }
+        : recapPages
+    const render = pages[page] ?? (me.full && !recapOnly ? statusPage : recapPage)
     try {
         await render(rest.map(decodeURIComponent))
     } catch (err) {
@@ -710,6 +754,15 @@ function editPresence(section, draft, onChange) {
 
 // Labels for the keys inside sections: [label, hint]. Keys not listed show the key itself.
 const FIELD_LABELS = {
+    plex: {
+        enabled: ['Plex no recap', 'Desligado, o recap fica só com o Discord'],
+        url: ['Endereço do Tautulli', 'Onde o bot lê o histórico do Plex (na rede local)'],
+        apiKey: ['Chave da API do Tautulli', 'Tautulli → Settings → Web Interface → API Key. Fica escondida depois de guardada'],
+        plexLogin: ['Entrar com Plex', 'Quem só usa o Plex pode entrar com a conta Plex e ver o seu recap'],
+        serverPage: ['Página do servidor', '"O ano da CozyAlley no Plex": o top de filmes, séries e de quem mais viu'],
+        minHours: ['Mínimo de horas no ano', 'Abaixo disto a pessoa não tem a parte do Plex'],
+        libraries: ['Bibliotecas que contam', 'Tudo marcado = todas, incluindo as que se criarem depois'],
+    },
     features: {
         'dynamic-calls': ['Chamadas dinâmicas', 'Cria e apaga chamadas, chats e cargos'],
         survey: ['Inquérito de boas-vindas', 'Canais de inquérito para novos membros'],
@@ -1088,9 +1141,117 @@ function editorFor(section, draft, onChange, ctx) {
     if (section.key === 'logging') return editLogging(section, draft, onChange, ctx)
     if (section.key === 'presence') return editPresence(section, draft, onChange, ctx)
     if (section.key === 'wyr') return editWyr(section, draft, onChange, ctx)
+    if (section.key === 'plex') return editPlex(section, draft, onChange, ctx)
     if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
     if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
     return editJson(section, draft, onChange, ctx)
+}
+
+/** plex: Tautulli's address and key, what counts, and the Plex accounts linked to members. */
+function editPlex(section, draft, onChange, ctx) {
+    const set = (key) => (v) => {
+        draft[key] = v
+        onChange(draft)
+    }
+    const fieldOf = (key, control, opts) => field(...fieldLabel('plex', key), control, opts)
+    const libs = h('div', { class: 'row wrap' }, h('span', { class: 'muted small' }, 'A carregar as bibliotecas…'))
+    const testOut = h('span', { class: 'muted small' })
+    const test = h('button', {
+        onclick: async () => {
+            testOut.textContent = 'A testar…'
+            try {
+                const t = await api('POST', '/api/plex/test')
+                testOut.textContent = `Ligado: ${fmtNumber(t.users)} utilizadores e ${fmtNumber(t.plays)} reproduções. (Guarda primeiro se mudaste o endereço ou a chave.)`
+            } catch (err) {
+                testOut.textContent = err.message
+            }
+        },
+    }, 'Testar ligação')
+    api('GET', '/api/plex/libraries').then((list) => {
+        const chosen = new Set(draft.libraries.map(String))
+        libs.replaceChildren(
+            ...list.filter((l) => ['movie', 'show', 'artist'].includes(l.type)).map((l) => {
+                const box = h('input', {
+                    type: 'checkbox',
+                    checked: !chosen.size || chosen.has(l.id),
+                    onchange: () => {
+                        const all = [...libs.querySelectorAll('input')]
+                        const on = all.filter((i) => i.checked).map((i) => i.dataset.id)
+                        set('libraries')(on.length === all.length ? [] : on)
+                    },
+                })
+                box.dataset.id = l.id
+                return h('label', { class: 'check' }, box, `${l.name} `, h('span', { class: 'muted small' }, { movie: 'filmes', show: 'séries', artist: 'música' }[l.type]))
+            }),
+        )
+    }).catch((err) => libs.replaceChildren(h('span', { class: 'muted small' }, `Não deu para ler as bibliotecas: ${err.message}`)))
+
+    return {
+        el: h('div', { class: 'fields' },
+            fieldOf('enabled', toggleInput(draft.enabled, set('enabled')), { inline: true }),
+            fieldOf('url', textInput(draft.url, set('url'), { placeholder: 'http://192.168.1.64:8181', class: 'mono' })),
+            fieldOf('apiKey', textInput(draft.apiKey, set('apiKey'), { placeholder: 'Tautulli → Settings → Web Interface → API Key', class: 'mono', autocomplete: 'off' })),
+            field('Ligação', null, h('div', { class: 'row' }, test, testOut)),
+            fieldOf('plexLogin', toggleInput(draft.plexLogin, set('plexLogin')), { inline: true }),
+            fieldOf('serverPage', toggleInput(draft.serverPage, set('serverPage')), { inline: true }),
+            fieldOf('minHours', numberInput(draft.minHours, set('minHours'), { min: 0 })),
+            fieldOf('libraries', libs),
+            plexAccounts(),
+        ),
+    }
+}
+
+/** The Plex accounts and the member each is linked to. Changes apply at once. */
+function plexAccounts() {
+    const box = h('div', { class: 'plex-accounts' }, h('p', { class: 'muted small' }, 'A carregar as contas Plex…'))
+    async function load() {
+        let d
+        try {
+            d = await api('GET', '/api/plex/users')
+        } catch (err) {
+            return box.replaceChildren(h('p', { class: 'muted small' }, err.message))
+        }
+        const save = async (id, body, message) => {
+            try {
+                await api('PUT', `/api/plex/users/${id}`, body)
+                toast(message)
+                load()
+            } catch (err) {
+                toast(err.message, 'error')
+            }
+        }
+        const nameOf = (id) => d.members[id]?.name ?? id
+        const rows = d.users.map((u) => {
+            const suggestion = !u.discordId && d.suggestions[u._id]
+            const input = h('input', { class: 'mono', placeholder: 'ID do Discord', style: 'width:170px' })
+            return h('tr', { style: 'cursor:default' },
+                h('td', {}, h('strong', {}, u.name ?? u._id), u.username && u.username !== u.name && h('div', { class: 'muted small' }, u.username), u.gone && h('span', { class: 'badge' }, 'já não está no Tautulli')),
+                h('td', {}, u.discordId
+                    ? h('span', {}, nameOf(u.discordId), h('span', { class: 'muted small' }, u.linkedBy === 'self' ? ' (ligou ele próprio)' : ' (ligado por um mod)'))
+                    : h('span', { class: 'muted' }, '—')),
+                h('td', {}, u.hidden && h('span', { class: 'badge warn' }, 'escondido')),
+                h('td', {}, h('div', { class: 'row' },
+                    u.discordId
+                        ? h('button', { class: 'small-btn', onclick: () => save(u._id, { discordId: null }, 'Conta desligada') }, 'Desligar')
+                        : [
+                            suggestion && h('button', { class: 'small-btn primary', onclick: () => save(u._id, { discordId: suggestion }, `Ligada a ${nameOf(suggestion)}`) }, `Ligar a ${nameOf(suggestion)}?`),
+                            input,
+                            h('button', { class: 'small-btn', onclick: () => (SNOWFLAKE.test(input.value.trim()) ? save(u._id, { discordId: input.value.trim() }, 'Conta ligada') : toast('Escreve o ID do Discord do membro', 'error')) }, 'Ligar'),
+                        ],
+                    h('a', { class: 'small-btn button', href: `#/recap//plex-${u._id}` }, 'Recap'),
+                )),
+            )
+        })
+        box.replaceChildren(
+            h('h3', {}, 'Contas Plex e membros do Discord'),
+            h('p', { class: 'muted small' }, 'Cada pessoa pode ligar a sua conta no recap ("Ligar o meu Plex"). Aqui os mods ligam as que faltam: as sugestões vêm de nomes parecidos.'),
+            d.error && h('p', { class: 'error-text small' }, d.error),
+            !d.configured && h('p', { class: 'muted small' }, 'Põe o endereço e a chave do Tautulli e guarda para veres as contas.'),
+            rows.length > 0 && h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Conta Plex'), h('th', {}, 'Membro do Discord'), h('th', {}, ''), h('th', {}, ''))), h('tbody', {}, rows))),
+        )
+    }
+    load()
+    return box
 }
 
 /** Throws on boxes left invalid: numbers that aren't numbers and, in ID sections, IDs not picked. */
@@ -2263,24 +2424,42 @@ const fmtDay = (iso) => {
     const d = new Date(`${iso}T12:00:00Z`)
     return `${d.getUTCDate()} de ${MONTHS_LONG[d.getUTCMonth()]}`
 }
-const recapSeenKey = (r) => `recapSeen:${r.id}:${r.year}`
+const recapSeenKey = (r) => `recapSeen:${r.id ?? `plex-${r.plex?.id}`}:${r.year}`
+
+/** Whose recap the address asks for (mods): a Discord member ID, or "plex-<ID>" for a Plex account. */
+function recapAsked(idArg) {
+    if (!me.full || !idArg) return null
+    if (SNOWFLAKE.test(idArg)) return { arg: idArg, q: `?u=${idArg}` }
+    const plex = /^plex-(\d{1,20})$/.exec(idArg)
+    return plex ? { arg: idArg, q: `?p=${plex[1]}` } : null
+}
+
+/** "?plex=linked" after linking the Plex account: said once. */
+function takePlexNotice() {
+    const params = new URLSearchParams(location.search)
+    if (params.get('plex') !== 'linked') return
+    history.replaceState(null, '', location.pathname + location.hash)
+    toast('Conta Plex ligada! 🍿')
+}
 
 async function recapPage(args) {
     const [yearArg, idArg] = args
-    const asked = me.full && idArg && SNOWFLAKE.test(idArg) ? idArg : null
-    const q = asked ? `?u=${asked}` : ''
+    const asked = recapAsked(idArg)
+    const q = asked?.q ?? ''
     const container = h('div', { class: 'recap' })
     layout('recap', container)
+    takePlexNotice()
 
     const list = await api('GET', `/api/recap${q}`)
     const header = h('div', { class: 'row between recap-head' }, h('div', {}, h('h1', {}, 'Recap'), h('p', { class: 'muted' }, 'O teu ano na CozyAlley, um recap por ano.')))
-    if (me.full) header.append(recapMemberPicker(asked, yearArg))
+    if (me.full) header.append(recapMemberPicker(asked?.arg, yearArg))
     if (!list.enabled && !me.full) return container.replaceChildren(header, h('div', { class: 'card' }, h('p', { class: 'muted' }, 'O recap está desligado de momento.')))
-    if (!list.id) return container.replaceChildren(header, h('div', { class: 'card muted' }, 'Escolhe um membro para veres o recap dele (a sessão por palavra-passe não tem conta do Discord).'))
+    if (!list.id && !list.plex?.id) return container.replaceChildren(header, h('div', { class: 'card muted' }, 'Escolhe um membro para veres o recap dele (a sessão por palavra-passe não tem conta do Discord).'))
+    const plexBar = recapPlexBar(list, () => recapPage(args))
     if (!list.years.length) {
-        return container.replaceChildren(header, h('div', { class: 'card' },
-            h('h2', {}, 'Ainda não há recap para ti'),
-            h('p', { class: 'muted' }, `O recap do ano abre a 31 de dezembro à noite. Até lá, continua a aparecer nas calls e nos chats! 👀`),
+        return container.replaceChildren(header, plexBar ?? '', h('div', { class: 'card' },
+            h('h2', {}, list.self ? 'Ainda não há recap para ti' : 'Ainda não há recap'),
+            h('p', { class: 'muted' }, `O recap do ano abre a 31 de dezembro à noite. Até lá, continua a aparecer nas calls, nos chats e no Plex! 👀`),
         ))
     }
     const year = list.years.some((y) => String(y.year) === yearArg) ? Number(yearArg) : list.years.find((y) => y.open)?.year ?? list.years[0].year
@@ -2290,56 +2469,123 @@ async function recapPage(args) {
             role: 'tab',
             'aria-selected': String(y.year === year),
             class: y.year === year ? 'active' : null,
-            onclick: () => (location.hash = `#/recap/${y.year}${asked ? `/${asked}` : ''}`),
+            onclick: () => (location.hash = `#/recap/${y.year}${asked ? `/${asked.arg}` : ''}`),
         }, String(y.year), y.year === latestOpen && y.year !== year && h('span', { class: 'badge accent' }, 'novo'), !y.open && h('span', { class: 'badge warn' }, 'pré-visualização'))),
     )
     header.append(tabs)
     const body = h('div', {}, h('p', { class: 'muted' }, 'A carregar…'))
-    container.replaceChildren(header, body)
+    container.replaceChildren(header, plexBar ?? '', body)
 
     const r = await api('GET', `/api/recap/${year}${q}`)
-    const self = r.id === me.id
-    body.replaceChildren(recapView(r, { latest: year === latestOpen, self }))
+    body.replaceChildren(recapView(r, { latest: year === latestOpen, self: r.self, serverPage: list.plex?.serverPage }))
     // The first time someone opens their newest recap, the introduction plays by itself
-    if (self && r.open && year === latestOpen && !localStorage.getItem(recapSeenKey(r))) recapIntro(r)
+    if (r.self && r.open && year === latestOpen && !localStorage.getItem(recapSeenKey(r))) recapIntro(r)
 }
 
-/** Mods: whose recap to see (by Discord ID or name). */
+/** The person's Plex account: link it, hide its part of the recap, unlink it. */
+function recapPlexBar(list, reload) {
+    const p = list.plex
+    if (!p?.on || !list.self) return null
+    const save = async (body, message) => {
+        try {
+            await api('PUT', '/api/recap/plex', body)
+            toast(message)
+            reload()
+        } catch (err) {
+            toast(err.message, 'error')
+        }
+    }
+    if (!p.id) {
+        if (!p.canLink) return null
+        return h('div', { class: 'card recap-plexbar' },
+            h('span', { class: 'plex-dot', 'aria-hidden': 'true' }, '▶'),
+            h('div', { class: 'grow' }, h('strong', {}, 'Usas o Plex da CozyAlley?'), h('div', { class: 'muted small' }, 'Liga a tua conta Plex e o teu recap ganha as horas vistas, os filmes, as séries e a música do ano.')),
+            h('a', { class: 'button plex', href: '/api/auth/plex?link=1' }, 'Ligar o meu Plex'),
+        )
+    }
+    return h('div', { class: 'card recap-plexbar' },
+        h('span', { class: 'plex-dot', 'aria-hidden': 'true' }, '▶'),
+        h('div', { class: 'grow' },
+            h('strong', {}, p.hidden ? 'A tua parte do Plex está escondida' : `Plex ligado${p.name ? `: ${p.name}` : ''}`),
+            h('div', { class: 'muted small' }, p.hidden ? 'Não aparece no teu recap, no /recap nem no top do servidor.' : 'O que viste no Plex aparece no teu recap.'),
+        ),
+        p.serverPage && !p.hidden && h('a', { class: 'button', href: `#/plexano` }, 'O ano do servidor'),
+        h('button', { onclick: () => save({ hidden: !p.hidden }, p.hidden ? 'O Plex voltou ao teu recap' : 'Parte do Plex escondida') }, p.hidden ? 'Mostrar outra vez' : 'Esconder'),
+        p.canLink && h('button', { class: 'link', onclick: () => confirm('Desligar a tua conta Plex do Discord?') && save({ unlink: true }, 'Conta Plex desligada') }, 'Desligar'),
+    )
+}
+
+/** Mods: whose recap to see (by Discord ID, or plex-ID for a Plex account). */
 function recapMemberPicker(asked, yearArg) {
-    const input = h('input', { placeholder: 'ID do membro…', value: asked ?? '', class: 'mono', style: 'width: 200px' })
+    const input = h('input', { placeholder: 'ID do membro ou plex-ID…', value: asked ?? '', class: 'mono', style: 'width: 220px' })
     const go = () => {
         const id = input.value.trim()
-        if (id && !SNOWFLAKE.test(id)) return toast('Escreve o ID do Discord do membro', 'error')
+        if (id && !SNOWFLAKE.test(id) && !/^plex-\d{1,20}$/.test(id)) return toast('Escreve o ID do Discord do membro (ou plex-ID de uma conta Plex)', 'error')
         location.hash = `#/recap/${yearArg ?? ''}${id ? `/${id}` : ''}`
     }
     input.addEventListener('keydown', (e) => e.key === 'Enter' && go())
     return h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Ver recap de:'), input, h('button', { onclick: go }, 'Ver'), asked && h('button', { onclick: () => (location.hash = `#/recap/${yearArg ?? ''}`) }, 'O meu'))
 }
 
-function recapView(r, { latest, self }) {
-    const person = r.people?.[r.id] ?? {}
-    const name = person.name ?? r.id
-    const top = r.position.call.top <= r.position.messages.top ? { n: r.position.call.top, what: 'em horas de call' } : { n: r.position.messages.top, what: 'em mensagens' }
+const PLEX_TAGS = {
+    couchKing: ['Rei do sofá', 'Mais horas no Plex do que em call. O sofá já tem a tua forma.'],
+    cinephile: ['Cinéfilo', 'Filme atrás de filme. Os críticos que se cuidem.'],
+    binger: ['Maratonista', 'Um episódio só? Nunca ouviste falar disso.'],
+    melomane: ['Melómano', 'O teu ano teve banda sonora, e foste tu que a escolheste.'],
+    couch: ['Alma de sofá', 'Manta, pipocas e play. É assim que se faz.'],
+}
+const plexOk = (r) => Boolean(r.plex && !r.plex.unavailable)
+
+/** The tag that sums up the year: from Discord, from Plex, or "Rei do sofá" when Plex wins. */
+function recapTag(r) {
+    const p = plexOk(r) ? r.plex : null
+    const plexHours = p ? p.ms / HOUR_MS : 0
+    if (r.discord && p && plexHours >= 50 && p.ms > r.callMs) return PLEX_TAGS.couchKing
+    if (r.discord) return PERSONALITIES[r.personality] ?? null
+    if (!p) return null
+    const video = p.byType.movie + p.byType.episode
+    if (p.byType.track > video) return PLEX_TAGS.melomane
+    if (p.byType.movie > p.byType.episode && plexHours >= 50) return PLEX_TAGS.cinephile
+    if (p.binge?.episodes >= 8) return PLEX_TAGS.binger
+    return PLEX_TAGS.couch
+}
+
+function recapView(r, { latest, self, serverPage }) {
+    const name = r.name ?? r.people?.[r.id]?.name ?? r.id
+    const tag = recapTag(r)
+    const p = plexOk(r) ? r.plex : null
     const rankName = (n) => (n ? r.rankNames[n - 1] ?? `rank ${n}` : null)
+    const top = r.discord && (r.position.call.top <= r.position.messages.top ? { n: r.position.call.top, what: 'em horas de call' } : { n: r.position.messages.top, what: 'em mensagens' })
     const badges = [
-        top.n <= 50 && [`Top ${top.n}%`, top.what],
-        r.rank.to && r.rank.from && r.rank.to !== r.rank.from ? [rankName(r.rank.to), `${r.rank.to > r.rank.from ? 'subiste' : 'estavas'} de ${rankName(r.rank.from)}`] : r.rank.now && r.partial && [rankName(r.rank.now), 'o teu rank'],
-        r.memberSince && [memberFor(r.memberSince, r.year), 'na CozyAlley'],
+        top && top.n <= 50 && [`Top ${top.n}%`, top.what],
+        r.discord && (r.rank.to && r.rank.from && r.rank.to !== r.rank.from ? [rankName(r.rank.to), `${r.rank.to > r.rank.from ? 'subiste' : 'estavas'} de ${rankName(r.rank.from)}`] : r.rank.now && r.partial && [rankName(r.rank.now), 'o teu rank']),
+        r.discord && r.memberSince && [memberFor(r.memberSince, r.year), 'na CozyAlley'],
+        p && [`${fmtNumber(hoursOf(p.ms))} h`, 'no Plex'],
     ].filter(Boolean)
     const hero = h('section', { class: `card recap-hero${latest ? ' latest' : ''}` },
         h('div', { class: 'recap-hero-text' },
             h('div', { class: 'recap-kicker' }, latest ? (self ? 'O TEU RECAP MAIS RECENTE' : 'RECAP MAIS RECENTE') : `RECAP DE ${r.year}`),
             h('h2', {}, self ? `O teu ${r.year} na CozyAlley` : `O ${r.year} de ${name} na CozyAlley`),
-            h('p', { class: 'muted' }, PERSONALITIES[r.personality]?.[0] ? `${PERSONALITIES[r.personality][0]}. ${PERSONALITIES[r.personality][1]}` : ''),
+            h('p', { class: 'muted' }, tag ? `${tag[0]}. ${tag[1]}` : ''),
             r.partial && h('p', { class: 'small warn-text' }, 'O ano ainda não acabou: os números vão mudando até 31 de dezembro.'),
             h('div', { class: 'row' },
                 h('button', { class: 'primary', onclick: () => recapIntro(r) }, '▶ Ver a introdução outra vez'),
                 h('button', { onclick: () => downloadRecapImage(r) }, '⬇ Descarregar imagem'),
+                p && serverPage && h('a', { class: 'button', href: `#/plexano/${r.year}` }, '🍿 O ano do servidor no Plex'),
             ),
         ),
         h('div', { class: 'recap-badges' }, badges.map(([value, label]) => h('div', { class: 'recap-badge' }, h('strong', {}, value), h('span', {}, label)))),
     )
+    return h('div', { class: 'recap-body' },
+        hero,
+        r.discord && recapDiscord(r),
+        p && plexSection(p, r),
+        r.plex?.unavailable && h('section', { class: 'card muted' }, 'O Plex não respondeu agora. A parte do Plex volta a aparecer quando o servidor estiver de volta.'),
+    )
+}
 
+/** The Discord part: messages, calls, channels, call buddies. */
+function recapDiscord(r) {
     const stat = (label, value, sub) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), sub && h('div', { class: 'muted small' }, sub))
     const stats = h('div', { class: 'stats' },
         stat('Mensagens', fmtNumber(r.messages), r.bestMonth !== null && `mais em ${MONTHS_LONG[r.bestMonth]}`),
@@ -2371,8 +2617,8 @@ function recapView(r, { latest, self }) {
         r.memberSince && ['Membro desde', new Date(r.memberSince).toLocaleDateString('pt-PT', { dateStyle: 'long' })],
     ].filter(Boolean)
 
-    return h('div', { class: 'recap-body' },
-        hero,
+    return h('div', { class: 'recap-part' },
+        h('h2', { class: 'recap-part-title' }, 'No Discord'),
         stats,
         h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Atividade ao longo do ano'), recapLegend()), recapHeatmap(r)),
         h('div', { class: 'recap-grid' },
@@ -2457,15 +2703,280 @@ function recapMonths(r) {
     )
 }
 
+// ---- The Plex part (lib/plexRecap.js) ----
+
+const PLEX_COLOR = '#e5a00d'
+const PLEX_HEAT = ['var(--panel-2)', '#4d3a17', '#7d5c18', '#b38214', '#e5a00d']
+const DEVICES = { tv: 'TV', mobile: 'Telemóvel', pc: 'Computador', web: 'Browser', other: 'Outros' }
+const WEEKDAYS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const pct = (share) => `${Math.round(share * 100)}%`
+const posterUrl = (key) => (/^\d+$/.test(String(key ?? '')) ? `/api/recap/poster/${key}` : null)
+
+/** A poster (or a coloured box with the first letter, when Plex has none). */
+function poster(key, title, cls = 'poster') {
+    const url = posterUrl(key)
+    const box = h('span', { class: `${cls} poster-empty` }, (title ?? '?').slice(0, 1).toUpperCase())
+    if (!url) return box
+    const img = h('img', { class: cls, src: url, alt: '', loading: 'lazy' })
+    img.addEventListener('error', () => img.replaceWith(box))
+    return img
+}
+
+/** A list of titles with posters: [{ key, title, sub, value }]. */
+function posterList(items) {
+    return h('ol', { class: 'poster-list' }, items.map((t) => h('li', {},
+        poster(t.key, t.title),
+        h('div', { class: 'grow' }, h('strong', {}, t.title), t.sub && h('div', { class: 'muted small' }, t.sub)),
+        h('span', { class: 'recap-big' }, t.value),
+    )))
+}
+
+/** Horizontal bars: [{ label, value (0-1), text }]. */
+function shareBars(items, color = PLEX_COLOR) {
+    const max = Math.max(...items.map((i) => i.value), 0.0001)
+    return h('div', { class: 'share-bars' }, items.map((i) => h('div', { class: 'share-row' },
+        h('span', { class: 'share-label' }, i.label),
+        h('span', { class: 'share-track' }, h('span', { style: `width:${Math.max(2, Math.round((i.value / max) * 100))}%;background:${color}` })),
+        h('span', { class: 'share-text muted small' }, i.text),
+    )))
+}
+
+/** Vertical bars with a label under each: [{ label, value, title, hot }]. */
+function columnBars(items, { height = 150, color = PLEX_COLOR, hot = '#ffb3eb' } = {}) {
+    const width = Math.max(240, items.length * 28)
+    const bottom = 20
+    const max = Math.max(1, ...items.map((i) => i.value))
+    const col = width / Math.max(1, items.length)
+    const bar = Math.max(4, Math.min(22, col * 0.6))
+    return svg('svg', { viewBox: `0 0 ${width} ${height}`, width: '100%', role: 'img' },
+        items.map((it, i) => {
+            const x = i * col + col / 2
+            const hh = (it.value / max) * (height - bottom - 6)
+            return svg('g', {},
+                svg('rect', { x: x - bar / 2, y: height - bottom - hh, width: bar, height: hh, rx: 2, fill: it.hot ? hot : color }, svg('title', {}, it.title)),
+                svg('text', { x, y: height - 5, 'text-anchor': 'middle', 'font-size': 11, fill: it.hot ? hot : 'var(--muted)' }, it.label),
+            )
+        }),
+    )
+}
+
+/** Minutes watched per day: one square per day, a column per week. */
+function plexHeatmap(year, days) {
+    const nonZero = days.filter(Boolean).sort((a, b) => a - b)
+    const q = (p) => nonZero[Math.min(nonZero.length - 1, Math.floor(p * nonZero.length))] ?? 0
+    const cuts = [q(0.25), q(0.5), q(0.75)]
+    const level = (v) => (!v ? 0 : v <= cuts[0] ? 1 : v <= cuts[1] ? 2 : v <= cuts[2] ? 3 : 4)
+    const first = new Date(Date.UTC(year, 0, 1))
+    const pad = (first.getUTCDay() + 6) % 7
+    const cells = []
+    for (let i = 0; i < pad; i++) cells.push(h('span', { class: 'empty' }))
+    days.forEach((min, i) => {
+        const d = new Date(first.getTime() + i * 86_400_000)
+        cells.push(h('span', { title: `${d.getUTCDate()} ${MONTHS_SHORT[d.getUTCMonth()]}: ${fmtHours(min * 60_000)}`, style: `background:${PLEX_HEAT[level(min)]}` }))
+    })
+    return h('div', { class: 'recap-heat-wrap' },
+        h('div', { class: 'recap-heat', role: 'img', 'aria-label': 'Horas no Plex: um quadrado por dia' }, cells),
+        h('div', { class: 'recap-heat-months muted small' }, MONTHS_SHORT.map((m) => h('span', {}, m))),
+    )
+}
+
+/** Weekday x hour: when they watch. */
+function plexClock(grid) {
+    const max = Math.max(1, ...grid.flat())
+    const order = [1, 2, 3, 4, 5, 6, 0] // Monday first
+    return h('div', { class: 'plex-clock-wrap' },
+        h('div', { class: 'plex-clock', role: 'img', 'aria-label': 'Quando vês: dias da semana por hora' },
+            h('span'), Array.from({ length: 24 }, (_, hr) => h('span', { class: 'muted small clock-h' }, hr % 3 === 0 ? `${hr}h` : '')),
+            order.map((wd) => [
+                h('span', { class: 'muted small' }, WEEKDAYS_SHORT[wd]),
+                grid[wd].map((min, hr) => h('span', { class: 'clock-cell', title: `${WEEKDAYS_PT[wd]} às ${hr}h: ${fmtHours(min * 60_000)}`, style: `background:${min ? PLEX_COLOR : 'var(--panel-2)'};opacity:${min ? 0.2 + 0.8 * (min / max) : 1}` })),
+            ]),
+        ),
+    )
+}
+
+/** The Plex card of a recap. */
+function plexSection(p, r) {
+    const stat = (label, value, sub) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), sub && h('div', { class: 'muted small' }, sub))
+    const split = [['Filmes', p.byType.movie, '#e5a00d'], ['Séries', p.byType.episode, '#8fb8ff'], ['Música', p.byType.track, '#ffb3eb']].filter(([, ms]) => ms > 0)
+    const soulName = p.soulmate ? r.people?.[p.soulmate.discordId]?.name ?? p.soulmate.name : null
+    const card = (title, ...content) => h('section', { class: 'card' }, h('h2', {}, title), ...content)
+    return h('div', { class: 'recap-part plex-part' },
+        h('h2', { class: 'recap-part-title' }, h('span', { class: 'plex-dot', 'aria-hidden': 'true' }, '▶'), 'No Plex'),
+        h('div', { class: 'stats' },
+            stat('Horas vistas', `${fmtNumber(hoursOf(p.ms))} h`, `${fmtNumber(Math.round(p.ms / 86_400_000))} dias de ecrã`),
+            p.movieCount > 0 && stat('Filmes', fmtNumber(p.movieCount), p.movies[0] && `o mais visto: ${p.movies[0].title}`),
+            p.episodeCount > 0 && stat('Episódios', fmtNumber(p.episodeCount), p.shows[0] && `mais de ${p.shows[0].title}`),
+            p.music && stat('Música', `${fmtNumber(hoursOf(p.music.ms))} h`, p.music.artists[0] && `mais de ${p.music.artists[0].title}`),
+            stat('Dias com Plex', fmtNumber(p.activeDays), `de ${p.days.length}`),
+            p.position.pos && stat('No servidor', `#${p.position.pos}`, `de ${p.position.of} em horas vistas`),
+        ),
+        card('Atividade ao longo do ano', plexHeatmap(r.year, p.days)),
+        h('div', { class: 'recap-grid' },
+            card('Horas por mês', columnBars(p.months.map((ms, i) => ({ label: MONTHS_SHORT[i], value: ms, title: `${MONTHS_LONG[i]}: ${fmtHours(ms)}`, hot: i === p.bestMonth })))),
+            card('Quando vês', plexClock(p.grid), p.favHour !== null && h('p', { class: 'muted small' }, `A tua hora: ${p.favHour}h, sobretudo à ${WEEKDAYS_PT[p.favWeekday]}.`)),
+            split.length > 1 && card('Filmes, séries e música',
+                h('div', { class: 'split-bar' }, split.map(([label, ms, color]) => h('span', { style: `flex:${ms};background:${color}`, title: `${label}: ${fmtHours(ms)}` }))),
+                h('div', { class: 'recap-legend muted small' }, split.map(([label, ms, color]) => [h('span', { style: `background:${color};margin-left:8px` }), `${label} ${pct(ms / p.ms)}`])),
+            ),
+            p.genres.length > 0 && card('Géneros', shareBars(p.genres.map((g) => ({ label: g.name, value: g.share, text: pct(g.share) })))),
+            p.decades.length > 0 && card('Décadas', columnBars(p.decades.map((d) => ({ label: `${String(d.decade).slice(2)}s`, value: d.ms, title: `Anos ${d.decade}: ${fmtHours(d.ms)}`, hot: d.ms === Math.max(...p.decades.map((x) => x.ms)) })))),
+            p.releaseYears.length > 2 && card('Anos de lançamento',
+                columnBars(p.releaseYears.slice(-24).map((y) => ({ label: y.year % 5 === 0 ? `'${String(y.year).slice(2)}` : '', value: y.ms, title: `${y.year}: ${fmtHours(y.ms)}`, hot: y.year === p.favReleaseYear }))),
+                h('p', { class: 'muted small' }, `O teu ano favorito: ${p.favReleaseYear}. ${pct(p.newShare)} do que viste saiu este ano ou no anterior.`),
+            ),
+            p.movies.length > 0 && card('Filmes mais vistos', posterList(p.movies.map((m) => ({ key: m.key, title: m.title, sub: [m.year, m.plays > 1 ? `visto ${m.plays} vezes` : null].filter(Boolean).join(' · '), value: fmtHours(m.ms) })))),
+            p.shows.length > 0 && card('Séries mais vistas', posterList(p.shows.map((sh) => ({ key: sh.key, title: sh.title, sub: `${fmtNumber(sh.episodes)} episódios`, value: `${fmtNumber(hoursOf(sh.ms))} h` })))),
+            p.actors.length > 0 && card('Atores e realizadores',
+                h('dl', { class: 'recap-more' }, p.actors.map((a) => [h('dt', {}, a.name), h('dd', {}, `${a.titles} títulos`)])),
+                p.directors.length > 0 && h('p', { class: 'muted small' }, `Realização: ${p.directors.map((d) => `${d.name} (${d.titles})`).join(', ')}`),
+            ),
+            p.devices.length > 0 && card('Onde viste', shareBars(p.devices.map((d) => ({ label: DEVICES[d.name] ?? d.name, value: d.share, text: pct(d.share) })), '#8fb8ff')),
+            p.music && card('Música',
+                posterList(p.music.artists.slice(0, 3).map((a) => ({ key: a.key, title: a.title, sub: `${fmtNumber(a.plays)} faixas`, value: fmtHours(a.ms) }))),
+                p.music.tracks[0] && h('p', { class: 'muted small' }, `Em repeat: ${p.music.tracks[0].title}${p.music.tracks[0].by ? ` (${p.music.tracks[0].by})` : ''}, ${fmtNumber(p.music.tracks[0].plays)} vezes.`),
+                p.music.genres.length > 0 && shareBars(p.music.genres.map((g) => ({ label: g.name, value: g.share, text: pct(g.share) })), '#ffb3eb'),
+            ),
+            card('Mais do teu Plex', h('dl', { class: 'recap-more' }, [
+                p.bestDay && ['Dia com mais Plex', `${fmtDay(p.bestDay.day)} (${fmtHours(p.bestDay.ms)})`],
+                p.binge && ['Maior maratona', `${p.binge.episodes} episódios de ${p.binge.title} (${fmtDay(p.binge.day)})`],
+                p.bestMonth !== null && ['Mês com mais Plex', MONTHS_LONG[p.bestMonth]],
+                soulName && ['Alma gémea do Plex', `${soulName} (${p.soulmate.common} títulos em comum)`],
+                ['Reproduções', fmtNumber(p.plays)],
+            ].filter(Boolean).map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))),
+        ),
+    )
+}
+
+/** The Plex slides of the introduction: { bg, kicker, big, line, list, img }. */
+function plexSlides(p, r) {
+    const out = []
+    const hours = hoursOf(p.ms)
+    out.push({ bg: 'plex', kicker: r.discord ? 'E quando não estavas a falar…' : 'Manta, pipocas e play.', big: r.discord ? 'Estavas no Plex.' : `O teu ${r.year} no Plex.`, line: 'Bora ver o que andaste a ver.' })
+    const days = Math.round(p.ms / 86_400_000)
+    out.push({ bg: 'dark', kicker: 'No Plex viste', big: `${fmtNumber(hours)} ${hours === 1 ? 'hora' : 'horas'}`, line: days >= 2 ? `São ${fmtNumber(days)} dias seguidos de ecrã. As pipocas são por tua conta.` : 'Cada minuto valeu a pena.' })
+    if (p.bestMonth !== null && p.months[p.bestMonth] >= 5 * HOUR_MS) out.push({ bg: 'plex', kicker: 'O teu mês de sofá', big: MONTHS_LONG[p.bestMonth], line: `${fmtNumber(hoursOf(p.months[p.bestMonth]))} horas nesse mês. Estava frio lá fora?` })
+    if (p.movieCount > 0) {
+        const [first, ...rest] = p.movies
+        out.push({
+            bg: 'yellow',
+            kicker: 'Viste',
+            big: `${fmtNumber(p.movieCount)} ${p.movieCount === 1 ? 'filme' : 'filmes'}`,
+            img: first.key,
+            line: first.plays > 1 ? `O teu favorito: ${first.title}, visto ${first.plays} vezes.` : `Para começar: ${first.title}.`,
+            list: rest.slice(0, 2).map((m, i) => [`${i + 2}. ${m.title}`, m.plays > 1 ? `${m.plays}×` : fmtHours(m.ms)]),
+        })
+    }
+    const show = p.shows[0]
+    if (show && show.episodes >= 3) {
+        out.push({
+            bg: 'blue',
+            kicker: 'A série que não largaste',
+            big: show.title,
+            img: show.key,
+            line: `${fmtNumber(show.episodes)} episódios, ${fmtNumber(hoursOf(show.ms))} h. Já acabou ou ainda vais a meio?`,
+            list: p.shows.slice(1, 4).map((s, i) => [`${i + 2}. ${s.title}`, `${s.episodes} ep.`]),
+        })
+    }
+    if (p.binge) out.push({ bg: 'dark', kicker: 'A tua maior maratona', big: `${p.binge.episodes} episódios`, line: `de ${p.binge.title} num só dia (${fmtDay(p.binge.day)}). Dormir é para os fracos.` })
+    const genre = p.genres[0]
+    if (genre && genre.share >= 0.1) out.push({ bg: 'pink', kicker: 'O teu género do ano', big: genre.name, line: `${pct(genre.share)} do teu tempo.`, list: p.genres.slice(1, 4).map((g) => [g.name, pct(g.share)]) })
+    const decade = [...p.decades].sort((a, b) => b.ms - a.ms)[0]
+    if (p.newShare >= 0.7) out.push({ bg: 'green', kicker: 'Só coisas novas', big: pct(p.newShare), line: 'do que viste saiu este ano ou no anterior. Sempre em dia.' })
+    else if (decade && decade.decade < r.year - 15) out.push({ bg: 'green', kicker: 'Viveste nos', big: `anos ${decade.decade >= 2000 ? decade.decade : String(decade.decade).slice(2)}`, line: `${pct(decade.ms / (p.byType.movie + p.byType.episode || 1))} do teu tempo foi em títulos dessa década. Clássico.` })
+    else if (p.favReleaseYear) out.push({ bg: 'green', kicker: 'O teu ano favorito do cinema e da TV', big: String(p.favReleaseYear), line: 'Foi o ano de lançamento que mais viste.' })
+    if (p.actors[0]) out.push({ bg: 'yellow', kicker: 'Quem mais te acompanhou', big: p.actors[0].name, line: `Aparece em ${p.actors[0].titles} títulos que viste.` })
+    if (p.favHour !== null) {
+        const hr = p.favHour
+        out.push({ bg: 'dark', kicker: 'O teu horário de cinema', big: `${hr}h`, line: `${hr >= 22 || hr < 5 ? 'À noite é que sabe bem.' : hr < 12 ? 'De manhã? Respeito.' : hr < 19 ? 'Tarde de sofá, a melhor tarde.' : 'Depois do jantar, como manda a tradição.'} Sobretudo à ${WEEKDAYS_PT[p.favWeekday]}.` })
+    }
+    const device = p.devices[0]
+    if (device && device.share >= 0.5 && device.name !== 'other') out.push({ bg: 'blue', kicker: 'Viste', big: pct(device.share), line: `${{ tv: 'na TV. Ecrã grande, como deve ser.', mobile: 'no telemóvel. Cinema de bolso.', pc: 'no computador. Uma aba para trabalhar, outra para o Plex.', web: 'no browser. Onde houver internet, há Plex.' }[device.name]}` })
+    if (p.music?.artists[0]) out.push({ bg: 'pink', kicker: 'O teu artista do ano', big: p.music.artists[0].title, img: p.music.artists[0].key, line: p.music.tracks[0] ? `E em repeat: ${p.music.tracks[0].title}, ${fmtNumber(p.music.tracks[0].plays)} vezes.` : `${fmtNumber(hoursOf(p.music.ms))} horas de música.` })
+    if (p.position.pos && p.position.top <= 25) out.push({ bg: 'plex', kicker: 'No Plex ficaste no', big: `Top ${p.position.top}%`, line: `do servidor em horas vistas. ${p.position.top <= 5 ? 'O Plex devia pagar-te renda.' : 'Nada mau!'}` })
+    if (p.soulmate) {
+        const name = r.people?.[p.soulmate.discordId]?.name ?? p.soulmate.name
+        if (name) out.push({ bg: 'yellow', kicker: 'A tua alma gémea do Plex', big: name, line: `Viram ${p.soulmate.common} títulos em comum. Marquem uma maratona juntos.` })
+    }
+    return out
+}
+
+// ---- "O ano da CozyAlley no Plex": the whole server's year ----
+
+async function plexServerPage([yearArg]) {
+    const container = h('div', { class: 'recap' })
+    layout('recap', container)
+    const now = new Date().getUTCFullYear()
+    const year = /^\d{4}$/.test(yearArg ?? '') ? Number(yearArg) : now
+    const header = h('div', { class: 'row between recap-head' },
+        h('div', {}, h('h1', {}, `O ${year} da CozyAlley no Plex`), h('p', { class: 'muted' }, 'O que o servidor viu e ouviu, todos juntos.')),
+        h('div', { class: 'row' },
+            h('button', { onclick: () => (location.hash = `#/plexano/${year - 1}`) }, `‹ ${year - 1}`),
+            year < now && h('button', { onclick: () => (location.hash = `#/plexano/${year + 1}`) }, `${year + 1} ›`),
+            h('a', { class: 'button', href: `#/recap/${year}` }, 'O meu recap'),
+        ),
+    )
+    container.replaceChildren(header, h('p', { class: 'muted' }, 'A carregar… (a primeira vez pode demorar um bocado)'))
+    let d
+    try {
+        d = await api('GET', `/api/recap/${year}/plex-server`)
+    } catch (err) {
+        return container.replaceChildren(header, h('div', { class: 'card muted' }, err.message))
+    }
+    const stat = (label, value, sub) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), sub && h('div', { class: 'muted small' }, sub))
+    const card = (title, ...content) => h('section', { class: 'card' }, h('h2', {}, title), ...content)
+    const titles = (list, unit) => posterList(list.map((t) => ({ key: t.key, title: t.title, sub: [t.year, `${t.viewers} ${t.viewers === 1 ? 'pessoa' : 'pessoas'}`].filter(Boolean).join(' · '), value: unit(t) })))
+    container.replaceChildren(header,
+        d.partial && h('p', { class: 'small warn-text' }, 'O ano ainda não acabou: os números vão mudando.'),
+        h('div', { class: 'stats' },
+            stat('Horas vistas', `${fmtNumber(hoursOf(d.ms))} h`, `${fmtNumber(Math.round(d.ms / 86_400_000))} dias seguidos`),
+            stat('Reproduções', fmtNumber(d.plays)),
+            stat('Pessoas', fmtNumber(d.people), 'que viram alguma coisa'),
+            d.genres[0] && stat('Género do ano', d.genres[0].name, pct(d.genres[0].share)),
+            d.devices[0] && stat('Ecrã favorito', DEVICES[d.devices[0].key] ?? d.devices[0].key, pct(d.devices[0].share)),
+        ),
+        card('Atividade ao longo do ano', plexHeatmap(year, d.days)),
+        h('div', { class: 'recap-grid' },
+            card('Horas por mês', columnBars(d.months.map((ms, i) => ({ label: MONTHS_SHORT[i], value: ms, title: `${MONTHS_LONG[i]}: ${fmtHours(ms)}`, hot: ms === Math.max(...d.months) && ms > 0 })))),
+            d.top.length > 0 && card('Quem mais viu', h('ol', { class: 'recap-channels' }, d.top.map((t) => h('li', {},
+                h('div', { class: 'grow' }, h('strong', {}, d.people?.[t.discordId]?.name ?? t.name ?? '?'), h('div', { class: 'recap-bar' }, h('span', { style: `width:${Math.round((t.ms / d.top[0].ms) * 100)}%;background:${PLEX_COLOR}` }))),
+                h('span', { class: 'muted' }, `${fmtNumber(hoursOf(t.ms))} h`))))),
+            d.movies.length > 0 && card('Filmes do ano', titles(d.movies, (t) => `${fmtNumber(t.plays)}×`)),
+            d.shows.length > 0 && card('Séries do ano', titles(d.shows, (t) => `${fmtNumber(hoursOf(t.ms))} h`)),
+            d.genres.length > 0 && card('Géneros', shareBars(d.genres.map((g) => ({ label: g.key, value: g.share, text: pct(g.share) })))),
+            d.decades.length > 0 && card('Décadas', columnBars(d.decades.map((x) => ({ label: `${String(x.decade).slice(2)}s`, value: x.ms, title: `Anos ${x.decade}: ${fmtHours(x.ms)}` })))),
+            d.devices.length > 0 && card('Onde se viu', shareBars(d.devices.map((x) => ({ label: DEVICES[x.key] ?? x.key, value: x.share, text: pct(x.share) })), '#8fb8ff')),
+            d.artists.length > 0 && card('Artistas do ano', titles(d.artists.slice(0, 5), (t) => `${fmtNumber(hoursOf(t.ms))} h`)),
+        ),
+        h('p', { class: 'muted small' }, 'No top de quem mais viu só aparece quem tem a conta Plex ligada ou entrou com o Plex, e não escondeu a sua parte.'),
+    )
+}
+
 // ---- The introduction: one thing per slide ----
 
 /** The slides of a recap: { bg, kicker, big, line, list }, only those with something to say. */
 function recapSlides(r) {
-    const person = r.people?.[r.id] ?? {}
-    const first = (person.name ?? '').split(/\s+/)[0]
-    const self = r.id === me.id
+    const name = r.name ?? r.people?.[r.id]?.name ?? null
+    const first = (name ?? '').split(/\s+/)[0]
+    const self = r.self ?? r.id === me.id
+    const slides = [{ bg: 'dark', kicker: self ? `Olá${first ? `, ${first}` : ''}.` : `O ano de ${name ?? r.id}`, big: r.partial ? `${r.year} está a acabar.` : `${r.year} acabou.`, line: 'Bora ver o que andaste a fazer por aqui? Toca para avançar.' }]
+    if (r.discord) slides.push(...discordSlides(r))
+    if (plexOk(r)) slides.push(...plexSlides(r.plex, r))
+    if (r.discord) {
+        const top = r.position.call.top <= r.position.messages.top ? { n: r.position.call.top, what: 'de quem passou mais tempo em call' } : { n: r.position.messages.top, what: 'de quem mais escreveu' }
+        if (top.n <= 25) slides.push({ bg: 'green', kicker: 'Ficaste no', big: `Top ${top.n}%`, line: `${top.what} no servidor. ${top.n <= 5 ? 'Lenda.' : 'Nada mau!'}` })
+        if (r.invites > 0) slides.push({ bg: 'yellow', kicker: 'Trouxeste', big: `${r.invites} ${r.invites === 1 ? 'pessoa' : 'pessoas'}`, line: 'para a CozyAlley. Obrigado por fazeres crescer a casa!' })
+    }
+    const tag = recapTag(r)
+    if (tag) slides.push({ bg: 'pink', kicker: 'Se o teu ano fosse uma etiqueta', big: tag[0], line: tag[1] })
+    slides.push({ bg: 'dark', last: true })
+    return slides
+}
+
+/** The Discord slides: messages, calls, buddy, channels, hour, streak. */
+function discordSlides(r) {
+    const slides = []
     const hours = hoursOf(r.callMs)
-    const slides = [{ bg: 'dark', kicker: self ? `Olá${first ? `, ${first}` : ''}.` : `O ano de ${person.name ?? r.id}`, big: r.partial ? `${r.year} está a acabar.` : `${r.year} acabou.`, line: 'Bora ver o que andaste a fazer por aqui? Toca para avançar.' }]
     if (r.messages) {
         const line = r.messages >= 10_000 ? 'mensagens. Se fossem SMS, o teu tarifário estava a chorar.' : r.messages >= 2_000 ? 'mensagens. Os teclados agradecem o exercício.' : 'mensagens. Pouco mas bom: qualidade acima de quantidade.'
         slides.push({ bg: 'pink', kicker: 'Este ano escreveste', big: fmtNumber(r.messages), line })
@@ -2497,12 +3008,6 @@ function recapSlides(r) {
         slides.push({ bg: 'dark', kicker: 'A tua hora favorita', big: `${hr}h`, line })
     }
     if (r.streak >= 5) slides.push({ bg: 'blue', kicker: 'A tua maior sequência', big: `${fmtNumber(r.streak)} dias`, line: 'seguidos com atividade. Consistência é contigo.' })
-    const top = r.position.call.top <= r.position.messages.top ? { n: r.position.call.top, what: 'de quem passou mais tempo em call' } : { n: r.position.messages.top, what: 'de quem mais escreveu' }
-    if (top.n <= 25) slides.push({ bg: 'green', kicker: 'Ficaste no', big: `Top ${top.n}%`, line: `${top.what} no servidor. ${top.n <= 5 ? 'Lenda.' : 'Nada mau!'}` })
-    if (r.invites > 0) slides.push({ bg: 'yellow', kicker: 'Trouxeste', big: `${r.invites} ${r.invites === 1 ? 'pessoa' : 'pessoas'}`, line: 'para a CozyAlley. Obrigado por fazeres crescer a casa!' })
-    const p = PERSONALITIES[r.personality]
-    if (p) slides.push({ bg: 'pink', kicker: 'Se o teu ano fosse uma etiqueta', big: p[0], line: p[1] })
-    slides.push({ bg: 'dark', last: true })
     return slides
 }
 
@@ -2540,8 +3045,9 @@ function recapIntro(r) {
         } else {
             content.replaceChildren(
                 h('button', { class: 'story-tap', onclick: () => show(i + 1), 'aria-label': 'Seguinte' },
+                    s.img && poster(s.img, String(s.big), 'story-poster'),
                     h('span', { class: 'story-kicker' }, s.kicker),
-                    h('span', { class: `story-big${String(s.big).length > 10 ? ' long' : ''}` }, s.big),
+                    h('span', { class: `story-big${String(s.big).length > 18 ? ' longer' : String(s.big).length > 10 ? ' long' : ''}` }, s.big),
                     s.list?.length && h('span', { class: 'story-list' }, s.list.map(([a, b]) => h('span', {}, h('span', {}, a), h('span', {}, b)))),
                     h('span', { class: 'story-line' }, s.line),
                 ),
@@ -2592,7 +3098,8 @@ async function recapImage(r) {
     const c = canvas.getContext('2d')
     const font = (weight, size) => `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
     const person = r.people?.[r.id] ?? {}
-    const name = person.name ?? r.id
+    const name = r.name ?? person.name ?? r.id ?? '?'
+    const p = plexOk(r) ? r.plex : null
     const round = (x, y, w, hh, rad, fill) => {
         c.beginPath()
         c.roundRect(x, y, w, hh, rad)
@@ -2640,17 +3147,16 @@ async function recapImage(r) {
     c.fillText(name, P + 176, ay + 78)
     c.fillStyle = '#c9c2d6'
     c.font = font(500, 30)
-    const tag = [r.rank.now && r.partial ? r.rankNames[r.rank.now - 1] : null, PERSONALITIES[r.personality]?.[0]].filter(Boolean).join(' · ')
+    const tag = [r.discord && r.rank.now && r.partial ? r.rankNames[r.rank.now - 1] : null, recapTag(r)?.[0]].filter(Boolean).join(' · ')
     c.fillText(tag, P + 176, ay + 126)
 
     // Four big numbers
-    const top = r.position.call.top <= r.position.messages.top ? [`Top ${r.position.call.top}%`, 'em horas de call'] : [`Top ${r.position.messages.top}%`, 'em mensagens']
-    const tiles = [
-        [fmtNumber(r.messages), 'mensagens'],
-        [`${fmtNumber(hoursOf(r.callMs))} h`, 'em call'],
-        [fmtNumber(r.activeDays), 'dias ativos'],
-        top,
-    ]
+    const plexHours = p && [`${fmtNumber(hoursOf(p.ms))} h`, 'no Plex']
+    const plexTop = p && (p.position.top <= 50 ? [`Top ${p.position.top}%`, 'no Plex'] : [fmtNumber(p.activeDays), 'dias com Plex'])
+    const top = r.discord && (r.position.call.top <= r.position.messages.top ? [`Top ${r.position.call.top}%`, 'em horas de call'] : [`Top ${r.position.messages.top}%`, 'em mensagens'])
+    const tiles = !r.discord
+        ? [plexHours, [fmtNumber(p.movieCount), p.movieCount === 1 ? 'filme' : 'filmes'], [fmtNumber(p.episodeCount), 'episódios'], plexTop]
+        : [[fmtNumber(r.messages), 'mensagens'], [`${fmtNumber(hoursOf(r.callMs))} h`, 'em call'], p ? plexHours : [fmtNumber(r.activeDays), 'dias ativos'], top]
     const gy = ay + 200
     const tw = (W - P * 2 - 24) / 2
     const th = 230
@@ -2667,12 +3173,19 @@ async function recapImage(r) {
 
     // Call buddy and favourite channel
     const by = gy + th * 2 + 48 + 24
-    const boxes = [
+    const plexBoxes = p && [
+        ['SÉRIE DO ANO', p.shows[0]?.title ?? '—'],
+        p.movies[0] ? ['FILME DO ANO', p.movies[0].title] : ['ARTISTA DO ANO', p.music?.artists[0]?.title ?? '—'],
+        ['GÉNERO DO ANO', p.genres[0]?.name ?? '—'],
+        ['HORA DE PLEX', p.favHour !== null ? `${p.favHour}h` : '—'],
+    ]
+    const discordBoxes = r.discord && [
         ['DUPLA DO ANO', r.partners[0] ? `${r.people?.[r.partners[0].id]?.name ?? '—'} · ${fmtNumber(hoursOf(r.partners[0].ms))} h` : '—'],
         ['CANAL FAVORITO', r.channels[0]?.name ?? '—'],
         ['HORA FAVORITA', r.favHour !== null ? `${r.favHour}h` : '—'],
         ['MAIOR SEQUÊNCIA', `${fmtNumber(r.streak)} dias`],
     ]
+    const boxes = !p ? discordBoxes : !r.discord ? plexBoxes : [discordBoxes[0], discordBoxes[1], plexBoxes[0], plexBoxes[2]]
     boxes.forEach(([label, value], n) => {
         const i = n % 2
         const y = by + Math.floor(n / 2) * 174

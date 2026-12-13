@@ -370,3 +370,44 @@ button.link { background: none; border: 0; color: inherit; text-decoration: unde
 .story-final button { min-height: 44px; }
 .story-nav { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 16px; }
 .story-nav button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgb(127 127 127 / .2); color: inherit; font-size: 22px; line-height: 1; }
+
+/* The Plex part of the recap, and the recap on its own (/recap, the recap's own address) */
+a.button.plex { background: #e5a00d; border-color: #e5a00d; color: #1f1f1f; font-weight: 700; text-align: center; }
+a.button.plex:hover { background: #cc8e0b; border-color: #cc8e0b; }
+.badge.plex { color: #e5a00d; border-color: color-mix(in srgb, #e5a00d 50%, var(--border)); }
+.recap-login { max-width: 380px; text-align: center; }
+.recap-login h1 { font-size: 24px; font-weight: 800; }
+.recap-layout { max-width: 1180px; margin: 0 auto; padding: 0 16px 32px; }
+.recap-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; margin-bottom: 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.recap-brand { font-weight: 800; font-size: 18px; color: var(--text); text-decoration: none; }
+.recap-brand span { color: var(--accent); }
+.recap-me { border-radius: 50%; }
+.recap-plexbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-color: #5c4a22; }
+.plex-dot { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: #e5a00d; color: #1f1f1f; font-size: 12px; align-items: center; justify-content: center; flex: none; margin-right: 8px; }
+.recap-part { margin-bottom: 16px; }
+.recap-part > .card, .recap-part > .stats { margin-bottom: 16px; }
+.recap-part-title { display: flex; align-items: center; font-size: 20px; font-weight: 800; margin: 24px 0 12px; }
+.plex-part .stat .value { color: #e5a00d; }
+.poster-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.poster-list li { display: flex; align-items: center; gap: 12px; }
+.poster-list strong { display: block; overflow: hidden; text-overflow: ellipsis; }
+.poster { width: 40px; height: 60px; border-radius: 4px; object-fit: cover; flex: none; background: var(--panel-2); }
+.poster-empty { display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #e5a00d; }
+.share-bars { display: flex; flex-direction: column; gap: 8px; }
+.share-row { display: grid; grid-template-columns: minmax(80px, 140px) 1fr 44px; gap: 10px; align-items: center; }
+.share-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-track { height: 10px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+.share-track span { display: block; height: 100%; border-radius: 99px; }
+.share-text { text-align: right; }
+.split-bar { display: flex; height: 18px; border-radius: 99px; overflow: hidden; gap: 2px; margin-bottom: 8px; }
+.plex-clock-wrap { overflow-x: auto; }
+.plex-clock { display: grid; grid-template-columns: 32px repeat(24, minmax(10px, 1fr)); gap: 2px; min-width: 330px; align-items: center; }
+.plex-clock .clock-cell { height: 14px; border-radius: 2px; }
+.plex-clock .clock-h { font-size: 10px; }
+.label.check, label.check { display: inline-flex; gap: 6px; align-items: center; margin-right: 12px; }
+.plex-accounts { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+.story-plex { background: #e5a00d; color: #15131a; }
+.story-poster { width: 120px; height: 180px; border-radius: 8px; object-fit: cover; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+img.story-poster + .story-kicker, span.story-poster + .story-kicker { margin-top: 4px; }
+.story-poster.poster-empty { font-size: 48px; background: rgb(0 0 0 / .15); color: inherit; }
+.story-big.longer { font-size: 36px; }

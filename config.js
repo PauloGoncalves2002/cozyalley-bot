@@ -143,6 +143,19 @@ module.exports = {
         minCallHours: 2, // ...or this many hours in calls
     },
 
+    // The Plex part of the yearly recap (lib/plexRecap.js), from Tautulli's play history. Also
+    // editable in the web panel (Configurações → Recap). The recap works with only Discord, only
+    // Plex or both: each person sees the parts they used that year.
+    plex: {
+        enabled: true, // off: no Plex part anywhere
+        url: process.env.TAUTULLI_URL?.trim() || '', // e.g. http://192.168.1.64:8181
+        apiKey: process.env.TAUTULLI_API_KEY?.trim() || '', // Tautulli → Settings → Web Interface → API key
+        plexLogin: true, // "Entrar com Plex" on the recap page (people who only use Plex)
+        libraries: [], // IDs of the libraries that count; empty = all
+        minHours: 1, // less than this watched in the year: no Plex part
+        serverPage: true, // the page "O ano da CozyAlley no Plex"
+    },
+
     // Fun commands (commands/fun). All editable in the web panel (Configurações → Jogos), without
     // a restart. Each can be switched off with `enabled`.
     eightBall: {

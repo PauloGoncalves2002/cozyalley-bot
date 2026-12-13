@@ -802,16 +802,28 @@ const FIELD_LABELS = {
         minMessages: ['Mínimo de mensagens', 'Só há DM para um ano com pelo menos estas mensagens…'],
         minCallHours: ['Mínimo de horas em call', '…ou estas horas em call'],
     },
+    daily: {
+        enabled: ['Ligado'],
+        xp: ['XP por !daily'],
+        birthdayMultiplier: ['Multiplicador no dia de anos'],
+        supporterMultiplier: ['Multiplicador para apoiantes', 'CozyAlley Plus e Nitro Boosters. Com o de anos, multiplicam-se'],
+        perDay: ['Um por dia de calendário', 'Ligado: reinicia todos os dias à hora abaixo. Desligado: de X em X horas desde o último'],
+        timeZone: ['Fuso horário', 'Para o "um por dia". Ex.: Europe/Lisbon, Europe/London, America/Sao_Paulo'],
+        resetHour: ['Hora a que o dia começa', 'Para o "um por dia". 0 = meia-noite'],
+        cooldownHours: ['Horas entre !daily', 'Quando não é "um por dia"'],
+    },
     eightBall: {
         enabled: ['Ligado'],
         complicatedChance: ['"Complicado" (%)', 'Percentagem de respostas "Complicado". O resto divide-se entre Sim e Não'],
+        cooldownSeconds: ['Espera (segundos)', 'Para todo o servidor, depois de cada resposta'],
     },
     bet: {
         enabled: ['Ligado'],
-        amount: ['XP apostado', 'Quanto XP aposta cada um. 0 = o valor de um !daily (100 XP)'],
-        acceptSeconds: ['Tempo para aceitar (segundos)', 'Para aceitar o desafio e para carregar em "Dobrar"'],
+        amount: ['XP apostado', 'Quanto XP aposta cada jogador. 0 = o valor de um !daily'],
+        joinSeconds: ['Tempo para entrar (segundos)', 'Para entrar na aposta e para carregar em "Dobrar"'],
+        maxPlayers: ['Máximo de jogadores'],
         maxDoubles: ['Máximo de vezes a dobrar', 'Seguidas, na mesma aposta. 0 = não se pode dobrar'],
-        cooldownMinutes: ['Espera entre desafios (minutos)', 'Por membro que desafia'],
+        cooldownSeconds: ['Espera (segundos)', 'Para todo o servidor, depois de cada aposta'],
     },
     whoSaid: {
         enabled: ['Ligado'],
@@ -819,12 +831,13 @@ const FIELD_LABELS = {
         reward: ['Prémio (XP)', 'Para o primeiro que acertar. 0 = sem XP'],
         seconds: ['Tempo para adivinhar (segundos)'],
         minAgeDays: ['Mensagens com mais de (dias)', 'Só aparecem mensagens mais antigas do que isto'],
-        cooldownMinutes: ['Espera entre jogos (minutos)', 'Por canal'],
+        cooldownSeconds: ['Espera (segundos)', 'Para todo o servidor, depois de cada jogo'],
         authorCanPlay: ['O autor também pode adivinhar', 'Desligado: quem escreveu a mensagem não pode responder'],
     },
     wyr: {
         enabled: ['Ligado'],
         seconds: ['Tempo para votar (segundos)'],
+        cooldownSeconds: ['Espera (segundos)', 'Para todo o servidor, depois de cada votação'],
     },
     backup: {
         intervalHours: ['Intervalo (horas)', '24 = diário, 168 = semanal'],
@@ -1079,7 +1092,7 @@ function editXpChannels(section, draft, onChange, ctx) {
     }
 }
 
-const GAME_SECTIONS = ['eightBall', 'bet', 'whoSaid', 'wyr']
+const GAME_SECTIONS = ['daily', 'eightBall', 'bet', 'whoSaid', 'wyr']
 
 /** wyr: the plain settings, and the questions as a list with two boxes each, add and remove. */
 function editWyr(section, draft, onChange, ctx) {

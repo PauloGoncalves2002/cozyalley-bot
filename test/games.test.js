@@ -101,3 +101,64 @@ test('game settings are checked', () => {
     assert.equal(settings.validate('bet', { amount: 200, enabled: false }), null)
     assert.equal(settings.validate('wyr', { questions: [{ a: 'x', b: 'y' }] }), null)
 })
+
+test('!daily: once per calendar day in the chosen time zone, or every N hours', () => {
+    const { dailyWindow, dayStart, isTimeZone } = require('../lib/dailyReset')
+    const lisbon = { perDay: true, timeZone: 'Europe/Lisbon', resetHour: 0 }
+    // Winter: Lisbon is UTC, summer: UTC+1
+    assert.equal(dailyWindow(lisbon, new Date('2026-12-13T23:30:00Z')).since.toISOString(), '2026-12-13T00:00:00.000Z')
+    assert.equal(dailyWindow(lisbon, new Date('2026-07-13T23:30:00Z')).since.toISOString(), '2026-07-13T23:00:00.000Z')
+    assert.equal(dailyWindow(lisbon, new Date('2026-07-13T23:30:00Z')).next.toISOString(), '2026-07-14T23:00:00.000Z')
+    // A day starting at 6:00, before 6:00 is still yesterday
+    assert.equal(dayStart(new Date('2026-12-13T05:00:00Z'), 'Europe/Lisbon', 6).toISOString(), '2026-12-12T06:00:00.000Z')
+    assert.equal(dayStart(new Date('2026-12-13T05:00:00Z'), 'America/New_York', 0).toISOString(), '2026-12-13T05:00:00.000Z')
+    const hours = dailyWindow({ perDay: false, cooldownHours: 24 }, new Date('2026-12-13T12:00:00Z'), new Date('2026-12-13T02:00:00Z'))
+    assert.equal(hours.since.toISOString(), '2026-12-12T12:00:00.000Z')
+    assert.equal(hours.next.toISOString(), '2026-12-14T02:00:00.000Z')
+    assert.ok(isTimeZone('Europe/Lisbon'))
+    assert.ok(!isTimeZone('Lisboa'))
+})
+
+test('!daily values come from the settings', () => {
+    const saved = { ...config.daily }
+    try {
+        config.daily.xp = 50
+        config.daily.supporterMultiplier = 2
+        assert.equal(rules.dailyXp({ sup: true }), 100)
+        assert.equal(aposta.stakeOf(), config.bet.amount > 0 ? config.bet.amount : 50)
+    } finally {
+        Object.assign(config.daily, saved)
+    }
+    assert.match(settings.validate('daily', { timeZone: 'Marte/Base' }), /time zone/)
+    assert.match(settings.validate('daily', { xp: 0 }), /at least 1/)
+    assert.equal(settings.validate('daily', { perDay: true, timeZone: 'Europe/London', resetHour: 6 }), null)
+})
+
+test('old game setting names are moved to the new ones', () => {
+    const { migrateGame } = settings._test
+    assert.deepEqual(migrateGame({ cooldownMinutes: 2, reward: 10 }), { value: { reward: 10, cooldownSeconds: 120 }, changed: true })
+    assert.deepEqual(migrateGame({ acceptSeconds: 45 }), { value: { joinSeconds: 45 }, changed: true })
+    assert.deepEqual(migrateGame({ amount: 5 }), { value: { amount: 5 }, changed: false })
+})
+
+test('aposta: the draw ends on the winner and takes 7 to 12 steps', () => {
+    for (let count = 2; count <= 12; count++) {
+        for (let w = 0; w < count; w++) {
+            const steps = aposta.spinSteps(count, w)
+            assert.equal(steps.at(-1), w)
+            assert.ok(steps.length >= 7 && steps.length <= 12)
+        }
+    }
+})
+
+test('games: one at a time in the server, then the cooldown', () => {
+    const { servers } = require('../lib/games')
+    assert.equal(servers.blocked('g', 'x'), null)
+    servers.start('g', 'x')
+    assert.match(servers.blocked('g', 'x'), /a decorrer/)
+    assert.equal(servers.blocked('other', 'x'), null)
+    servers.end('g', 'x', 60)
+    assert.match(servers.blocked('g', 'x'), /daqui a/)
+    servers.end('g', 'y', 0)
+    assert.equal(servers.blocked('g', 'y'), null)
+})

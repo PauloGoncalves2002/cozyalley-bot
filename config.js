@@ -156,18 +156,34 @@ module.exports = {
         serverPage: true, // the page "O ano da CozyAlley no Plex"
     },
 
+    // !daily (commands/misc/daily.js, lib/xpRules.js). Editable in the web panel (Configurações →
+    // Jogos), without a restart. Changing the XP values recalculates every past !daily too.
+    daily: {
+        enabled: true,
+        xp: 100, // XP per !daily
+        birthdayMultiplier: 5, // x on the member's birthday
+        supporterMultiplier: 5, // x for CozyAlley Plus and Nitro Boosters (both with birthday: x25)
+        perDay: false, // true: once per calendar day (from resetHour in timeZone) instead of every cooldownHours
+        timeZone: 'Europe/Lisbon',
+        resetHour: 0, // with perDay: the hour the new day starts (0 = midnight)
+        cooldownHours: 24, // without perDay: time between two !daily of the same member
+    },
+
     // Fun commands (commands/fun). All editable in the web panel (Configurações → Jogos), without
-    // a restart. Each can be switched off with `enabled`.
+    // a restart. Each can be switched off with `enabled`. Cooldowns are for the whole server: after
+    // a game, nobody can start the same game until it ends.
     eightBall: {
         enabled: true,
         complicatedChance: 5, // % of answers that are "Complicado" instead of Sim/Não
+        cooldownSeconds: 10,
     },
     bet: {
         enabled: true,
-        amount: 0, // XP each member bets. 0 = the value of a !daily (100)
-        acceptSeconds: 60, // time to accept the challenge (and to press "Dobrar")
-        maxDoubles: 3, // how many times in a row the two can double the bet
-        cooldownMinutes: 5, // between challenges of the same member
+        amount: 0, // XP each player bets. 0 = the value of a !daily
+        joinSeconds: 30, // time to join a bet (and to press "Dobrar")
+        maxPlayers: 10,
+        maxDoubles: 3, // how many times in a row the players can double the bet
+        cooldownSeconds: 120,
     },
     whoSaid: {
         enabled: true,
@@ -175,12 +191,13 @@ module.exports = {
         reward: 50, // XP for the first right guess
         seconds: 30, // time to guess
         minAgeDays: 7, // only messages older than this
-        cooldownMinutes: 2, // between games in the same channel
+        cooldownSeconds: 120,
         authorCanPlay: false, // whether the one who wrote the message can guess too
     },
     wyr: {
         enabled: true,
         seconds: 60, // time to vote
+        cooldownSeconds: 60,
         questions: [
             { a: 'Nunca mais jogar', b: 'Nunca mais entrar numa chamada' },
             { a: 'Ter sempre lag', b: 'Ter sempre o micro com eco' },

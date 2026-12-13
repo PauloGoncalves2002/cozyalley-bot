@@ -6,7 +6,7 @@ const { fetchAllMembers } = require('../../lib/members')
 
 // "Quem disse?": the bot shows an old message from one of the chats with XP (config.xpChannels),
 // medium or long only (whoSaid.minLength), and four names. The first to press the right name wins
-// whoSaid.reward XP; everyone gets one guess, and the author can't play.
+// whoSaid.reward XP; everyone gets one guess, and the author can't play (unless whoSaid.authorCanPlay).
 
 const DAY = 86_400_000
 const ATTEMPTS = 8
@@ -117,7 +117,7 @@ module.exports = {
                 const collector = game.createMessageComponentCollector({ componentType: ComponentType.Button, time: cfg.seconds * 1000 })
                 collector.on('collect', async (i) => {
                     const reply = (content) => i.reply({ content, flags: MessageFlags.Ephemeral }).catch(logError('!quemdisse: reply'))
-                    if (i.user.id === msg.author.id) return reply('Foste tu que escreveste isto, por isso não podes jogar. 🤫')
+                    if (i.user.id === msg.author.id && !cfg.authorCanPlay) return reply('Foste tu que escreveste isto, por isso não podes jogar. 🤫')
                     if (guessed.has(i.user.id)) return reply('Já deste o teu palpite.')
                     guessed.add(i.user.id)
                     if (i.customId !== `who:${msg.author.id}`) return reply('Errado! ❌')

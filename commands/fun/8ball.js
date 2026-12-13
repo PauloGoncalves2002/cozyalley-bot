@@ -23,6 +23,19 @@ function answer(userId, question, complicatedChance = config.eightBall.complicat
     return rest < 0.5 ? 'Sim' : 'Não'
 }
 
+/** The question as the member wrote it (line breaks and spacing kept), from the message itself when there is one. */
+function original(message, fallback) {
+    if (message.isInteraction) return fallback
+    const raw = message.content.trim().replace(/^\S+\s*/, '') // drop "!8ball"
+    return raw || fallback
+}
+
+/** The question as a quote, cut to fit. */
+function quote(text) {
+    const clipped = text.length > 300 ? `${text.slice(0, 299)}…` : text
+    return clipped.split('\n').map((line) => `> ${line}`).join('\n')
+}
+
 const EMOJI = { Sim: '✅', Não: '❌', Complicado: '🤔' }
 
 module.exports = {
@@ -37,9 +50,11 @@ module.exports = {
         if (blocked) return message.reply(blocked)
         servers.end(message.guild.id, '8ball', config.eightBall.cooldownSeconds) // the server-wide cooldown starts now
         const result = answer(message.author.id, question)
-        return message.reply({ content: `🎱 ${EMOJI[result]} **${result}.**`, allowedMentions: { repliedUser: false } })
+        return message.reply({ content: `${quote(original(message, question))}\n🎱 ${EMOJI[result]} **${result}.**`, allowedMentions: { parse: [], repliedUser: false } })
     },
     // for tests
     answer,
     normalize,
+    original,
+    quote,
 }

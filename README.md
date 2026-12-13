@@ -197,6 +197,9 @@ MONGO_URI=mongodb+srv://utilizador:password@cluster/CozyAlleyBot?retryWrites=tru
 | `DISCORD_CLIENT_SECRET` | para o login com Discord | *Client Secret* da aplicação do bot (Developer Portal → a aplicação → OAuth2). Ver [Login com Discord](#login-com-discord). |
 | `DISCORD_REDIRECT_URI` | para o login com Discord | Endereço do painel + `/api/auth/discord/callback` (ex.: `https://bot.exemplo.pt/api/auth/discord/callback`). Tem de estar igual em OAuth2 → Redirects. |
 | `WEB_PUBLIC_URL` | não | Endereço público do painel (ex.: `https://bot.cozyalley.net`), para o link do recap no `/recap` e na DM. Vazio: usa o endereço de `DISCORD_REDIRECT_URI`. |
+| `TAUTULLI_URL` | não | Endereço do Tautulli (ex.: `http://192.168.1.64:8181`), para a parte do Plex no recap. Também se muda no painel (Configurações → Recap). |
+| `TAUTULLI_API_KEY` | não | Chave da API do Tautulli (Settings → Web Interface → API Key). Também se pode colar no painel. |
+| `RECAP_HOST` | não | Endereço próprio do recap (ex.: `recap.cozyalley.net`). O bot serve lá o recap na raiz e os links do `/recap` e da DM passam a apontar para lá. Precisa da rota no túnel para a porta do painel e do redirect `https://<RECAP_HOST>/api/auth/discord/callback` no Discord Developer Portal. Vazio: o recap fica em `<painel>/recap`. |
 | `DISCORD_CLIENT_ID` | não | ID da aplicação. Por omissão, o do próprio bot. |
 | `WEB_TRUST_PROXY` | não | `true` se o painel estiver atrás de um reverse proxy (usa `X-Forwarded-For`/`-Proto` para o IP e o cookie `Secure`) |
 

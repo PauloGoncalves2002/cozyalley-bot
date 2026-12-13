@@ -2,6 +2,7 @@ const { EmbedBuilder } = require('discord.js')
 const User = require('../../models/user-schema')
 const config = require('../../config')
 const recapStore = require('../../lib/recapStore')
+const plexStore = require('../../lib/plexStore')
 const { panelRole } = require('../../lib/web/discordAuth')
 const { memberColor } = require('../../lib/utils')
 
@@ -30,6 +31,8 @@ const TEXT = {
         dmOff: 'Feito: não vais receber o recap por DM. Continua disponível com `/recap` e no painel.',
         days_: (n) => `${n} dias`,
         partial: 'O ano ainda não acabou: os números vão mudando.',
+        plex: 'Plex',
+        plexValue: (h, show) => `${h} h vistas${show ? ` · série do ano: ${show}` : ''}`,
         noSurvey: 'Primeiro acaba o questionário de boas-vindas. 🙂',
     },
     en: {
@@ -53,6 +56,8 @@ const TEXT = {
         dmOff: "Done: you won't get the recap by DM. It's still here with `/recap` and in the panel.",
         days_: (n) => `${n} days`,
         partial: "The year isn't over yet: the numbers keep changing.",
+        plex: 'Plex',
+        plexValue: (h, show) => `${h} h watched${show ? ` · series of the year: ${show}` : ''}`,
         noSurvey: 'Finish the welcome survey first. 🙂',
     },
 }
@@ -108,6 +113,19 @@ module.exports = {
         if (!recapStore.isOpen(year) && !isMod) return message.reply(t.closed(year))
 
         const recap = await recapStore.recapOf(targetId, year)
+        const plexLink = await plexStore.linkOf(targetId).catch(() => null)
+        const plex = plexLink ? await plexStore.recapOf(plexLink._id, year).catch(() => null) : null
+        const plexField = plex && !plex.unavailable && { name: `🍿 ${t.plex}`, value: t.plexValue(fmt(plex.ms / 3_600_000, lang), plex.shows[0]?.title ?? null) }
+        if (!recap && plexField) {
+            const url = recapStore.panelUrl(year)
+            const embed = new EmbedBuilder()
+                .setColor(target ? memberColor(target) : config.color)
+                .setTitle(t.title(year, name, self))
+                .setDescription([url ? t.link(url) : t.noLink, plex.partial ? `-# ${t.partial}` : null].filter(Boolean).join('\n'))
+                .addFields(plexField)
+            if (url) embed.setURL(url)
+            return message.reply({ embeds: [embed], allowedMentions: { parse: [] } })
+        }
         if (!recap) return message.reply({ content: t.none(year, name, self), allowedMentions: { parse: [] } })
 
         const partner = recap.partners[0]
@@ -127,6 +145,7 @@ module.exports = {
                 { name: t.channel, value: recap.channels[0] ? recapStore.channelName(recap.channels[0].key) : '—', inline: true },
             )
         if (partnerName) embed.addFields({ name: t.buddy, value: `${partnerName} · ${fmt(partner.ms / 3_600_000, lang)} h` })
+        if (plexField) embed.addFields(plexField)
         if (target) embed.setThumbnail(target.user.displayAvatarURL())
         if (url) embed.setURL(url)
         return message.reply({ embeds: [embed], allowedMentions: { parse: [] } })

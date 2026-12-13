@@ -121,7 +121,7 @@ test('members log in to an empty panel, mods get everything, others are refused'
     const panel = await startPanel(members)
     t.after(() => panel.server.close())
 
-    assert.deepEqual(await (await panel.get('/api/auth/options')).json(), { password: false, discord: true })
+    assert.deepEqual(await (await panel.get('/api/auth/options')).json(), { password: false, discord: true, plex: false, recapOnly: false })
 
     const outsider = await panel.login('333333333333333333')
     assert.equal(outsider.location, '/?login=not-member')

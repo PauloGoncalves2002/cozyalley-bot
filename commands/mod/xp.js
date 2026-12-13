@@ -46,6 +46,7 @@ module.exports = {
                 { name: 'Chat:', value: n(xp.chatXp), inline: true },
                 { name: 'Call:', value: n(xp.callXp), inline: true },
                 { name: 'Daily:', value: n(xp.dailyXp), inline: true },
+                { name: 'Games:', value: xp.gamesXp < 0 ? `-${n(-xp.gamesXp)}` : n(xp.gamesXp), inline: true },
                 { name: 'Awards:', value: n(xp.awardsXp), inline: true },
                 { name: 'Warns:', value: xp.warnsXp ? `-${n(xp.warnsXp)}` : '0', inline: true },
                 { name: 'Affiliate:', value: n(xp.affiliateXp), inline: true },

@@ -1,0 +1,145 @@
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType, EmbedBuilder, MessageFlags, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
+const config = require('../../config')
+const { numberWithSpaces: n, logError } = require('../../lib/utils')
+const { cooldowns, waitText, pick, recordGameXp } = require('../../lib/games')
+const { fetchAllMembers } = require('../../lib/members')
+
+// "Quem disse?": the bot shows an old message from one of the chats with XP (config.xpChannels),
+// medium or long only (whoSaid.minLength), and four names. The first to press the right name wins
+// whoSaid.reward XP; everyone gets one guess, and the author can't play.
+
+const DAY = 86_400_000
+const ATTEMPTS = 8
+const OPTIONS = 4
+const cooldown = cooldowns() // per channel
+const running = new Set() // channels with a game going
+
+const LINK = /https?:\/\//i
+const ONLY_MENTIONS_OR_EMOJI = /^(?:\s|<a?:\w+:\d+>|<[@#][!&]?\d+>)*$/
+
+/** Whether a message is a good one to guess: a member's, long enough, plain text. */
+function usable(msg, { minLength, members }) {
+    if (msg.author.bot || msg.system || !msg.content) return false
+    const text = msg.content.trim()
+    if (text.length < minLength || text.startsWith(config.prefix)) return false
+    if (LINK.test(text) || ONLY_MENTIONS_OR_EMOJI.test(text)) return false
+    return members.has(msg.author.id) // still in the server, so their name can be a button
+}
+
+/** The text channels a message can come from: the chats with XP the bot can read. */
+function sourceChannels(guild) {
+    const me = guild.members.me
+    return Object.keys(config.xpChannels)
+        .map((id) => guild.channels.cache.get(id))
+        .filter((c) => c && c.type === ChannelType.GuildText && c.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory]))
+}
+
+/** A random old message that's good to guess, or null after a few tries. */
+async function findMessage(guild, cfg) {
+    const channels = sourceChannels(guild)
+    if (!channels.length) return null
+    const members = guild.members.cache
+    const newest = Date.now() - cfg.minAgeDays * DAY
+    for (let i = 0; i < ATTEMPTS; i++) {
+        const channel = pick(channels)
+        const oldest = channel.createdTimestamp
+        if (oldest >= newest) continue
+        const at = oldest + Math.random() * (newest - oldest)
+        const around = SnowflakeUtil.generate({ timestamp: Math.floor(at) }).toString()
+        const batch = await channel.messages.fetch({ around, limit: 100 }).catch(() => null)
+        if (!batch?.size) continue
+        const good = [...batch.values()].filter((m) => m.createdTimestamp <= newest && usable(m, { minLength: cfg.minLength, members }))
+        if (good.length) return { msg: pick(good), batch }
+    }
+    return null
+}
+
+/** The four names: the author and three others, from the same conversation when possible. */
+function optionsFor(msg, batch, guild) {
+    const others = new Set()
+    for (const m of batch.values()) if (!m.author.bot && m.author.id !== msg.author.id && guild.members.cache.has(m.author.id)) others.add(m.author.id)
+    const pool = [...others].sort(() => Math.random() - 0.5)
+    if (pool.length < OPTIONS - 1) {
+        const rest = [...guild.members.cache.values()].filter((m) => !m.user.bot && m.id !== msg.author.id && !others.has(m.id)).sort(() => Math.random() - 0.5)
+        pool.push(...rest.slice(0, OPTIONS - 1 - pool.length).map((m) => m.id))
+    }
+    return [msg.author.id, ...pool.slice(0, OPTIONS - 1)].sort(() => Math.random() - 0.5)
+}
+
+/** The quote, as a block quote, cut to fit. */
+function quote(text) {
+    const clipped = text.length > 1500 ? `${text.slice(0, 1499)}…` : text
+    return clipped.split('\n').map((line) => `> ${line}`).join('\n')
+}
+
+const nameOf = (guild, id) => (guild.members.cache.get(id)?.displayName ?? 'Alguém').slice(0, 80)
+
+module.exports = {
+    description: 'Adivinha quem escreveu uma mensagem antiga do servidor e ganha XP',
+    aliases: ['quemfoi', 'whosaid'],
+    run: async ({ message }) => {
+        const cfg = config.whoSaid
+        if (!cfg.enabled) return message.reply('O `quemdisse` está desligado de momento.')
+        const { guild, channel } = message
+        if (running.has(channel.id)) return message.reply('Já há um jogo a decorrer neste canal!')
+        const left = cooldown.left(channel.id)
+        if (left) return message.reply(`Próximo jogo neste canal daqui a ${waitText(left)}.`)
+
+        running.add(channel.id)
+        try {
+            await fetchAllMembers(guild).catch(() => null) // so every author still here can be a button
+            const found = await findMessage(guild, cfg)
+            if (!found) return message.reply('Não encontrei nenhuma mensagem boa para adivinhar. Tenta outra vez daqui a pouco.')
+            cooldown.start(channel.id, cfg.cooldownMinutes * 60_000)
+            const { msg, batch } = found
+            const options = optionsFor(msg, batch, guild)
+            const date = `<t:${Math.floor(msg.createdTimestamp / 1000)}:D>`
+
+            const question = new EmbedBuilder()
+                .setColor(config.color)
+                .setTitle('🕵️ Quem disse?')
+                .setDescription(`${quote(msg.content)}\n\nEm ${msg.channel}, ${date}. Tens **${cfg.seconds} segundos**, só um palpite por pessoa.${cfg.reward ? ` O primeiro a acertar ganha **${n(cfg.reward)} XP**.` : ''}`)
+            const row = (disabled = false, reveal = false) =>
+                new ActionRowBuilder().addComponents(
+                    options.map((id) =>
+                        new ButtonBuilder()
+                            .setCustomId(`who:${id}`)
+                            .setLabel(nameOf(guild, id))
+                            .setStyle(reveal && id === msg.author.id ? ButtonStyle.Success : ButtonStyle.Secondary)
+                            .setDisabled(disabled),
+                    ),
+                )
+            const game = await message.reply({ embeds: [question], components: [row()], allowedMentions: { parse: [] } })
+
+            const guessed = new Set()
+            let winner = null
+            await new Promise((resolve) => {
+                const collector = game.createMessageComponentCollector({ componentType: ComponentType.Button, time: cfg.seconds * 1000 })
+                collector.on('collect', async (i) => {
+                    const reply = (content) => i.reply({ content, flags: MessageFlags.Ephemeral }).catch(logError('!quemdisse: reply'))
+                    if (i.user.id === msg.author.id) return reply('Foste tu que escreveste isto, por isso não podes jogar. 🤫')
+                    if (guessed.has(i.user.id)) return reply('Já deste o teu palpite.')
+                    guessed.add(i.user.id)
+                    if (i.customId !== `who:${msg.author.id}`) return reply('Errado! ❌')
+                    winner = i.member ?? (await guild.members.fetch(i.user.id))
+                    collector.stop('won')
+                    await i.deferUpdate().catch(logError('!quemdisse: deferUpdate'))
+                })
+                collector.on('end', () => resolve())
+            })
+
+            const author = msg.member ?? guild.members.cache.get(msg.author.id)
+            const lines = [quote(msg.content), '', `Foi **${author?.displayName ?? msg.author.username}**, em ${msg.channel}, ${date}. [Ver mensagem](${msg.url})`, '']
+            if (winner) {
+                if (cfg.reward) await recordGameXp(winner, 'quemdisse', cfg.reward)
+                lines.push(`🏆 ${winner} acertou primeiro${cfg.reward ? ` e ganha **${n(cfg.reward)} XP**` : ''}!`)
+            } else lines.push(guessed.size ? 'Ninguém acertou. 😅' : 'Ninguém respondeu a tempo.')
+            const result = EmbedBuilder.from(question).setDescription(lines.join('\n')).setColor(winner ? 0x57f287 : 0x99aab5)
+            await game.edit({ embeds: [result], components: [row(true, true)], allowedMentions: { parse: [] } }).catch(logError('!quemdisse: showing the answer', { ignoreGone: true }))
+        } finally {
+            running.delete(channel.id)
+        }
+    },
+    // for tests
+    usable,
+}

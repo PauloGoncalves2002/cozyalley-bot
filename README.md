@@ -51,6 +51,19 @@ command: `/rank`, `/play`, `/award`…
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
 
+**Jogos** (cada um liga-se, desliga-se e configura-se no painel web, em Configurações → Jogos)
+
+| Comando | Descrição |
+|---|---|
+| `!8ball <pergunta>` | A bola mágica responde **Sim** ou **Não** e, raramente, **Complicado** (5 % por defeito). A mesma pergunta da mesma pessoa tem sempre a mesma resposta, por isso não dá para repetir até sair a que se quer (`!bola`, `!poligrafo`) |
+| `!aposta @pessoa` | Desafia alguém para uma moeda ao ar. Cada um aposta o valor de um `!daily` (100 XP, configurável) e quem ganhar leva o XP do outro. No fim, se os dois carregarem em **Dobrar**, jogam outra vez pelo dobro (até 3 vezes). Os dois precisam de ter o XP apostado (`!bet`, `!desafio`) |
+| `!quemdisse` | O bot mostra uma mensagem antiga dos chats com XP (só médias e longas, 80+ caracteres) e quatro nomes. O primeiro a acertar quem a escreveu ganha 50 XP. Um palpite por pessoa; o autor não joga (`!quemfoi`) |
+| `!wyr` | "Preferias…?": uma pergunta com duas opções e votação por botões durante 60 segundos. As perguntas editam-se no painel (`!preferias`) |
+
+O XP ganho ou perdido nos jogos fica no registo de XP como eventos `game` (ver *Como o XP é
+guardado*) e aparece à parte no `!about` e no `!xp` (JogosXp). Conta para o XP total, não
+para o XP de chat ou de chamadas dos ranks.
+
 **Chamadas** (dentro de uma chamada dinâmica)
 
 | Comando | Descrição |
@@ -97,7 +110,9 @@ command: `/rank`, `/play`, `/award`…
 ## Como o XP é guardado
 
 - **`xpEvents`**: o que aconteceu, nunca quanto XP valeu. Um documento por mensagem (canal e
-  categoria), por período numa chamada (duração e quantas pessoas estavam) e por `!daily`.
+  categoria), por período numa chamada (duração e quantas pessoas estavam), por `!daily` e por
+  resultado de um jogo (`!aposta`, `!quemdisse`). Os jogos são o único evento que guarda o XP
+  (`xp`, negativo numa aposta perdida), porque o resultado é o que aconteceu.
 - **`xpDaily`**: o XP de cada membro em cada dia, por categoria, calculado a partir dos eventos.
   Cada evento novo soma-se logo. É uma cache: pode ser apagada e refeita a partir dos eventos.
 - **`xpLegacy`**: o XP de antes do registo de eventos (só havia totais). Se uma regra mudar, estes
@@ -234,7 +249,7 @@ serve um painel de administração (ex.: `http://ip-do-unraid:3000`) com login:
   `!alt`: sem loops, só um nível de contas secundárias), ou para ver só o ramo dele. Também
   tem os 10 que mais convidaram; procura por membro; e quantos têm o convidante desconhecido.
 - **Configurações** – todas as secções do `config.js`, em separadores (Geral,
-  Canais e cargos, XP e ranks, Backups, Ambiente) e com campos próprios: interruptores
+  Canais e cargos, XP e ranks, Inquérito, Recap, Jogos, Backups, Logs e arquivos, Ambiente) e com campos próprios: interruptores
   para ligar/desligar, caixas de números, seletor de cor e listas com os canais,
   categorias e cargos do servidor (IDs que já não existem aparecem a vermelho; "Outro
   ID…" aceita qualquer ID). Os requisitos dos ranks e o XP por canal editam-se numa

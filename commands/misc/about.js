@@ -104,6 +104,7 @@ module.exports = {
                 { name: 'WarnsXp:', value: xp.warnsXp ? `-${n(xp.warnsXp)}` : '0', inline: true },
                 { name: 'FromOtherAccountsXp:', value: n(xp.otherAccsXp), inline: true },
                 { name: 'DailyXp:', value: n(xp.dailyXp), inline: true },
+                { name: 'JogosXp:', value: xp.gamesXp < 0 ? `-${n(-xp.gamesXp)}` : n(xp.gamesXp), inline: true },
                 { name: 'TOTAL:', value: n(xp.totalXp), inline: true },
             )
 

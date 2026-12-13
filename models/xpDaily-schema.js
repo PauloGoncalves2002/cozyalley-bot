@@ -12,6 +12,7 @@ const xpDailySchema = new mongoose.Schema(
         callMs: Number,
         daily: Number,
         dailyN: Number,
+        games: Number, // XP won (or lost) in games
     },
     { versionKey: false },
 )

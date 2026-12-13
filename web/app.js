@@ -497,6 +497,7 @@ const CONFIG_TABS = [
     ['xp', 'XP e ranks'],
     ['survey', 'Inquérito'],
     ['recap', 'Recap'],
+    ['games', 'Jogos'],
     ['backups', 'Backups'],
     ['logs', 'Logs e arquivos'],
     ['env', 'Ambiente'],
@@ -748,6 +749,29 @@ const FIELD_LABELS = {
         minMessages: ['Mínimo de mensagens', 'Só há DM para um ano com pelo menos estas mensagens…'],
         minCallHours: ['Mínimo de horas em call', '…ou estas horas em call'],
     },
+    eightBall: {
+        enabled: ['Ligado'],
+        complicatedChance: ['"Complicado" (%)', 'Percentagem de respostas "Complicado". O resto divide-se entre Sim e Não'],
+    },
+    bet: {
+        enabled: ['Ligado'],
+        amount: ['XP apostado', 'Quanto XP aposta cada um. 0 = o valor de um !daily (100 XP)'],
+        acceptSeconds: ['Tempo para aceitar (segundos)', 'Para aceitar o desafio e para carregar em "Dobrar"'],
+        maxDoubles: ['Máximo de vezes a dobrar', 'Seguidas, na mesma aposta. 0 = não se pode dobrar'],
+        cooldownMinutes: ['Espera entre desafios (minutos)', 'Por membro que desafia'],
+    },
+    whoSaid: {
+        enabled: ['Ligado'],
+        minLength: ['Tamanho mínimo (caracteres)', 'Só mensagens com pelo menos isto, para não aparecerem frases curtas'],
+        reward: ['Prémio (XP)', 'Para o primeiro que acertar. 0 = sem XP'],
+        seconds: ['Tempo para adivinhar (segundos)'],
+        minAgeDays: ['Mensagens com mais de (dias)', 'Só aparecem mensagens mais antigas do que isto'],
+        cooldownMinutes: ['Espera entre jogos (minutos)', 'Por canal'],
+    },
+    wyr: {
+        enabled: ['Ligado'],
+        seconds: ['Tempo para votar (segundos)'],
+    },
     backup: {
         intervalHours: ['Intervalo (horas)', '24 = diário, 168 = semanal'],
         keep: ['Backups guardados', 'Os mais antigos são apagados'],
@@ -885,7 +909,10 @@ function editObject(section, draft, onChange, ctx) {
         }
         let control
         if (typeof value === 'boolean') return field(label, hint, toggleInput(value, set), { inline: true })
-        if (typeof value === 'number') control = numberInput(value, set, { min: section.key === 'recap' ? 0 : 1, step: key === 'keep' || section.key === 'recap' ? 1 : 'any' })
+        if (typeof value === 'number') {
+            const whole = key === 'keep' || section.key === 'recap' || GAME_SECTIONS.includes(section.key)
+            control = numberInput(value, set, { min: section.key === 'recap' || GAME_SECTIONS.includes(section.key) ? 0 : 1, step: whole ? 1 : 'any' })
+        }
         else if (Array.isArray(value) && idType) control = editIdList(section, value, idType, set, ctx)
         else if (idType && (value === null || SNOWFLAKE.test(value))) control = idPicker(value, idType, set, ctx.lookup, { nullable: value === null })
         else if (typeof value === 'string') control = textInput(value, set)
@@ -998,6 +1025,46 @@ function editXpChannels(section, draft, onChange, ctx) {
     }
 }
 
+const GAME_SECTIONS = ['eightBall', 'bet', 'whoSaid', 'wyr']
+
+/** wyr: the plain settings, and the questions as a list with two boxes each, add and remove. */
+function editWyr(section, draft, onChange, ctx) {
+    const { questions = [], ...plain } = draft
+    const rows = questions.map((q) => ({ ...q }))
+    const emit = () => onChange({ ...plain, questions: rows })
+    const top = editObject(section, plain, (v) => (Object.assign(plain, v), emit()), ctx)
+    const body = h('tbody')
+    function render() {
+        body.replaceChildren(...rows.map((q, i) => h('tr', { style: 'cursor:default' },
+            h('td', { class: 'muted' }, String(i + 1)),
+            h('td', {}, textInput(q.a, (v) => ((q.a = v), emit()), { maxlength: 80, placeholder: 'Opção A', style: 'width:100%' })),
+            h('td', {}, textInput(q.b, (v) => ((q.b = v), emit()), { maxlength: 80, placeholder: 'Opção B', style: 'width:100%' })),
+            h('td', {}, h('button', { class: 'danger', title: 'Remover', onclick: () => (rows.splice(i, 1), render(), emit()) }, '✕')),
+        )))
+    }
+    render()
+    return {
+        el: h('div', {},
+            top.el,
+            h('h3', { style: 'margin:14px 0 6px' }, `Perguntas`),
+            h('div', { class: 'table-wrap' },
+                h('table', { class: 'form-table' }, h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, '🅰️ Preferias…'), h('th', {}, '🅱️ …ou'), h('th', {}, ''))), body),
+            ),
+            h('div', { class: 'row', style: 'margin-top:8px' },
+                h('button', { onclick: () => (rows.push({ a: '', b: '' }), render(), emit()) }, '+ Adicionar pergunta'),
+                h('span', { class: 'muted small' }, 'Cada pergunta tem duas opções, até 80 caracteres cada.'),
+            ),
+        ),
+        value() {
+            const list = rows.map((q) => ({ a: (q.a ?? '').trim(), b: (q.b ?? '').trim() }))
+            const bad = list.findIndex((q) => !q.a || !q.b)
+            if (bad >= 0) throw new Error(`Pergunta ${bad + 1}: preenche as duas opções`)
+            if (!list.length) throw new Error('Precisa de pelo menos uma pergunta')
+            return { ...plain, questions: list }
+        },
+    }
+}
+
 function editJson(section, draft, onChange) {
     const text = JSON.stringify(draft, null, 2)
     const textarea = h('textarea', { class: 'code', spellcheck: 'false', rows: Math.min(Math.max(text.split('\n').length, 2), 24) }, text)
@@ -1019,6 +1086,7 @@ function editorFor(section, draft, onChange, ctx) {
     if (section.key === 'xpChannels') return editXpChannels(section, draft, onChange, ctx)
     if (section.key === 'logging') return editLogging(section, draft, onChange, ctx)
     if (section.key === 'presence') return editPresence(section, draft, onChange, ctx)
+    if (section.key === 'wyr') return editWyr(section, draft, onChange, ctx)
     if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
     if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
     return editJson(section, draft, onChange, ctx)

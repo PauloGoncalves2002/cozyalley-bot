@@ -158,6 +158,7 @@ do Discord.
 | Looking for group automático | ⬜ | `!lookingfor cs` → o bot menciona quem está online e à procura desse jogo |
 | User stats com gráficos (Canvas) | ⬜ | Demografia do servidor, atividade de um utilizador, atividade do servidor |
 | Limite da chamada com emojis (reações em vez de comando) | ⬜ | Hoje faria mais sentido com botões |
+| Comandos divertidos | ✅ | `!8ball`, `!aposta` (entre membros, com dobrar), `!quemdisse` e `!wyr` (dez. 2026). Configuráveis no painel (Jogos) |
 | RPG de texto (personagem, dano/vida/destreza, caçar por moedas, loja, duelos) | ⬜ | Estava em "ideias não confirmadas" |
 | Tag especial de Donator/Supporter | ✅ | Marcado como feito no Trello (cargo no Discord) |
 | Thumbnails para os eventos ("essencial") | ❔ | Não é do bot |

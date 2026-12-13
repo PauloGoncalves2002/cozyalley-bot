@@ -143,6 +143,64 @@ module.exports = {
         minCallHours: 2, // ...or this many hours in calls
     },
 
+    // Fun commands (commands/fun). All editable in the web panel (Configurações → Jogos), without
+    // a restart. Each can be switched off with `enabled`.
+    eightBall: {
+        enabled: true,
+        complicatedChance: 5, // % of answers that are "Complicado" instead of Sim/Não
+    },
+    bet: {
+        enabled: true,
+        amount: 0, // XP each member bets. 0 = the value of a !daily (100)
+        acceptSeconds: 60, // time to accept the challenge (and to press "Dobrar")
+        maxDoubles: 3, // how many times in a row the two can double the bet
+        cooldownMinutes: 5, // between challenges of the same member
+    },
+    whoSaid: {
+        enabled: true,
+        minLength: 80, // only messages with at least this many characters (no short ones)
+        reward: 50, // XP for the first right guess
+        seconds: 30, // time to guess
+        minAgeDays: 7, // only messages older than this
+        cooldownMinutes: 2, // between games in the same channel
+    },
+    wyr: {
+        enabled: true,
+        seconds: 60, // time to vote
+        questions: [
+            { a: 'Nunca mais jogar', b: 'Nunca mais entrar numa chamada' },
+            { a: 'Ter sempre lag', b: 'Ter sempre o micro com eco' },
+            { a: 'Só poder falar por mensagens', b: 'Só poder falar por voz' },
+            { a: 'Ver só anime para sempre', b: 'Ver só séries para sempre' },
+            { a: 'Ser o melhor jogador do servidor', b: 'Ser o membro mais simpático do servidor' },
+            { a: 'Viver sem internet um mês', b: 'Viver sem telemóvel um mês' },
+            { a: 'Jogar só jogos single-player', b: 'Jogar só jogos multiplayer' },
+            { a: 'Ter um gato que fala', b: 'Ter um cão que voa' },
+            { a: 'Comer pizza todos os dias', b: 'Nunca mais comer pizza' },
+            { a: 'Saber todas as línguas', b: 'Saber tocar todos os instrumentos' },
+            { a: 'Viajar para o passado', b: 'Viajar para o futuro' },
+            { a: 'Ser invisível', b: 'Conseguir voar' },
+            { a: 'Ter sempre frio', b: 'Ter sempre calor' },
+            { a: 'Acordar às 5h todos os dias', b: 'Só dormir depois das 4h' },
+            { a: 'Jogar com o rato ao contrário', b: 'Jogar com o teclado ao contrário' },
+            { a: 'Ter 1 000 000 € agora', b: 'Ter 5 000 € por mês para sempre' },
+            { a: 'Só ouvir uma música para sempre', b: 'Nunca mais ouvir música' },
+            { a: 'Ser o personagem principal de um anime', b: 'Ser o vilão de um jogo' },
+            { a: 'Viver numa cidade grande', b: 'Viver no campo' },
+            { a: 'Perder sempre no último segundo', b: 'Nunca chegar à final' },
+            { a: 'Ter um PC topo de gama', b: 'Ter todas as consolas' },
+            { a: 'Saber quando vais morrer', b: 'Saber como vais morrer' },
+            { a: 'Ser famoso', b: 'Ser rico sem ninguém saber' },
+            { a: 'Ler a mente das pessoas', b: 'Ver o futuro' },
+            { a: 'Ter sempre o volume no máximo', b: 'Ter sempre o volume no mínimo' },
+            { a: 'Viver no mundo de Minecraft', b: 'Viver no mundo de Pokémon' },
+            { a: 'Não ter Discord', b: 'Não ter YouTube' },
+            { a: 'Ir à praia', b: 'Ir à neve' },
+            { a: 'Falar com animais', b: 'Falar com máquinas' },
+            { a: 'Ganhar sempre ao pedra-papel-tesoura', b: 'Ganhar sempre ao cara ou coroa' },
+        ],
+    },
+
     // Channels the bot uses (log channels are set per kind of log in `logging`)
     channels: {
         goodNews: '782340549268209676',

@@ -832,6 +832,7 @@ const FIELD_LABELS = {
         seconds: ['Tempo para adivinhar (segundos)'],
         minAgeDays: ['Mensagens com mais de (dias)', 'Só aparecem mensagens mais antigas do que isto'],
         cooldownSeconds: ['Espera (segundos)', 'Para todo o servidor, depois de cada jogo'],
+        hideRemoved: ['Esconder mensagens removidas', 'Não mostra "One message removed from a suspended account" nem mensagens de contas apagadas'],
         authorCanPlay: ['O autor também pode adivinhar', 'Desligado: quem escreveu a mensagem não pode responder'],
     },
     wyr: {

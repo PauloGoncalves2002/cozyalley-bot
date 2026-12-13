@@ -78,6 +78,10 @@ test('quemdisse: only long plain messages from members still here', () => {
     assert.ok(!quemdisse.usable(msg(`${config.prefix}play ${long}`), { minLength: 80, members }))
     assert.ok(!quemdisse.usable(msg(long, { author: { id: '2', bot: false } }), { minLength: 80, members }))
     assert.ok(!quemdisse.usable(msg(long, { author: { id: '1', bot: true } }), { minLength: 80, members }))
+    const removed = 'One message removed from a suspended account. ' + long
+    assert.ok(!quemdisse.usable(msg(removed), { minLength: 80, members, hideRemoved: true }))
+    assert.ok(quemdisse.usable(msg(removed), { minLength: 80, members, hideRemoved: false }))
+    assert.ok(!quemdisse.usable(msg(long, { author: { id: '1', bot: false, username: 'deleted_user_abc123' } }), { minLength: 80, members, hideRemoved: true }))
 })
 
 test('wyr: bars and no question twice in a row', () => {

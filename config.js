@@ -193,6 +193,7 @@ module.exports = {
         minAgeDays: 7, // only messages older than this
         cooldownSeconds: 120,
         authorCanPlay: false, // whether the one who wrote the message can guess too
+        hideRemoved: true, // leave out "message removed from a suspended account" and deleted accounts
     },
     wyr: {
         enabled: true,

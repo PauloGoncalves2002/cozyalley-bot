@@ -16,8 +16,13 @@ const LINK = /https?:\/\//i
 const ONLY_MENTIONS_OR_EMOJI = /^(?:\s|<a?:\w+:\d+>|<[@#][!&]?\d+>)*$/
 
 /** Whether a message is a good one to guess: a member's, long enough, plain text. */
-function usable(msg, { minLength, members }) {
+// What Discord shows instead of the messages of suspended or deleted accounts
+const REMOVED = /message[s]? (?:was |were )?removed from a (?:suspended|deleted) account|mensage(?:m|ns) (?:removida|apagada)s? de uma conta (?:suspensa|eliminada|apagada)/i
+const isRemoved = (msg) => REMOVED.test(msg.content ?? '') || /^deleted_user_/i.test(msg.author?.username ?? '') || msg.author?.username === 'Deleted User'
+
+function usable(msg, { minLength, members, hideRemoved = config.whoSaid.hideRemoved }) {
     if (msg.author.bot || msg.system || !msg.content) return false
+    if (hideRemoved && isRemoved(msg)) return false
     const text = msg.content.trim()
     if (text.length < minLength || text.startsWith(config.prefix)) return false
     if (LINK.test(text) || ONLY_MENTIONS_OR_EMOJI.test(text)) return false

@@ -57,7 +57,7 @@ command: `/rank`, `/play`, `/award`…
 |---|---|
 | `!8ball <pergunta>` | A bola mágica responde **Sim** ou **Não** e, raramente, **Complicado** (5 % por defeito). A mesma pergunta da mesma pessoa tem sempre a mesma resposta, por isso não dá para repetir até sair a que se quer (`!bola`, `!poligrafo`) |
 | `!aposta [@convidados]` | Abre uma aposta para vários jogadores (até 10). Quem quiser carrega em **Entrar** (30 s, ou quem abriu carrega em **Começar já**). Cada um aposta o valor de um `!daily` (configurável) e um sorteio com suspense escolhe **um vencedor que leva o pote todo**. Depois, quem quiser carrega em **Dobrar** e, com 2 ou mais, joga outra vez pelo dobro (até 3 vezes). Todos precisam de ter o XP apostado (`!bet`, `!sorteio`) |
-| `!quemdisse` | O bot mostra uma mensagem antiga dos chats com XP (só médias e longas, 80+ caracteres) e quatro nomes. O primeiro a acertar quem a escreveu ganha 50 XP. Um palpite por pessoa; o autor não joga, a não ser que se ligue "O autor também pode adivinhar" no painel (`!quemfoi`) |
+| `!quemdisse` | O bot mostra uma mensagem antiga dos chats com XP (só médias e longas, 80+ caracteres) e quatro nomes. O primeiro a acertar quem a escreveu ganha 50 XP. Mensagens removidas de contas suspensas ou apagadas não aparecem (opção no painel). Um palpite por pessoa; o autor não joga, a não ser que se ligue "O autor também pode adivinhar" no painel (`!quemfoi`) |
 | `!wyr` | "Preferias…?": uma pergunta com duas opções e votação por botões durante 60 segundos. As perguntas editam-se no painel (`!preferias`) |
 
 O XP ganho ou perdido nos jogos fica no registo de XP como eventos `game` (ver *Como o XP é

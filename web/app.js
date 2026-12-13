@@ -1242,13 +1242,13 @@ function plexAccounts() {
                 )),
             )
         })
-        box.replaceChildren(
+        box.replaceChildren(...[
             h('h3', {}, 'Contas Plex e membros do Discord'),
             h('p', { class: 'muted small' }, 'Cada pessoa pode ligar a sua conta no recap ("Ligar o meu Plex"). Aqui os mods ligam as que faltam: as sugestões vêm de nomes parecidos.'),
             d.error && h('p', { class: 'error-text small' }, d.error),
             !d.configured && h('p', { class: 'muted small' }, 'Põe o endereço e a chave do Tautulli e guarda para veres as contas.'),
             rows.length > 0 && h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Conta Plex'), h('th', {}, 'Membro do Discord'), h('th', {}, ''), h('th', {}, ''))), h('tbody', {}, rows))),
-        )
+        ].filter(Boolean)) // replaceChildren would write "false" for the parts left out
     }
     load()
     return box
@@ -2927,7 +2927,7 @@ async function plexServerPage([yearArg]) {
     const card = (title, ...content) => h('section', { class: 'card' }, h('h2', {}, title), ...content)
     const titles = (list, unit) => posterList(list.map((t) => ({ key: t.key, title: t.title, sub: [t.year, `${t.viewers} ${t.viewers === 1 ? 'pessoa' : 'pessoas'}`].filter(Boolean).join(' · '), value: unit(t) })))
     container.replaceChildren(header,
-        d.partial && h('p', { class: 'small warn-text' }, 'O ano ainda não acabou: os números vão mudando.'),
+        d.partial ? h('p', { class: 'small warn-text' }, 'O ano ainda não acabou: os números vão mudando.') : '',
         h('div', { class: 'stats' },
             stat('Horas vistas', `${fmtNumber(hoursOf(d.ms))} h`, `${fmtNumber(Math.round(d.ms / 86_400_000))} dias seguidos`),
             stat('Reproduções', fmtNumber(d.plays)),

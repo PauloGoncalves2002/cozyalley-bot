@@ -245,3 +245,22 @@ test("the panel never gets Tautulli's key back, and saving the mask keeps it", a
     assert.equal(plex.running.apiKey, '••••••••')
     assert.ok(!JSON.stringify(data).includes('real-key'))
 })
+
+test('Tautulli under an HTTP Root: the path is found from where its home page redirects', async () => {
+    const cfg = { url: 'http://192.168.1.64:8181', apiKey: 'k' }
+    const calls = []
+    const fetchImpl = async (url, opts = {}) => {
+        url = String(url)
+        calls.push(url)
+        if (url === 'http://192.168.1.64:8181/' && opts.redirect === 'manual') return { status: 303, headers: new Headers({ location: 'http://192.168.1.64:8181/tautulli.cozyalley.net/auth/login?redirect_uri=/' }) }
+        if (url.startsWith('http://192.168.1.64:8181/tautulli.cozyalley.net/api/v2?')) return { ok: true, status: 200, json: async () => ({ response: { result: 'success', data: [{ user_id: 5, username: 'ana' }] } }) }
+        return { ok: false, status: 404, json: async () => Promise.reject(new SyntaxError('html')) }
+    }
+    const list = await tautulli.users({ cfg, fetchImpl })
+    assert.deepEqual(list.map((u) => u.id), ['5'])
+    assert.equal(calls.length, 3)
+    await tautulli.users({ cfg, fetchImpl }) // the path is kept
+    assert.equal(calls.length, 4)
+    const nowhere = async (url, opts = {}) => (opts.redirect === 'manual' ? { status: 200, headers: new Headers() } : { ok: false, status: 404, json: async () => Promise.reject(new SyntaxError('html')) })
+    await assert.rejects(tautulli.users({ cfg: { url: 'http://other:8181', apiKey: 'k' }, fetchImpl: nowhere }), (err) => /HTTP Root/.test(err.message) && err.status === 424)
+})

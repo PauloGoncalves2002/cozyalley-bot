@@ -767,6 +767,7 @@ const FIELD_LABELS = {
         seconds: ['Tempo para adivinhar (segundos)'],
         minAgeDays: ['Mensagens com mais de (dias)', 'Só aparecem mensagens mais antigas do que isto'],
         cooldownMinutes: ['Espera entre jogos (minutos)', 'Por canal'],
+        authorCanPlay: ['O autor também pode adivinhar', 'Desligado: quem escreveu a mensagem não pode responder'],
     },
     wyr: {
         enabled: ['Ligado'],

@@ -163,6 +163,7 @@ module.exports = {
         seconds: 30, // time to guess
         minAgeDays: 7, // only messages older than this
         cooldownMinutes: 2, // between games in the same channel
+        authorCanPlay: false, // whether the one who wrote the message can guess too
     },
     wyr: {
         enabled: true,

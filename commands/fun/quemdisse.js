@@ -1,7 +1,7 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType, EmbedBuilder, MessageFlags, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
 const config = require('../../config')
 const { numberWithSpaces: n, logError } = require('../../lib/utils')
-const { cooldowns, waitText, pick, recordGameXp } = require('../../lib/games')
+const { servers, pick, recordGameXp } = require('../../lib/games')
 const { fetchAllMembers } = require('../../lib/members')
 
 // "Quem disse?": the bot shows an old message from one of the chats with XP (config.xpChannels),
@@ -11,15 +11,18 @@ const { fetchAllMembers } = require('../../lib/members')
 const DAY = 86_400_000
 const ATTEMPTS = 8
 const OPTIONS = 4
-const cooldown = cooldowns() // per channel
-const running = new Set() // channels with a game going
 
 const LINK = /https?:\/\//i
 const ONLY_MENTIONS_OR_EMOJI = /^(?:\s|<a?:\w+:\d+>|<[@#][!&]?\d+>)*$/
 
 /** Whether a message is a good one to guess: a member's, long enough, plain text. */
-function usable(msg, { minLength, members }) {
+// What Discord shows instead of the messages of suspended or deleted accounts
+const REMOVED = /message[s]? (?:was |were )?removed from a (?:suspended|deleted) account|mensage(?:m|ns) (?:removida|apagada)s? de uma conta (?:suspensa|eliminada|apagada)/i
+const isRemoved = (msg) => REMOVED.test(msg.content ?? '') || /^deleted_user_/i.test(msg.author?.username ?? '') || msg.author?.username === 'Deleted User'
+
+function usable(msg, { minLength, members, hideRemoved = config.whoSaid.hideRemoved }) {
     if (msg.author.bot || msg.system || !msg.content) return false
+    if (hideRemoved && isRemoved(msg)) return false
     const text = msg.content.trim()
     if (text.length < minLength || text.startsWith(config.prefix)) return false
     if (LINK.test(text) || ONLY_MENTIONS_OR_EMOJI.test(text)) return false
@@ -80,17 +83,17 @@ module.exports = {
     run: async ({ message }) => {
         const cfg = config.whoSaid
         if (!cfg.enabled) return message.reply('O `quemdisse` está desligado de momento.')
-        const { guild, channel } = message
-        if (running.has(channel.id)) return message.reply('Já há um jogo a decorrer neste canal!')
-        const left = cooldown.left(channel.id)
-        if (left) return message.reply(`Próximo jogo neste canal daqui a ${waitText(left)}.`)
+        const { guild } = message
+        const blocked = servers.blocked(guild.id, 'quemdisse')
+        if (blocked) return message.reply(blocked)
 
-        running.add(channel.id)
+        servers.start(guild.id, 'quemdisse')
+        let played = false
         try {
             await fetchAllMembers(guild).catch(() => null) // so every author still here can be a button
             const found = await findMessage(guild, cfg)
             if (!found) return message.reply('Não encontrei nenhuma mensagem boa para adivinhar. Tenta outra vez daqui a pouco.')
-            cooldown.start(channel.id, cfg.cooldownMinutes * 60_000)
+            played = true
             const { msg, batch } = found
             const options = optionsFor(msg, batch, guild)
             const date = `<t:${Math.floor(msg.createdTimestamp / 1000)}:D>`
@@ -137,7 +140,7 @@ module.exports = {
             const result = EmbedBuilder.from(question).setDescription(lines.join('\n')).setColor(winner ? 0x57f287 : 0x99aab5)
             await game.edit({ embeds: [result], components: [row(true, true)], allowedMentions: { parse: [] } }).catch(logError('!quemdisse: showing the answer', { ignoreGone: true }))
         } finally {
-            running.delete(channel.id)
+            servers.end(guild.id, 'quemdisse', played ? cfg.cooldownSeconds : 0) // no cooldown when no message was found
         }
     },
     // for tests

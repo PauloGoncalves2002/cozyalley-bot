@@ -1,7 +1,7 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, EmbedBuilder, MessageFlags } = require('discord.js')
 const config = require('../../config')
 const { logError } = require('../../lib/utils')
-const { pick } = require('../../lib/games')
+const { pick, servers } = require('../../lib/games')
 
 // "Preferias…?" (Would You Rather): a question from wyr.questions (editable in the web panel) and
 // two buttons. Each member has one vote and can change it until the time (wyr.seconds) ends.
@@ -49,11 +49,21 @@ module.exports = {
         const cfg = config.wyr
         if (!cfg.enabled) return message.reply('O `wyr` está desligado de momento.')
         if (!cfg.questions?.length) return message.reply('Não há perguntas. Os mods podem acrescentá-las no painel web.')
+        const guildId = message.guild.id
+        const blocked = servers.blocked(guildId, 'wyr')
+        if (blocked) return message.reply(blocked)
+        servers.start(guildId, 'wyr')
         const q = nextQuestion(cfg.questions)
         const ms = cfg.seconds * 1000
         const endsAt = Date.now() + ms
         const votes = new Map() // user id -> 'a' | 'b'
-        const poll = await message.reply({ embeds: [embed(q, votes, { endsAt })], components: [buttons()] })
+        let poll
+        try {
+            poll = await message.reply({ embeds: [embed(q, votes, { endsAt })], components: [buttons()] })
+        } catch (err) {
+            servers.end(guildId, 'wyr', 0)
+            throw err
+        }
 
         const collector = poll.createMessageComponentCollector({ componentType: ComponentType.Button, time: ms })
         collector.on('collect', async (i) => {
@@ -65,6 +75,7 @@ module.exports = {
             await i.update({ embeds: [embed(q, votes, { endsAt })] }).catch(logError('!wyr: update'))
         })
         collector.on('end', () => {
+            servers.end(guildId, 'wyr', cfg.cooldownSeconds)
             poll.edit({ embeds: [embed(q, votes, { ended: true })], components: [buttons(true)] }).catch(logError('!wyr: showing the result', { ignoreGone: true }))
         })
     },

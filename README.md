@@ -43,7 +43,7 @@ command: `/rank`, `/play`, `/award`…
 | `!ping` | Mede o atraso do bot |
 | `!version` | Mostra a versão do bot (muda a cada commit) e se está atualizado com o último commit do GitHub (`!v`, `!versao`) |
 | `!about [user]` | Mostra informação de um utilizador (`!sobre`) |
-| `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters) |
+| `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters). O XP, os multiplicadores e quando reinicia (24 h desde o último, ou um por dia de calendário num fuso e hora à escolha) configuram-se no painel, em Configurações → Jogos |
 | `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
 | `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Ao vivo; só contas principais. |
 | `!recap [ano] [@membro] [dm on\|off]` | O teu recap do ano em resumo, com o link para o recap completo no painel (`/recap`, `!wrapped`). Só os mods veem o de outros membros. `dm off`/`dm on` desliga/liga a DM de 1 de janeiro. |
@@ -51,13 +51,13 @@ command: `/rank`, `/play`, `/award`…
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
 
-**Jogos** (cada um liga-se, desliga-se e configura-se no painel web, em Configurações → Jogos)
+**Jogos** (cada um liga-se, desliga-se e configura-se no painel web, em Configurações → Jogos). Cada jogo tem uma espera **para todo o servidor**: só há um jogo de cada tipo de cada vez e, quando acaba, ninguém começa outro igual até passar a espera (8ball 10 s, aposta e quemdisse 2 min, wyr 1 min, por defeito)
 
 | Comando | Descrição |
 |---|---|
 | `!8ball <pergunta>` | A bola mágica responde **Sim** ou **Não** e, raramente, **Complicado** (5 % por defeito). A mesma pergunta da mesma pessoa tem sempre a mesma resposta, por isso não dá para repetir até sair a que se quer (`!bola`, `!poligrafo`) |
-| `!aposta @pessoa` | Desafia alguém para uma moeda ao ar. Cada um aposta o valor de um `!daily` (100 XP, configurável) e quem ganhar leva o XP do outro. No fim, se os dois carregarem em **Dobrar**, jogam outra vez pelo dobro (até 3 vezes). Os dois precisam de ter o XP apostado (`!bet`, `!desafio`) |
-| `!quemdisse` | O bot mostra uma mensagem antiga dos chats com XP (só médias e longas, 80+ caracteres) e quatro nomes. O primeiro a acertar quem a escreveu ganha 50 XP. Um palpite por pessoa; o autor não joga, a não ser que se ligue "O autor também pode adivinhar" no painel (`!quemfoi`) |
+| `!aposta [@convidados]` | Abre uma aposta para vários jogadores (até 10). Quem quiser carrega em **Entrar** (30 s, ou quem abriu carrega em **Começar já**). Cada um aposta o valor de um `!daily` (configurável) e um sorteio com suspense escolhe **um vencedor que leva o pote todo**. Depois, quem quiser carrega em **Dobrar** e, com 2 ou mais, joga outra vez pelo dobro (até 3 vezes). Todos precisam de ter o XP apostado (`!bet`, `!sorteio`) |
+| `!quemdisse` | O bot mostra uma mensagem antiga dos chats com XP (só médias e longas, 80+ caracteres) e quatro nomes. O primeiro a acertar quem a escreveu ganha 50 XP. Mensagens removidas de contas suspensas ou apagadas não aparecem (opção no painel). Um palpite por pessoa; o autor não joga, a não ser que se ligue "O autor também pode adivinhar" no painel (`!quemfoi`) |
 | `!wyr` | "Preferias…?": uma pergunta com duas opções e votação por botões durante 60 segundos. As perguntas editam-se no painel (`!preferias`) |
 
 O XP ganho ou perdido nos jogos fica no registo de XP como eventos `game` (ver *Como o XP é

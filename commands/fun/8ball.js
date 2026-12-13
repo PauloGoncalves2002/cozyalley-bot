@@ -1,5 +1,5 @@
 const config = require('../../config')
-const { stableRandom } = require('../../lib/games')
+const { stableRandom, servers } = require('../../lib/games')
 
 // The magic ball: Sim or Não, rarely Complicado. The answer depends only on who asks and the
 // question (written any way: case, accents and punctuation don't matter), so asking again gives
@@ -33,6 +33,9 @@ module.exports = {
         if (!config.eightBall.enabled) return message.reply('O `8ball` está desligado de momento.')
         const question = text.trim()
         if (!normalize(question)) return message.reply(`Faz uma pergunta, por exemplo: \`${config.prefix}8ball vou ganhar hoje?\``)
+        const blocked = servers.blocked(message.guild.id, '8ball', { exclusive: false })
+        if (blocked) return message.reply(blocked)
+        servers.end(message.guild.id, '8ball', config.eightBall.cooldownSeconds) // the server-wide cooldown starts now
         const result = answer(message.author.id, question)
         return message.reply({ content: `🎱 ${EMOJI[result]} **${result}.**`, allowedMentions: { repliedUser: false } })
     },

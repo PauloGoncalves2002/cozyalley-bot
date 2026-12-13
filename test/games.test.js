@@ -166,3 +166,9 @@ test('games: one at a time in the server, then the cooldown', () => {
     servers.end('g', 'y', 0)
     assert.equal(servers.blocked('g', 'y'), null)
 })
+
+test('8ball shows the question as it was written', () => {
+    assert.equal(eightBall.original({ content: '!8ball  Vou ganhar\nhoje?' }, 'Vou ganhar hoje?'), 'Vou ganhar\nhoje?')
+    assert.equal(eightBall.original({ isInteraction: true, content: '/8ball x' }, 'Vou ganhar?'), 'Vou ganhar?')
+    assert.equal(eightBall.quote('a\nb'), '> a\n> b')
+})

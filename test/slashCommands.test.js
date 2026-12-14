@@ -72,6 +72,14 @@ test('the first answer goes to the interaction, later ones to the channel', asyn
     assert.equal(message.state.answered, true)
 })
 
+test("the interaction's reply is edited through the interaction", async () => {
+    const { interaction, sent } = fakeInteraction({ text: 'hello' })
+    const message = messageFromInteraction(interaction, commands.get('rank'), [])
+    const reply = await message.reply('first')
+    await reply.edit({ content: 'edited' })
+    assert.deepEqual(sent, [['reply', { content: 'first' }], ['reply', { content: 'edited' }]])
+})
+
 test('private (ephemeral) commands still post channel messages publicly', async () => {
     const { interaction, sent } = fakeInteraction({ text: 'hello' })
     const message = messageFromInteraction(interaction, commands.get('say'), ['hello'])

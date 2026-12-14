@@ -3,7 +3,7 @@ const User = require('../../models/user-schema')
 const UserXp = require('../../models/userXp-schema')
 const xpStore = require('../../lib/xpStore')
 const { channelXp } = require('../../lib/xpRules')
-const { isSupporter } = require('../../lib/xp')
+const { isSupporter, rankStreakOf } = require('../../lib/xp')
 const log = require('../../lib/logRoutes')
 
 // Every message is saved as an XP event; what it is worth comes from lib/xpRules.js.
@@ -12,7 +12,7 @@ module.exports = (client) => {
     client.on(Events.MessageCreate, async (message) => {
         if (message.author.bot || !message.guild) return
         try {
-            const userDb = await User.findOne({ discordId: message.author.id }, { firstJoin: 1, birthday: 1 }).lean()
+            const userDb = await User.findOne({ discordId: message.author.id }, { firstJoin: 1, birthday: 1, rank: 1, rankChangedAt: 1, rankStreakSince: 1 }).lean()
             if (!userDb) return // hasn't started the welcome survey
 
             await xpStore.whenReady() // the switch to the event log reads the last message times
@@ -25,7 +25,7 @@ module.exports = (client) => {
                 { upsert: true, projection: { [`${key}Last`]: 1 } },
             ).lean()
 
-            const event = { u: message.author.id, t: 'msg', at, ch: message.channel.id, cat: message.channel.parentId ?? null }
+            const event = { u: message.author.id, t: 'msg', at, ch: message.channel.id, cat: message.channel.parentId ?? null, ...rankStreakOf(userDb, at) }
             if (isSupporter(message.member)) event.sup = true
             const xp = await xpStore.record(event, { firstJoin: userDb.firstJoin, birthday: userDb.birthday, last: before?.[`${key}Last`] })
             log('xpGain', `XP: ${message.author.tag} +${xp.toFixed(1)} chat XP (${key})`)

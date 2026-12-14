@@ -1,9 +1,11 @@
 const { EmbedBuilder } = require('discord.js')
 const User = require('../../models/user-schema')
 const XpSnapshot = require('../../models/xpSnapshot-schema')
-const { rankRequirements } = require('../../config')
+const config = require('../../config')
+const { rankRequirements } = config
 const { getMember, numberWithSpaces, memberColor } = require('../../lib/utils')
-const { getXp } = require('../../lib/xp')
+const { getXp, rankStreakOf } = require('../../lib/xp')
+const { rankStreakBoost } = require('../../lib/xpRules')
 const { startOfDay, checkRequirements } = require('../../lib/ranks')
 const names = require('../../lib/names')
 
@@ -13,6 +15,18 @@ const list = (checks) =>
 // To keep a rank, the totals already reached almost never matter again: only show the recent XP
 // requirement and any total that is no longer met
 const keepChecks = (checks) => checks.filter((c) => c.recent || !c.ok)
+
+/** The rank streak line: days without dropping a rank and the XP multiplier they give. */
+function streakLine(userDb) {
+    const s = config.rankStreak
+    if (!s?.enabled) return null
+    const { rk, rs = 0 } = rankStreakOf(userDb)
+    const days = `${rs} day${rs === 1 ? '' : 's'} without dropping a rank`
+    if (rk < s.fromRank) return `🔥 ${days}. From ${rankRequirements[s.fromRank - 1]?.name ?? `rank ${s.fromRank}`} up, each day adds XP.`
+    const boost = rankStreakBoost(rk, rs)
+    const pct = (x) => `${Math.round((x - 1) * 1000) / 10}%`
+    return `🔥 ${days}: **+${pct(boost)} XP** in chats and calls${boost >= s.max ? ' (the most)' : ` (up to +${pct(s.max)})`}. Dropping a rank starts it again.`
+}
 
 module.exports = {
     description: "Shows a user's rank and what they need for the next one",
@@ -46,6 +60,8 @@ module.exports = {
             .setThumbnail(member.user.displayAvatarURL())
             .setFooter({ text: 'Ranks are updated once a day' })
 
+        const streak = streakLine(userDb)
+        if (streak) embed.addFields({ name: 'Rank streak', value: streak })
         if (rank > 1) embed.addFields({ name: `To keep ${rankRequirements[rank - 1].name}:`, value: list(keepChecks(checkRequirements(rank - 1, xp, history, today))) })
         if (rank < rankRequirements.length) {
             embed.addFields({ name: `Next rank: ${rankRequirements[rank].name}`, value: list(checkRequirements(rank, xp, history, today)) })

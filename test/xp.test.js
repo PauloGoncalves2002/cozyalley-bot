@@ -141,6 +141,50 @@ test('supporters (Plus or Nitro Booster): x2 XP, x5 !daily', () => {
     if (roles.plus) assert.equal(isSupporter({ premiumSince: null, roles: { cache: new Map([[roles.plus, {}]]) } }), true)
 })
 
+test('rank streak: +0.3% XP a day without dropping a rank, up to x1.3, from Silver up', () => {
+    const at = new Date('2026-12-10T12:00:00Z')
+    const old = new Date('2020-01-01')
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`)
+    assert.equal(rules.rankStreakBoost(3, 0), 1)
+    near(rules.rankStreakBoost(3, 10), 1.03)
+    near(rules.rankStreakBoost(7, 100), 1.3)
+    near(rules.rankStreakBoost(7, 400), 1.3) // the most
+    assert.equal(rules.rankStreakBoost(2, 50), 1) // Bronze: none
+    assert.equal(rules.rankStreakBoost(undefined, 50), 1) // events saved before the streak
+    near(rules.messageXp({ base: 10, at, last: null, firstJoin: old, rk: 3, rs: 10 }), 10.3)
+    near(rules.callXp({ ms: 60_000, people: 2, at, firstJoin: old, rk: 3, rs: 10 }), 5.15)
+    near(xpStore.worth({ u: 'a', t: 'msg', at, ch: MAIN_CHAT, cat: null, rk: 4, rs: 50 }, { firstJoin: old }).xp, 11.5)
+    // !daily and games don't get it
+    assert.equal(xpStore.worth({ u: 'a', t: 'daily', at, rk: 4, rs: 50 }).xp, 100)
+
+    const before = { ...config.rankStreak }
+    const version = rules.rulesVersion()
+    try {
+        config.rankStreak.enabled = false
+        assert.equal(rules.rankStreakBoost(4, 50), 1)
+        assert.notEqual(rules.rulesVersion(), version) // changing it recalculates the past
+    } finally {
+        Object.assign(config.rankStreak, before)
+    }
+})
+
+test('rank streak: saved with each event, and only a drop starts it again', () => {
+    const { rankStreakOf } = require('../lib/xp')
+    const { rankStreakSince } = require('../lib/ranks')
+    const at = new Date('2026-12-20T12:00:00Z')
+    const since = new Date('2026-12-10T10:00:00Z')
+    assert.deepEqual(rankStreakOf({ rank: 3, rankStreakSince: since }, at), { rk: 3, rs: 10 })
+    assert.deepEqual(rankStreakOf({ rank: 3, rankChangedAt: since }, at), { rk: 3, rs: 10 }) // ranked before the streak was saved
+    assert.deepEqual(rankStreakOf({ rank: 3, rankStreakSince: at }, at), { rk: 3 })
+    assert.deepEqual(rankStreakOf({ surveyProgress: 2 }, at), {})
+
+    const old = new Date('2026-11-01')
+    assert.equal(rankStreakSince({ rank: 4, rankStreakSince: old }, 5, at), old) // promotion: goes on
+    assert.equal(rankStreakSince({ rank: 4, rankStreakSince: old }, 3, at), at) // drop: starts again
+    assert.equal(rankStreakSince({ rank: 4, rankChangedAt: old }, 5, at), old)
+    assert.equal(rankStreakSince({}, 1, at), at) // first rank
+})
+
 test('message XP: channel base and anti-spam', () => {
     const at = new Date('2026-12-10T12:00:00Z')
     const old = new Date('2020-01-01')

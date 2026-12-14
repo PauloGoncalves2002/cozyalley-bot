@@ -158,6 +158,16 @@ module.exports = {
 
     // !daily (commands/misc/daily.js, lib/xpRules.js). Editable in the web panel (Configurações →
     // Jogos), without a restart. Changing the XP values recalculates every past !daily too.
+    // Rank streak: each day without dropping a rank adds XP in chats and calls, until a drop starts
+    // it again (a promotion keeps it). Editable in the web panel (Configurações → XP); changing it
+    // recalculates the past XP too.
+    rankStreak: {
+        enabled: true,
+        perDay: 0.003, // +0.3% XP per day
+        max: 1.3, // the multiplier stops at x1.3 (after 100 days)
+        fromRank: 3, // from Silver up: Copper and Bronze don't get it
+    },
+
     daily: {
         enabled: true,
         xp: 100, // XP per !daily

@@ -3,7 +3,7 @@ const User = require('../../models/user-schema')
 const UserXp = require('../../models/userXp-schema')
 const { channels } = require('../../config')
 const xpStore = require('../../lib/xpStore')
-const { isSupporter } = require('../../lib/xp')
+const { isSupporter, rankStreakOf } = require('../../lib/xp')
 const log = require('../../lib/logRoutes')
 
 // Call XP is settled whenever someone joins or leaves a call: everyone in it
@@ -46,7 +46,7 @@ function whoWasThere(channel, { leaver, joiner, changed } = {}) {
 
 async function settle(member, people, stillInCall, away, { channelId, others } = {}) {
     const memberId = member.id
-    const userDb = await User.findOne({ discordId: memberId }, { firstJoin: 1, birthday: 1 }).lean()
+    const userDb = await User.findOne({ discordId: memberId }, { firstJoin: 1, birthday: 1, rank: 1, rankChangedAt: 1, rankStreakSince: 1 }).lean()
     const now = new Date()
     // Restart their timer and read the old one in the same step, so a time is never counted twice
     const userXp = await UserXp.findOneAndUpdate(
@@ -59,7 +59,7 @@ async function settle(member, people, stillInCall, away, { channelId, others } =
     const ms = elapsed > 0 && elapsed < ONE_DAY ? elapsed : 0 // ignore stale timers (e.g. bot was offline)
     if (!userDb || !ms) return
 
-    const event = { u: memberId, t: 'call', at: now, ms, people }
+    const event = { u: memberId, t: 'call', at: now, ms, people, ...rankStreakOf(userDb, now) }
     if (away) event.away = true
     if (channelId) event.vc = channelId
     if (others?.length) event.w = others // who they were with, for the yearly recap

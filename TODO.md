@@ -44,3 +44,13 @@
 - [ ] Ver `docker logs cozyalley-bot` à procura de erros recorrentes.
 - [ ] Montar o volume `/data/backups` no container (ver UNRAID.md) e confirmar que o
       painel → Backups não mostra o aviso de "não está num volume".
+
+## Ideias rejeitadas ou ignoradas
+
+Ideias do dia que o dono recusou ou a que não respondeu. A revisão diária não volta a
+sugerir nada parecido.
+
+| Data | Ideia | Estado | Motivo |
+| --- | --- | --- | --- |
+| 2026-12 | `!lfg` – procurar parceiros para jogar | Rejeitada | O servidor é demasiado pequeno |
+| 2026-12-15 | `!lembrete` – lembretes pessoais por DM | Rejeitada | Redundante: os membros já têm muitas outras apps para isso |

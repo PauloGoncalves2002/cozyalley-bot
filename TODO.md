@@ -53,4 +53,4 @@ sugerir nada parecido.
 | Data | Ideia | Estado | Motivo |
 | --- | --- | --- | --- |
 | 2026-12 | `!lfg` – procurar parceiros para jogar | Rejeitada | O servidor é demasiado pequeno |
-| 2026-12-15 | `!lembrete` – lembretes pessoais por DM | Rejeitada | – |
+| 2026-12-15 | `!lembrete` – lembretes pessoais por DM | Rejeitada | Redundante: os membros já têm muitas outras apps para isso |

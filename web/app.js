@@ -593,7 +593,7 @@ const LOG_ROWS = [
         surveyKick: ['Expulsos sem inquérito', 'Não o acabaram a tempo'],
     }],
     ['DMs', {
-        dmSent: ['DMs enviadas pelo bot', 'Boas-vindas, aniversários, recap e !dm (uma linha por DM)'],
+        dmSent: ['DMs enviadas pelo bot', 'Boas-vindas, aniversários, recap, avisos de descida de rank e !dm (uma linha por DM)'],
         dmFailed: ['DMs que não chegaram', 'DMs fechadas ou desligadas'],
         dmReceived: ['DMs recebidas', 'O que os membros escrevem ao bot'],
     }],
@@ -788,6 +788,19 @@ const FIELD_LABELS = {
         everyone: ['@everyone'],
         mod: ['Moderadores'],
         ranks: ['Cargos dos ranks'],
+    },
+    rankStreak: {
+        enabled: ['Ligado'],
+        perDay: ['Bónus por dia', '0.003 = +0,3% de XP por cada dia sem descer de rank'],
+        max: ['Multiplicador máximo', '1.3 = no máximo +30% de XP'],
+        fromRank: ['A partir do rank', '3 = Silver. Abaixo disto não há streak'],
+    },
+    rankWarning: {
+        enabled: ['Ligado', 'Envia a DM de aviso na atualização diária dos ranks'],
+        fromRank: ['A partir do rank', '2 = Bronze. Abaixo disto não há aviso'],
+        daysAhead: ['Dias de antecedência', 'Avisa se vai descer nas próximas N atualizações diárias (1-7)'],
+        paceDays: ['Ritmo dos últimos (dias)', 'O ritmo é a média de XP por dia neste período (1-30)'],
+        cooldownDays: ['Intervalo entre avisos (dias)', 'No máximo um aviso a cada N dias por membro (1-90)'],
     },
     survey: {
         kickAfterDays: ['Expulsar ao fim de (dias)', 'Quem não acabar o inquérito neste tempo é expulso (pode voltar com um convite). 0 = nunca'],

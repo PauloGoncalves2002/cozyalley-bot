@@ -12,6 +12,7 @@ const userSchema = new mongoose.Schema({
     rank: Number,
     rankChangedAt: Date,
     rankStreakSince: Date, // since when they haven't dropped a rank (lib/rankUpdate.js), for the rank streak XP
+    rankWarnedAt: Date, // last "you will drop a rank" DM (lib/rankWarning.js)
     highestRank: Number, // highest rank ever reached, so a promotion back to it is announced as a return
     gender: String,
     local: String,

@@ -168,6 +168,17 @@ module.exports = {
         fromRank: 3, // from Silver up: Copper and Bronze don't get it
     },
 
+    // DM to a member who, at their current pace, will drop a rank in the next few days
+    // (lib/rankWarning.js, sent by the daily rank update). Editable in the web panel
+    // (Configurações → XP).
+    rankWarning: {
+        enabled: true,
+        fromRank: 2, // from Bronze up (Copper can't drop)
+        daysAhead: 1, // looks this many daily updates ahead
+        paceDays: 7, // their pace is the average XP a day over this many days
+        cooldownDays: 7, // at most one warning every this many days
+    },
+
     daily: {
         enabled: true,
         xp: 100, // XP per !daily

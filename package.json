@@ -19,7 +19,7 @@
     "@distube/yt-dlp": "^2.0.1",
     "discord.js": "^14.28.1",
     "distube": "^5.2.3",
-    "mongoose": "^9.13.5",
+    "mongoose": "^9.13.6",
     "opusscript": "^0.0.8"
   },
   "devDependencies": {

@@ -45,6 +45,15 @@
 - [ ] Montar o volume `/data/backups` no container (ver UNRAID.md) e confirmar que o
       painel → Backups não mostra o aviso de "não está num volume".
 
+## Ideias para outro dia
+
+Ideias do dia que o dono quer fazer mais tarde. A revisão diária não as volta a sugerir como
+novas, mas pode lembrá-las.
+
+| Data | Ideia | Origem |
+| --- | --- | --- |
+| 2026-12-17 | Benefícios por rank – lista (editável no painel) do que cada rank desbloqueia, no `!rank`, no anúncio de subida e num `!ranks` | Trello [Lista de Beneficios](https://trello.com/c/chqitvzc/19-lista-de-beneficios) |
+
 ## Ideias rejeitadas ou ignoradas
 
 Ideias do dia que o dono recusou ou a que não respondeu. A revisão diária não volta a

@@ -10,53 +10,43 @@ const { sendWelcomeDm, sendDm } = require('../lib/memberDms')
 const { fetchAllMembers } = require('../lib/members')
 const log = require('../lib/logRoutes')
 
-// New members get a private "welcome-survey" channel (its topic is their user ID)
-// and answer 5 questions. `surveyProgress` stores which question they are on.
+// New members get a private "welcome-survey" channel (its topic is their user ID), choose their
+// language and answer the questions. `surveyProgress` stores where they are: 0 the language,
+// 1-4 the questions (QUESTIONS, in that order), 5 done. Questions, texts, the channel name and the
+// rest are in config.survey, editable in the web panel; turned-off questions are skipped.
 
 const PERMS = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory]
 const code = (text) => `\`\`\`${text}\`\`\``
 const DAY = 86_400_000
 const HOUR = 3_600_000
 const SNOWFLAKE = /^\d{17,20}$/
+const QUESTIONS = ['gender', 'location', 'birthday', 'description'] // surveyProgress 1-4
+const DONE = 5
 
 const TEXT = {
     pt: {
         languageSet: 'Português definido como idioma principal!',
         skipped: 'Pergunta saltada ...',
-        skipHint: code('Escreve "S" para saltar a pergunta'),
-        questions: {
-            1: ['**Qual é o teu género? (2/5)**', code('Escreve "M" para masculino \nEscreve "F" para feminino')],
-            2: ['**De onde és? (3/5)**', code('Escreve <País, Cidade> ou <País>'), 'Ex: "Portugal, Lisboa"'],
-            3: ['**Quando nasceste? (4/5)**', code('Escreve <mm-dd-aaaa> ou <mm/dd/aaaa>'), 'Ex: "12-30-2000"'],
-            4: ['**Faz um breve resumo em que te descrevas, tenta mostrar o que tens de diferente dos outros (5/5)**'],
-        },
+        cantSkip: 'Esta pergunta é obrigatória, não se pode saltar.',
         genderSet: { f: 'Género definido como feminino!', m: 'Género definido como masculino!' },
         invalidOption: (c) => `"${c}" não se encontra nas opções disponíveis!`,
         localSet: (c) => `Localização definida como "${c}"!`,
         invalidDate: (c) => `"${c}" não é uma data válida!`,
         birthdaySet: (d) => `Data de nascimento definida como "${d}"!`,
         descriptionSet: 'Descrição definida!',
-        done: (gender) => [`**Pronto, está tudo! Bem vind${gender === 'f' ? 'a' : 'o'} ao CozyAlley!**`, code('Escreve qualquer coisa para acabar')],
         jokes: ['qualquer coisa', 'qualquer coisa para acabar', 'qualquer coisa pra acabar'],
         jokeReply: (c) => [' hahaha muito engraçado ', ' Mods, olhem-me este ', ` escreveu literalmente "${c}" `],
     },
     en: {
         languageSet: 'English has been set as your main language!',
         skipped: 'Question skipped...',
-        skipHint: code('Type "S" to skip the question'),
-        questions: {
-            1: ["**What's your gender? (2/5)**", code('Type "M" for male \nType "F" for female')],
-            2: ['**Where are you from? (3/5)**', code('Type <Country, City> or <Country>'), 'Ex: "England, London"'],
-            3: ["**What's your birthday? (4/5)**", code('Type <mm-dd-yyyy> or <mm/dd/yyyy>'), 'Ex: "12-30-2000"'],
-            4: ['**Write a small text talking about yourself, try to show what makes you different from the others (5/5)**'],
-        },
+        cantSkip: "This question is required, it can't be skipped.",
         genderSet: { f: 'Your gender has been set as female!', m: 'Your gender has been set as male!' },
         invalidOption: (c) => `"${c}" isn't available as an option!`,
         localSet: (c) => `Your location has been set as "${c}"!`,
         invalidDate: (c) => `"${c}" isn't a valid date!`,
         birthdaySet: (d) => `Your birthday has been set as "${d}"!`,
         descriptionSet: 'Your description has been set!',
-        done: () => ["**Alright, that's everything! Welcome to CozyAlley!**", code('Write anything to finish')],
         jokes: ['anything', 'anything to finish'],
         jokeReply: (c) => [' Lmao, so funny ', ' Mods, look at this dude', ` They literally wrote "${c}" `],
     },
@@ -66,22 +56,67 @@ async function sendAll(channel, lines) {
     for (const line of lines) await channel.send(line)
 }
 
+// --- The survey's questions and texts, from config.survey ------------------------------------
+
+const settings = () => config.survey ?? {}
+const questionOf = (step) => settings().questions?.[QUESTIONS[step - 1]]
+const isOn = (step) => questionOf(step)?.enabled !== false
+
+/** The survey steps (1-4) of the questions that are on, in order. */
+const enabledSteps = () => [1, 2, 3, 4].filter(isOn)
+
+/** The step after `step`: the next question that is on, or DONE. */
+function nextStep(step) {
+    return enabledSteps().find((s) => s > step) ?? DONE
+}
+
+/** The lines that ask the question of `step` in `lang`, numbered "(n/total)" (the language is 1). */
+function questionLines(step, lang) {
+    const steps = enabledSteps()
+    const q = questionOf(step)
+    const t = q?.[lang] ?? {}
+    const skipHint = settings().texts?.[lang]?.skipHint
+    return [
+        `**${t.title ?? ''} (${steps.indexOf(step) + 2}/${steps.length + 1})**`,
+        t.hint?.trim() && code(t.hint),
+        t.example?.trim(),
+        q?.skippable !== false && skipHint?.trim() && code(skipHint),
+    ].filter(Boolean)
+}
+
+/** The first message of the survey: the language choice in both languages. */
+function languageLines(member) {
+    const total = enabledSteps().length + 1
+    const texts = settings().texts ?? {}
+    return [`${member}`, code(`${texts.en?.language ?? ''} (1/${total})`), code(`${texts.pt?.language ?? ''} (1/${total})`)]
+}
+
+/** The final message. In Portuguese, {o} becomes "a" or "o" by gender. */
+function doneLines(lang, gender) {
+    const t = settings().texts?.[lang] ?? {}
+    const title = (t.doneTitle ?? '').replaceAll('{o}', gender === 'f' ? 'a' : 'o')
+    return [`**${title}**`, t.doneHint?.trim() && code(t.doneHint)].filter(Boolean)
+}
+
+/** Asks the question of `step`, or shows the final message when it is DONE. */
+function ask(channel, step, lang, gender) {
+    return sendAll(channel, step === DONE ? doneLines(lang, gender) : questionLines(step, lang))
+}
+
 /** Saves the answer, then asks the next question (or shows the final message). */
 async function advance(message, t, userDb, update, confirmation) {
-    const nextStep = userDb.surveyProgress + 1
-    await User.updateOne({ discordId: message.author.id }, { ...update, surveyProgress: nextStep })
+    const next = nextStep(userDb.surveyProgress)
+    await User.updateOne({ discordId: message.author.id }, { ...update, surveyProgress: next })
     const answered = Object.keys(update).join(', ') || 'skipped'
-    log('survey', `Survey: ${message.author.tag} answered question ${userDb.surveyProgress + 1}/5 (${answered})`)
+    log('survey', `Survey: ${message.author.tag} answered question ${QUESTIONS[userDb.surveyProgress - 1]} (${answered})`)
     await message.channel.send(confirmation)
     await sleep(1000)
-
-    if (nextStep === 5) return sendAll(message.channel, t.done(update.gender ?? userDb.gender))
-    return sendAll(message.channel, [...t.questions[nextStep], t.skipHint])
+    return ask(message.channel, next, userDb.primaryLanguage, update.gender ?? userDb.gender)
 }
 
 async function finish(message, t, userDb) {
     const content = message.content.toLowerCase()
-    if (t.jokes.includes(content)) {
+    if (settings().jokes !== false && t.jokes.includes(content)) {
         const [a, b, c] = t.jokeReply(message.content)
         await message.channel.send(a)
         await sleep(1500)
@@ -109,15 +144,25 @@ async function handleAnswer(message, userDb) {
     if (!t) {
         if (!TEXT[answer]) return message.channel.send(`"${content}" isn't a supported language...`)
         const lang = TEXT[answer]
-        await User.updateOne({ discordId: message.author.id }, { primaryLanguage: answer, surveyProgress: 1 })
+        const first = nextStep(0)
+        await User.updateOne({ discordId: message.author.id }, { primaryLanguage: answer, surveyProgress: first })
         log('survey', `Survey: ${message.author.tag} chose ${answer.toUpperCase()}`)
         await message.channel.send(lang.languageSet)
         await sleep(1000)
-        return sendAll(message.channel, [...lang.questions[1], lang.skipHint])
+        return ask(message.channel, first, answer, userDb.gender)
     }
 
-    if (step === 5) return finish(message, t, userDb)
-    if (answer === 's') return advance(message, t, userDb, {}, t.skipped)
+    if (step >= DONE) return finish(message, t, userDb)
+    // The question they are on was turned off in the panel: move on to the next one
+    if (!isOn(step)) {
+        const next = nextStep(step)
+        await User.updateOne({ discordId: message.author.id }, { surveyProgress: next })
+        return ask(message.channel, next, userDb.primaryLanguage, userDb.gender)
+    }
+    if (answer === 's') {
+        if (questionOf(step)?.skippable === false) return message.channel.send(t.cantSkip)
+        return advance(message, t, userDb, {}, t.skipped)
+    }
 
     switch (step) {
         case 1: // gender
@@ -237,7 +282,7 @@ module.exports = (client) => {
         }
 
         const userDb = await User.findOne({ discordId: member.id })
-        if (userDb?.surveyProgress > 4) {
+        if (userDb?.surveyProgress >= DONE) {
             log('survey', `Survey: ${member.user.tag} returned with the survey done, restoring rank ${userDb.rank}`)
             return syncRank(member, userDb)
         }
@@ -250,22 +295,18 @@ module.exports = (client) => {
         )
 
         const surveyChannel = await member.guild.channels.create({
-            name: '📝│welcome-survey',
+            name: settings().channelName?.trim() || '📝│welcome-survey',
             type: ChannelType.GuildText,
             parent: categories.survey,
             topic: member.id,
             permissionOverwrites: [
                 { id: roles.everyone, deny: PERMS },
                 { id: member.id, allow: PERMS },
-                { id: roles.mod, allow: PERMS },
+                ...(settings().modsCanSee !== false ? [{ id: roles.mod, allow: PERMS }] : []),
             ],
         })
 
-        await sendAll(surveyChannel, [
-            `${member}`,
-            code("Type 'EN' to set your main language to English (1/5)"),
-            code("Escreve 'PT' para definir o teu idioma principal para Português (1/5)"),
-        ])
+        await sendAll(surveyChannel, languageLines(member))
         log('survey', `Survey: started for ${member.user.tag} in #${surveyChannel.name} (${surveyChannel.id})`)
     }
 
@@ -305,4 +346,8 @@ module.exports = (client) => {
 }
 
 module.exports.checkSurveys = checkSurveys
+module.exports.questionLines = questionLines
+module.exports.languageLines = languageLines
+module.exports.doneLines = doneLines
+module.exports.nextStep = nextStep
 module.exports.kickDm = kickDm

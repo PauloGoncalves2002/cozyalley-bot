@@ -128,6 +128,54 @@ module.exports = {
     survey: {
         // Members who haven't finished the survey this many days after joining are kicked. 0 = never.
         kickAfterDays: process.env.SURVEY_KICK_DAYS ? Number(process.env.SURVEY_KICK_DAYS) : 7,
+        channelName: '📝│welcome-survey', // name of each member's survey channel
+        modsCanSee: true, // the mod role can see the survey channels
+        jokes: true, // a joke reply when someone literally writes "anything to finish"
+        // The questions, in this order, after the language. Each can be turned off (`enabled`) or
+        // made required (`skippable: false`). `hint` and `example` can be empty. The answers they
+        // save are fixed: gender (M/F), location, birthday (birthday XP) and description (!about).
+        questions: {
+            gender: {
+                enabled: true,
+                skippable: true,
+                pt: { title: 'Qual é o teu género?', hint: 'Escreve "M" para masculino\nEscreve "F" para feminino', example: '' },
+                en: { title: "What's your gender?", hint: 'Type "M" for male\nType "F" for female', example: '' },
+            },
+            location: {
+                enabled: true,
+                skippable: true,
+                pt: { title: 'De onde és?', hint: 'Escreve <País, Cidade> ou <País>', example: 'Ex: "Portugal, Lisboa"' },
+                en: { title: 'Where are you from?', hint: 'Type <Country, City> or <Country>', example: 'Ex: "England, London"' },
+            },
+            birthday: {
+                enabled: true,
+                skippable: true,
+                pt: { title: 'Quando nasceste?', hint: 'Escreve <mm-dd-aaaa> ou <mm/dd/aaaa>', example: 'Ex: "12-30-2000"' },
+                en: { title: "What's your birthday?", hint: 'Type <mm-dd-yyyy> or <mm/dd/yyyy>', example: 'Ex: "12-30-2000"' },
+            },
+            description: {
+                enabled: true,
+                skippable: true,
+                pt: { title: 'Faz um breve resumo em que te descrevas, tenta mostrar o que tens de diferente dos outros', hint: '', example: '' },
+                en: { title: 'Write a small text talking about yourself, try to show what makes you different from the others', hint: '', example: '' },
+            },
+        },
+        // The other texts. The question number, e.g. "(2/5)", is added by the bot. In doneTitle,
+        // {o} becomes "a" or "o" by the member's gender (Portuguese).
+        texts: {
+            pt: {
+                language: "Escreve 'PT' para definir o teu idioma principal para Português",
+                skipHint: 'Escreve "S" para saltar a pergunta',
+                doneTitle: 'Pronto, está tudo! Bem vind{o} ao CozyAlley!',
+                doneHint: 'Escreve qualquer coisa para acabar',
+            },
+            en: {
+                language: "Type 'EN' to set your main language to English",
+                skipHint: 'Type "S" to skip the question',
+                doneTitle: "Alright, that's everything! Welcome to CozyAlley!",
+                doneHint: 'Write anything to finish',
+            },
+        },
     },
 
     // Yearly recap (lib/recap.js, features/recap.js, the Recap page in the web panel). Also

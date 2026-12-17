@@ -804,6 +804,9 @@ const FIELD_LABELS = {
     },
     survey: {
         kickAfterDays: ['Expulsar ao fim de (dias)', 'Quem não acabar o inquérito neste tempo é expulso (pode voltar com um convite). 0 = nunca'],
+        channelName: ['Nome do canal', 'O canal privado de cada membro novo, na categoria dos inquéritos'],
+        modsCanSee: ['Mods veem o canal', 'O cargo de moderador vê e escreve nos canais do inquérito'],
+        jokes: ['Resposta a brincar', 'Se alguém escrever literalmente "qualquer coisa para acabar", o bot goza um bocadinho'],
     },
     recap: {
         enabled: ['Recap ligado', 'Os membros veem os seus recaps no painel e com /recap'],
@@ -1146,6 +1149,80 @@ function editWyr(section, draft, onChange, ctx) {
     }
 }
 
+const SURVEY_QUESTIONS = { gender: 'Género', location: 'De onde és', birthday: 'Data de nascimento (dá o XP de aniversário)', description: 'Descrição (aparece no !about)' }
+const SURVEY_LANGS = [['pt', 'Português'], ['en', 'English']]
+
+/** A text box that grows with its text, for the survey's texts. */
+function textArea(value, onChange, attrs = {}) {
+    const lines = Math.min(Math.max(String(value ?? '').split('\n').length, 1), 6)
+    const area = h('textarea', { rows: lines, spellcheck: 'true', style: 'width:100%', ...attrs }, value ?? '')
+    area.addEventListener('input', () => onChange(area.value))
+    return area
+}
+
+/** survey: the plain settings, each question with its switches and texts, and the other messages. */
+function editSurvey(section, draft, onChange, ctx) {
+    const { questions = {}, texts = {}, ...plain } = clone(draft)
+    const emit = () => onChange({ ...plain, questions, texts })
+    const top = editObject(section, plain, (v) => (Object.assign(plain, v), emit()), ctx)
+
+    const langTable = (rows, obj) => h('div', { class: 'table-wrap' },
+        h('table', { class: 'form-table' },
+            h('thead', {}, h('tr', {}, h('th', {}, ''), SURVEY_LANGS.map(([, name]) => h('th', {}, name)))),
+            h('tbody', {}, rows.map(([key, label, multi]) => h('tr', { style: 'cursor:default' },
+                h('td', { class: 'muted small', style: 'white-space:nowrap' }, label),
+                SURVEY_LANGS.map(([lang]) => {
+                    obj[lang] ??= {}
+                    const set = (v) => ((obj[lang][key] = v), emit())
+                    return h('td', { style: 'min-width:240px' }, multi ? textArea(obj[lang][key], set) : textInput(obj[lang][key], set, { style: 'width:100%' }))
+                }),
+            ))),
+        ),
+    )
+
+    const questionBlocks = Object.entries(SURVEY_QUESTIONS).map(([id, name], i) => {
+        const q = (questions[id] ??= { enabled: true, skippable: true, pt: {}, en: {} })
+        const set = (key) => (v) => ((q[key] = v), emit())
+        return h('div', { class: 'card', style: 'margin:10px 0;padding:10px' },
+            h('h4', { style: 'margin:0 0 6px' }, `${i + 1}. ${name}`),
+            h('div', { class: 'fields switches' },
+                field('Ligada', 'Desligada: o inquérito passa à frente', toggleInput(q.enabled, set('enabled')), { inline: true }),
+                field('Pode saltar', 'Desligado: a pergunta é obrigatória', toggleInput(q.skippable, set('skippable')), { inline: true }),
+            ),
+            langTable([['title', 'Pergunta', true], ['hint', 'Instruções (caixa de código)', true], ['example', 'Exemplo']], q),
+        )
+    })
+
+    return {
+        el: h('div', {},
+            top.el,
+            h('h3', { style: 'margin:14px 0 6px' }, 'Perguntas'),
+            h('p', { class: 'muted small' }, 'Vêm por esta ordem, depois da escolha do idioma. O número "(2/5)" é posto pelo bot conforme as perguntas ligadas. As respostas aceites (M/F, datas…) não mudam.'),
+            questionBlocks,
+            h('h3', { style: 'margin:14px 0 6px' }, 'Mensagens'),
+            langTable([
+                ['language', 'Escolha do idioma'],
+                ['skipHint', 'Como saltar uma pergunta'],
+                ['doneTitle', 'Mensagem final ({o} → a/o)'],
+                ['doneHint', 'Dica final'],
+            ], texts),
+        ),
+        value() {
+            for (const [id, name] of Object.entries(SURVEY_QUESTIONS)) {
+                for (const [lang, langName] of SURVEY_LANGS) if (!questions[id]?.[lang]?.title?.trim()) throw new Error(`${name}: falta a pergunta em ${langName}`)
+            }
+            for (const [lang, langName] of SURVEY_LANGS) {
+                if (!texts[lang]?.language?.trim()) throw new Error(`Falta a escolha do idioma em ${langName}`)
+                if (!texts[lang]?.doneTitle?.trim()) throw new Error(`Falta a mensagem final em ${langName}`)
+            }
+            if (!plain.channelName?.trim()) throw new Error('O canal precisa de nome')
+            for (const q of Object.values(questions)) for (const [lang] of SURVEY_LANGS) for (const key of ['title', 'hint', 'example']) q[lang][key] ??= ''
+            for (const [lang] of SURVEY_LANGS) for (const key of ['skipHint', 'doneHint']) texts[lang][key] ??= ''
+            return { ...plain, questions, texts }
+        },
+    }
+}
+
 function editJson(section, draft, onChange) {
     const text = JSON.stringify(draft, null, 2)
     const textarea = h('textarea', { class: 'code', spellcheck: 'false', rows: Math.min(Math.max(text.split('\n').length, 2), 24) }, text)
@@ -1169,6 +1246,7 @@ function editorFor(section, draft, onChange, ctx) {
     if (section.key === 'presence') return editPresence(section, draft, onChange, ctx)
     if (section.key === 'wyr') return editWyr(section, draft, onChange, ctx)
     if (section.key === 'plex') return editPlex(section, draft, onChange, ctx)
+    if (section.key === 'survey') return editSurvey(section, draft, onChange, ctx)
     if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
     if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
     return editJson(section, draft, onChange, ctx)

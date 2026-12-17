@@ -29,6 +29,14 @@
 - [x] **Backups da BD** – automáticos (intervalo configurável), manuais, download/upload e
       restauro pelo painel ou `!backup` (`lib/backup.js`).
 
+## Por fazer
+
+- [ ] **Editar o perfil de um membro** (género, de onde é, data de nascimento, descrição,
+      idioma…) – um comando (ex.: `!perfil editar <campo> <valor>`, com slash command) e uma
+      página no painel web. Cada membro pode editar o seu; os mods podem editar o de qualquer um
+      (`!perfil editar @membro <campo> <valor>`). Validar como no inquérito (M/F, datas) e
+      registar nos logs quem mudou o quê.
+
 ## A vigiar
 
 - [ ] **Música** – depende do yt-dlp/YouTube; vigiar os logs quando o YouTube muda.

@@ -28,7 +28,7 @@
       `npm run lint` (ESLint), ambos no CI.
 - [x] **Editar o perfil de um membro** – `!perfil [@membro] <campo> <valor>` e a página *Perfil*
       do painel web (`lib/profile.js`). Cada membro edita o seu; os mods editam o de qualquer um.
-- [x] **Slash commands contam como mensagens** nas estatísticas (sem dar XP).
+- [x] **Slash commands contam como mensagens** – XP com as mesmas regras e estatísticas.
 - [x] **Backups da BD** – automáticos (intervalo configurável), manuais, download/upload e
       restauro pelo painel ou `!backup` (`lib/backup.js`).
 

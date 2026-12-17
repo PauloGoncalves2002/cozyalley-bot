@@ -76,10 +76,11 @@ test('no profile before the survey, and unchanged values are not saved', async (
     assert.match((await editProfile(ME, { age: '3' }, { id: ME }, { Users })).error, /Unknown field/)
 })
 
-test('a slash command counts as a message without XP', () => {
+test('a slash command is worth the same XP as a message', () => {
     const at = new Date('2026-12-17T12:00:00Z')
-    const { xp, key, add } = xpStore.worth({ u: ME, t: 'msg', sl: true, at, ch: '782340549495619615', cat: null })
-    assert.equal(xp, 0)
-    assert.equal(key, undefined) // doesn't move the last message time
-    assert.deepEqual(add, { n: { botChat: 1 } })
+    const base = { u: ME, t: 'msg', at, ch: '782340549495619615', cat: null }
+    const slash = xpStore.worth({ ...base, sl: true })
+    assert.deepEqual(slash, xpStore.worth(base))
+    assert.ok(slash.xp > 0)
+    assert.equal(slash.key, 'botChat') // moves the last message time, like a message
 })

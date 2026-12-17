@@ -202,12 +202,13 @@ const PAGES = [
     ['db', 'Base de dados'],
     ['stats', 'Estatísticas'],
     ['recap', 'Recap'],
+    ['perfil', 'Perfis'],
     ['config', 'Configurações'],
     ['backups', 'Backups'],
     ['logs', 'Logs'],
 ]
 
-const MEMBER_PAGES = [['recap', 'Recap']] // what members who aren't mods can open
+const MEMBER_PAGES = [['recap', 'Recap'], ['perfil', 'O meu perfil']] // what members who aren't mods can open
 
 function logoutButton() {
     return h('button', {
@@ -229,6 +230,7 @@ function layout(active, content) {
                         me?.avatar && h('img', { src: me.avatar, width: 24, height: 24, alt: '', class: 'recap-me' }),
                         h('span', { class: 'muted small' }, me?.user ?? ''),
                         me?.role === 'plex' && h('span', { class: 'badge plex' }, 'Plex'),
+                        me?.id && me?.role !== 'plex' && h('a', { class: 'button', href: '#/perfil' }, 'Perfil'),
                         me?.full && !location.host.startsWith('recap.') && h('a', { class: 'button', href: '/#/status' }, 'Painel'),
                         logoutButton(),
                     ),
@@ -269,7 +271,7 @@ async function route() {
         }
     }
     const [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/')
-    const recapPages = { recap: recapPage, plexano: plexServerPage }
+    const recapPages = { recap: recapPage, plexano: plexServerPage, perfil: profilePage }
     const pages = me.full && !recapOnly
         ? { status: statusPage, db: dbPage, stats: statsPage, ...recapPages, config: configPage, backups: backupsPage, logs: logsPage }
         : recapPages
@@ -279,6 +281,96 @@ async function route() {
     } catch (err) {
         if (me) layout(page, h('div', { class: 'card error-text' }, err.message))
     }
+}
+
+// ---- Profiles: your own, or anyone's for mods (lib/profile.js) -------------------------------
+
+const PROFILE_GENDERS = [['', '—'], ['m', 'Masculino'], ['f', 'Feminino']]
+const PROFILE_LANGUAGES = [['', '—'], ['pt', 'Português'], ['en', 'English']]
+
+/** Mods: a box to find a member by name and open their profile. */
+function profileSearch() {
+    const results = h('div', { class: 'row wrap', style: 'margin-top:8px' })
+    let timer
+    const input = h('input', { type: 'search', placeholder: 'Procurar membro pelo nome ou ID…', style: 'width:100%;max-width:420px' })
+    input.addEventListener('input', () => {
+        clearTimeout(timer)
+        timer = setTimeout(async () => {
+            const q = input.value.trim()
+            if (q.length < 2) return results.replaceChildren()
+            const found = await api('GET', `/api/profile-search?q=${encodeURIComponent(q)}`).catch((err) => (toast(err.message, 'error'), []))
+            results.replaceChildren(...(found.length
+                ? found.map((m) => h('a', { class: 'button', href: `#/perfil/${m.id}` }, m.avatar && h('img', { src: m.avatar, width: 18, height: 18, alt: '', style: 'border-radius:50%;margin-right:6px;vertical-align:middle' }), m.name))
+                : [h('span', { class: 'muted small' }, 'Ninguém encontrado')]))
+        }, 300)
+    })
+    return h('div', { class: 'card' }, h('div', { class: 'field-label' }, h('span', {}, 'Editar o perfil de outro membro')), input, results)
+}
+
+async function profilePage([id] = []) {
+    const target = id ?? (me?.id ? 'me' : null)
+    const mod = Boolean(me?.full)
+    const head = h('h1', {}, mod && id ? 'Perfil' : 'O meu perfil')
+    if (!target) return layout('perfil', [h('h1', {}, 'Perfis'), profileSearch(), h('p', { class: 'muted' }, 'Esta sessão não tem conta do Discord: procura o membro cujo perfil queres editar.')])
+
+    const data = await api('GET', `/api/profile/${encodeURIComponent(target)}`)
+    const p = data.profile
+    const draft = { ...p }
+    const set = (key) => (v) => (draft[key] = v)
+    const select = (key, options) => {
+        const el = h('select', {}, options.map(([value, label]) => h('option', { value }, label)))
+        el.value = p[key] ?? ''
+        el.addEventListener('change', () => (draft[key] = el.value || null))
+        return el
+    }
+    const birthdayLocked = !data.mod && Boolean(p.birthday)
+    const birthday = h('input', { type: 'date', value: p.birthday ?? '', max: new Date().toISOString().slice(0, 10), disabled: birthdayLocked })
+    birthday.addEventListener('input', () => (draft.birthday = birthday.value || null))
+    const counter = h('span', { class: 'muted small' })
+    const description = textArea(p.description ?? '', (v) => {
+        draft.description = v.trim() ? v : null
+        counter.textContent = `${v.length}/${data.limits.description}`
+    }, { maxlength: data.limits.description, rows: 5 })
+    counter.textContent = `${(p.description ?? '').length}/${data.limits.description}`
+
+    const save = h('button', {
+        class: 'primary',
+        onclick: async () => {
+            const changes = {}
+            for (const key of Object.keys(p)) if ((draft[key] ?? null) !== (p[key] ?? null)) changes[key] = draft[key] ?? '-'
+            if (!Object.keys(changes).length) return toast('Não há nada para guardar')
+            save.disabled = true
+            try {
+                await api('PUT', `/api/profile/${encodeURIComponent(target)}`, { changes })
+                toast('Perfil guardado')
+                await profilePage(id ? [id] : [])
+            } catch (err) {
+                toast(err.message, 'error')
+                save.disabled = false
+            }
+        },
+    }, 'Guardar')
+
+    const who = h('div', { class: 'row' },
+        data.avatar && h('img', { src: data.avatar, width: 40, height: 40, alt: '', style: 'border-radius:50%' }),
+        h('div', {}, h('strong', {}, data.name), h('div', { class: 'muted small' }, data.self ? 'O teu perfil' : `Perfil de outro membro (${data.id})`)),
+    )
+    const form = data.started
+        ? h('div', { class: 'card' },
+            who,
+            h('div', { class: 'fields', style: 'margin-top:12px' },
+                field('Género', null, select('gender', PROFILE_GENDERS)),
+                field('De onde és', null, textInput(p.location ?? '', (v) => set('location')(v.trim() || null), { maxlength: data.limits.location })),
+                field('Data de nascimento', birthdayLocked ? 'Já está definida: só um mod a pode mudar (dá o bónus de XP de aniversário)' : 'Dá o bónus de XP de aniversário', birthday),
+                field('Idioma', 'O idioma das DMs do bot', select('language', PROFILE_LANGUAGES)),
+                field('Linktree', 'O nome de utilizador ou o link', textInput(p.linktree ?? '', (v) => set('linktree')(v.trim() || null), { placeholder: 'ex.: o.meu.nome' })),
+            ),
+            field('Descrição', 'Aparece no !about', h('div', {}, description, counter)),
+            h('div', { class: 'row', style: 'margin-top:12px' }, save, h('span', { class: 'muted small' }, `Também no Discord: !perfil <campo> <valor>${data.mod ? ' (mods: !perfil @membro <campo> <valor>)' : ''}`)),
+        )
+        : h('div', { class: 'card' }, who, h('p', { class: 'muted' }, 'Ainda não começou o inquérito de boas-vindas, por isso não tem perfil.'))
+
+    layout('perfil', [head, mod && profileSearch(), form])
 }
 
 // ---- Status --------------------------------------------------------------------------------
@@ -579,7 +671,7 @@ const LOG_ROWS = [
     ['Moderação e comandos', {
         moderation: ['Ban e kick pelo bot', 'Sem nenhum canal, a confirmação aparece onde se usou o comando'],
         modXp: ['XP dado/tirado por mods', '!award e !warn'],
-        modEdits: ['Alts e "convidado por"', 'Alterados por mods'],
+        modEdits: ['Alts, "convidado por" e perfis', 'Alts e convites alterados por mods, e perfis editados (!perfil e painel)'],
         commands: ['Comandos usados', 'Quem usou o quê'],
         commandDenied: ['Comandos negados', 'Sem permissão'],
     }],
@@ -804,6 +896,9 @@ const FIELD_LABELS = {
     },
     survey: {
         kickAfterDays: ['Expulsar ao fim de (dias)', 'Quem não acabar o inquérito neste tempo é expulso (pode voltar com um convite). 0 = nunca'],
+        channelName: ['Nome do canal', 'O canal privado de cada membro novo, na categoria dos inquéritos'],
+        modsCanSee: ['Mods veem o canal', 'O cargo de moderador vê e escreve nos canais do inquérito'],
+        jokes: ['Resposta a brincar', 'Se alguém escrever literalmente "qualquer coisa para acabar", o bot goza um bocadinho'],
     },
     recap: {
         enabled: ['Recap ligado', 'Os membros veem os seus recaps no painel e com /recap'],
@@ -1146,6 +1241,80 @@ function editWyr(section, draft, onChange, ctx) {
     }
 }
 
+const SURVEY_QUESTIONS = { gender: 'Género', location: 'De onde és', birthday: 'Data de nascimento (dá o XP de aniversário)', description: 'Descrição (aparece no !about)' }
+const SURVEY_LANGS = [['pt', 'Português'], ['en', 'English']]
+
+/** A text box that grows with its text, for the survey's texts. */
+function textArea(value, onChange, attrs = {}) {
+    const lines = Math.min(Math.max(String(value ?? '').split('\n').length, 1), 6)
+    const area = h('textarea', { rows: lines, spellcheck: 'true', style: 'width:100%', ...attrs }, value ?? '')
+    area.addEventListener('input', () => onChange(area.value))
+    return area
+}
+
+/** survey: the plain settings, each question with its switches and texts, and the other messages. */
+function editSurvey(section, draft, onChange, ctx) {
+    const { questions = {}, texts = {}, ...plain } = clone(draft)
+    const emit = () => onChange({ ...plain, questions, texts })
+    const top = editObject(section, plain, (v) => (Object.assign(plain, v), emit()), ctx)
+
+    const langTable = (rows, obj) => h('div', { class: 'table-wrap' },
+        h('table', { class: 'form-table' },
+            h('thead', {}, h('tr', {}, h('th', {}, ''), SURVEY_LANGS.map(([, name]) => h('th', {}, name)))),
+            h('tbody', {}, rows.map(([key, label, multi]) => h('tr', { style: 'cursor:default' },
+                h('td', { class: 'muted small', style: 'white-space:nowrap' }, label),
+                SURVEY_LANGS.map(([lang]) => {
+                    obj[lang] ??= {}
+                    const set = (v) => ((obj[lang][key] = v), emit())
+                    return h('td', { style: 'min-width:240px' }, multi ? textArea(obj[lang][key], set) : textInput(obj[lang][key], set, { style: 'width:100%' }))
+                }),
+            ))),
+        ),
+    )
+
+    const questionBlocks = Object.entries(SURVEY_QUESTIONS).map(([id, name], i) => {
+        const q = (questions[id] ??= { enabled: true, skippable: true, pt: {}, en: {} })
+        const set = (key) => (v) => ((q[key] = v), emit())
+        return h('div', { class: 'card', style: 'margin:10px 0;padding:10px' },
+            h('h4', { style: 'margin:0 0 6px' }, `${i + 1}. ${name}`),
+            h('div', { class: 'fields switches' },
+                field('Ligada', 'Desligada: o inquérito passa à frente', toggleInput(q.enabled, set('enabled')), { inline: true }),
+                field('Pode saltar', 'Desligado: a pergunta é obrigatória', toggleInput(q.skippable, set('skippable')), { inline: true }),
+            ),
+            langTable([['title', 'Pergunta', true], ['hint', 'Instruções (caixa de código)', true], ['example', 'Exemplo']], q),
+        )
+    })
+
+    return {
+        el: h('div', {},
+            top.el,
+            h('h3', { style: 'margin:14px 0 6px' }, 'Perguntas'),
+            h('p', { class: 'muted small' }, 'Vêm por esta ordem, depois da escolha do idioma. O número "(2/5)" é posto pelo bot conforme as perguntas ligadas. As respostas aceites (M/F, datas…) não mudam.'),
+            questionBlocks,
+            h('h3', { style: 'margin:14px 0 6px' }, 'Mensagens'),
+            langTable([
+                ['language', 'Escolha do idioma'],
+                ['skipHint', 'Como saltar uma pergunta'],
+                ['doneTitle', 'Mensagem final ({o} → a/o)'],
+                ['doneHint', 'Dica final'],
+            ], texts),
+        ),
+        value() {
+            for (const [id, name] of Object.entries(SURVEY_QUESTIONS)) {
+                for (const [lang, langName] of SURVEY_LANGS) if (!questions[id]?.[lang]?.title?.trim()) throw new Error(`${name}: falta a pergunta em ${langName}`)
+            }
+            for (const [lang, langName] of SURVEY_LANGS) {
+                if (!texts[lang]?.language?.trim()) throw new Error(`Falta a escolha do idioma em ${langName}`)
+                if (!texts[lang]?.doneTitle?.trim()) throw new Error(`Falta a mensagem final em ${langName}`)
+            }
+            if (!plain.channelName?.trim()) throw new Error('O canal precisa de nome')
+            for (const q of Object.values(questions)) for (const [lang] of SURVEY_LANGS) for (const key of ['title', 'hint', 'example']) q[lang][key] ??= ''
+            for (const [lang] of SURVEY_LANGS) for (const key of ['skipHint', 'doneHint']) texts[lang][key] ??= ''
+            return { ...plain, questions, texts }
+        },
+    }
+}
+
 function editJson(section, draft, onChange) {
     const text = JSON.stringify(draft, null, 2)
     const textarea = h('textarea', { class: 'code', spellcheck: 'false', rows: Math.min(Math.max(text.split('\n').length, 2), 24) }, text)
@@ -1169,6 +1338,7 @@ function editorFor(section, draft, onChange, ctx) {
     if (section.key === 'presence') return editPresence(section, draft, onChange, ctx)
     if (section.key === 'wyr') return editWyr(section, draft, onChange, ctx)
     if (section.key === 'plex') return editPlex(section, draft, onChange, ctx)
+    if (section.key === 'survey') return editSurvey(section, draft, onChange, ctx)
     if (draft !== null && typeof draft === 'object' && !Array.isArray(draft)) return editObject(section, draft, onChange, ctx)
     if (draft === null || typeof draft !== 'object') return editScalar(section, draft, onChange, ctx)
     return editJson(section, draft, onChange, ctx)

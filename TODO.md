@@ -26,6 +26,9 @@
 - [x] **Leaderboard** – `!top [total | chat | call]`, a partir dos snapshots diários.
 - [x] **Testes básicos e lint** – `npm test` (utils, xp, ranks, convites, slash commands…) e
       `npm run lint` (ESLint), ambos no CI.
+- [x] **Editar o perfil de um membro** – `!perfil [@membro] <campo> <valor>` e a página *Perfil*
+      do painel web (`lib/profile.js`). Cada membro edita o seu; os mods editam o de qualquer um.
+- [x] **Slash commands contam como mensagens** – XP com as mesmas regras e estatísticas.
 - [x] **Backups da BD** – automáticos (intervalo configurável), manuais, download/upload e
       restauro pelo painel ou `!backup` (`lib/backup.js`).
 
@@ -44,6 +47,15 @@
 - [ ] Ver `docker logs cozyalley-bot` à procura de erros recorrentes.
 - [ ] Montar o volume `/data/backups` no container (ver UNRAID.md) e confirmar que o
       painel → Backups não mostra o aviso de "não está num volume".
+
+## Ideias para outro dia
+
+Ideias do dia que o dono quer fazer mais tarde. A revisão diária não as volta a sugerir como
+novas, mas pode lembrá-las.
+
+| Data | Ideia | Origem |
+| --- | --- | --- |
+| 2026-12-17 | Benefícios por rank – lista (editável no painel) do que cada rank desbloqueia, no `!rank`, no anúncio de subida e num `!ranks` | Trello [Lista de Beneficios](https://trello.com/c/chqitvzc/19-lista-de-beneficios) |
 
 ## Ideias rejeitadas ou ignoradas
 

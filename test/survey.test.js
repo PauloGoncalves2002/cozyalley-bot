@@ -130,3 +130,73 @@ test('survey check never kicks when the limit is 0', async (t) => {
     assert.equal(old.kicked, null)
     assert.ok(surveyOf(guild, ids.old))
 })
+
+// --- Configurable questions and texts (config.survey, edited in the web panel) ------------------
+
+const { questionLines, languageLines, doneLines, nextStep } = require('../features/survey')
+const settings = require('../lib/settings')
+
+/** Runs `fn` with some survey questions changed, then puts them back. */
+function withQuestions(changes, fn) {
+    const saved = structuredClone(config.survey.questions)
+    try {
+        for (const [id, change] of Object.entries(changes)) Object.assign(config.survey.questions[id], change)
+        fn()
+    } finally {
+        config.survey.questions = saved
+    }
+}
+
+test('the questions are numbered from the language, with the skip hint', () => {
+    const [title, hint, example, skip] = questionLines(2, 'pt')
+    assert.equal(title, '**De onde és? (3/5)**')
+    assert.match(hint, /País, Cidade/)
+    assert.equal(example, 'Ex: "Portugal, Lisboa"')
+    assert.match(skip, /saltar/)
+    assert.match(languageLines('<@1>')[1], /English \(1\/5\)/)
+})
+
+test('turned-off questions are skipped and the numbers follow', () => {
+    withQuestions({ gender: { enabled: false }, birthday: { enabled: false } }, () => {
+        assert.equal(nextStep(0), 2)
+        assert.equal(nextStep(2), 4)
+        assert.equal(nextStep(4), 5)
+        assert.equal(questionLines(4, 'en')[0].endsWith('(3/3)**'), true)
+        assert.match(languageLines('<@1>')[2], /\(1\/3\)/)
+    })
+})
+
+test('a required question has no skip hint', () => {
+    withQuestions({ description: { skippable: false } }, () => {
+        const lines = questionLines(4, 'en')
+        assert.equal(lines.some((l) => /skip/.test(l)), false)
+    })
+})
+
+test('the final message uses the gender in Portuguese', () => {
+    assert.match(doneLines('pt', 'f')[0], /Bem vinda ao CozyAlley/)
+    assert.match(doneLines('pt', 'm')[0], /Bem vindo ao CozyAlley/)
+    assert.match(doneLines('en')[0], /Welcome to CozyAlley/)
+})
+
+test('survey settings are validated', () => {
+    const full = structuredClone(config.survey)
+    assert.equal(settings.validate('survey', full), null)
+    assert.equal(settings.validate('survey', { kickAfterDays: 3 }), null) // older saves with only this still load
+    assert.match(settings.validate('survey', { kickAfterDays: -1 }), /kickAfterDays/)
+    assert.match(settings.validate('survey', { channelName: ' ' }), /channelName/)
+    assert.match(settings.validate('survey', { jokes: 'yes' }), /jokes/)
+    assert.match(settings.validate('survey', { nope: 1 }), /Unknown setting/)
+
+    const noTitle = structuredClone(full.questions)
+    noTitle.gender.en.title = ''
+    assert.match(settings.validate('survey', { questions: noTitle }), /gender\.en\.title/)
+    const missing = structuredClone(full.questions)
+    delete missing.birthday
+    assert.match(settings.validate('survey', { questions: missing }), /birthday/)
+    const extra = { ...structuredClone(full.questions), age: {} }
+    assert.match(settings.validate('survey', { questions: extra }), /Unknown survey question/)
+    const texts = structuredClone(full.texts)
+    texts.pt.doneTitle = ''
+    assert.match(settings.validate('survey', { texts }), /doneTitle/)
+})

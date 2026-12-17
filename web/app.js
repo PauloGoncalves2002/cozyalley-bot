@@ -202,12 +202,13 @@ const PAGES = [
     ['db', 'Base de dados'],
     ['stats', 'Estatísticas'],
     ['recap', 'Recap'],
+    ['perfil', 'Perfis'],
     ['config', 'Configurações'],
     ['backups', 'Backups'],
     ['logs', 'Logs'],
 ]
 
-const MEMBER_PAGES = [['recap', 'Recap']] // what members who aren't mods can open
+const MEMBER_PAGES = [['recap', 'Recap'], ['perfil', 'O meu perfil']] // what members who aren't mods can open
 
 function logoutButton() {
     return h('button', {
@@ -229,6 +230,7 @@ function layout(active, content) {
                         me?.avatar && h('img', { src: me.avatar, width: 24, height: 24, alt: '', class: 'recap-me' }),
                         h('span', { class: 'muted small' }, me?.user ?? ''),
                         me?.role === 'plex' && h('span', { class: 'badge plex' }, 'Plex'),
+                        me?.id && me?.role !== 'plex' && h('a', { class: 'button', href: '#/perfil' }, 'Perfil'),
                         me?.full && !location.host.startsWith('recap.') && h('a', { class: 'button', href: '/#/status' }, 'Painel'),
                         logoutButton(),
                     ),
@@ -269,7 +271,7 @@ async function route() {
         }
     }
     const [page, ...rest] = location.hash.replace(/^#\/?/, '').split('/')
-    const recapPages = { recap: recapPage, plexano: plexServerPage }
+    const recapPages = { recap: recapPage, plexano: plexServerPage, perfil: profilePage }
     const pages = me.full && !recapOnly
         ? { status: statusPage, db: dbPage, stats: statsPage, ...recapPages, config: configPage, backups: backupsPage, logs: logsPage }
         : recapPages
@@ -279,6 +281,96 @@ async function route() {
     } catch (err) {
         if (me) layout(page, h('div', { class: 'card error-text' }, err.message))
     }
+}
+
+// ---- Profiles: your own, or anyone's for mods (lib/profile.js) -------------------------------
+
+const PROFILE_GENDERS = [['', '—'], ['m', 'Masculino'], ['f', 'Feminino']]
+const PROFILE_LANGUAGES = [['', '—'], ['pt', 'Português'], ['en', 'English']]
+
+/** Mods: a box to find a member by name and open their profile. */
+function profileSearch() {
+    const results = h('div', { class: 'row wrap', style: 'margin-top:8px' })
+    let timer
+    const input = h('input', { type: 'search', placeholder: 'Procurar membro pelo nome ou ID…', style: 'width:100%;max-width:420px' })
+    input.addEventListener('input', () => {
+        clearTimeout(timer)
+        timer = setTimeout(async () => {
+            const q = input.value.trim()
+            if (q.length < 2) return results.replaceChildren()
+            const found = await api('GET', `/api/profile-search?q=${encodeURIComponent(q)}`).catch((err) => (toast(err.message, 'error'), []))
+            results.replaceChildren(...(found.length
+                ? found.map((m) => h('a', { class: 'button', href: `#/perfil/${m.id}` }, m.avatar && h('img', { src: m.avatar, width: 18, height: 18, alt: '', style: 'border-radius:50%;margin-right:6px;vertical-align:middle' }), m.name))
+                : [h('span', { class: 'muted small' }, 'Ninguém encontrado')]))
+        }, 300)
+    })
+    return h('div', { class: 'card' }, h('div', { class: 'field-label' }, h('span', {}, 'Editar o perfil de outro membro')), input, results)
+}
+
+async function profilePage([id] = []) {
+    const target = id ?? (me?.id ? 'me' : null)
+    const mod = Boolean(me?.full)
+    const head = h('h1', {}, mod && id ? 'Perfil' : 'O meu perfil')
+    if (!target) return layout('perfil', [h('h1', {}, 'Perfis'), profileSearch(), h('p', { class: 'muted' }, 'Esta sessão não tem conta do Discord: procura o membro cujo perfil queres editar.')])
+
+    const data = await api('GET', `/api/profile/${encodeURIComponent(target)}`)
+    const p = data.profile
+    const draft = { ...p }
+    const set = (key) => (v) => (draft[key] = v)
+    const select = (key, options) => {
+        const el = h('select', {}, options.map(([value, label]) => h('option', { value }, label)))
+        el.value = p[key] ?? ''
+        el.addEventListener('change', () => (draft[key] = el.value || null))
+        return el
+    }
+    const birthdayLocked = !data.mod && Boolean(p.birthday)
+    const birthday = h('input', { type: 'date', value: p.birthday ?? '', max: new Date().toISOString().slice(0, 10), disabled: birthdayLocked })
+    birthday.addEventListener('input', () => (draft.birthday = birthday.value || null))
+    const counter = h('span', { class: 'muted small' })
+    const description = textArea(p.description ?? '', (v) => {
+        draft.description = v.trim() ? v : null
+        counter.textContent = `${v.length}/${data.limits.description}`
+    }, { maxlength: data.limits.description, rows: 5 })
+    counter.textContent = `${(p.description ?? '').length}/${data.limits.description}`
+
+    const save = h('button', {
+        class: 'primary',
+        onclick: async () => {
+            const changes = {}
+            for (const key of Object.keys(p)) if ((draft[key] ?? null) !== (p[key] ?? null)) changes[key] = draft[key] ?? '-'
+            if (!Object.keys(changes).length) return toast('Não há nada para guardar')
+            save.disabled = true
+            try {
+                await api('PUT', `/api/profile/${encodeURIComponent(target)}`, { changes })
+                toast('Perfil guardado')
+                await profilePage(id ? [id] : [])
+            } catch (err) {
+                toast(err.message, 'error')
+                save.disabled = false
+            }
+        },
+    }, 'Guardar')
+
+    const who = h('div', { class: 'row' },
+        data.avatar && h('img', { src: data.avatar, width: 40, height: 40, alt: '', style: 'border-radius:50%' }),
+        h('div', {}, h('strong', {}, data.name), h('div', { class: 'muted small' }, data.self ? 'O teu perfil' : `Perfil de outro membro (${data.id})`)),
+    )
+    const form = data.started
+        ? h('div', { class: 'card' },
+            who,
+            h('div', { class: 'fields', style: 'margin-top:12px' },
+                field('Género', null, select('gender', PROFILE_GENDERS)),
+                field('De onde és', null, textInput(p.location ?? '', (v) => set('location')(v.trim() || null), { maxlength: data.limits.location })),
+                field('Data de nascimento', birthdayLocked ? 'Já está definida: só um mod a pode mudar (dá o bónus de XP de aniversário)' : 'Dá o bónus de XP de aniversário', birthday),
+                field('Idioma', 'O idioma das DMs do bot', select('language', PROFILE_LANGUAGES)),
+                field('Linktree', 'O nome de utilizador ou o link', textInput(p.linktree ?? '', (v) => set('linktree')(v.trim() || null), { placeholder: 'ex.: o.meu.nome' })),
+            ),
+            field('Descrição', 'Aparece no !about', h('div', {}, description, counter)),
+            h('div', { class: 'row', style: 'margin-top:12px' }, save, h('span', { class: 'muted small' }, `Também no Discord: !perfil <campo> <valor>${data.mod ? ' (mods: !perfil @membro <campo> <valor>)' : ''}`)),
+        )
+        : h('div', { class: 'card' }, who, h('p', { class: 'muted' }, 'Ainda não começou o inquérito de boas-vindas, por isso não tem perfil.'))
+
+    layout('perfil', [head, mod && profileSearch(), form])
 }
 
 // ---- Status --------------------------------------------------------------------------------
@@ -579,7 +671,7 @@ const LOG_ROWS = [
     ['Moderação e comandos', {
         moderation: ['Ban e kick pelo bot', 'Sem nenhum canal, a confirmação aparece onde se usou o comando'],
         modXp: ['XP dado/tirado por mods', '!award e !warn'],
-        modEdits: ['Alts e "convidado por"', 'Alterados por mods'],
+        modEdits: ['Alts, "convidado por" e perfis', 'Alts e convites alterados por mods, e perfis editados (!perfil e painel)'],
         commands: ['Comandos usados', 'Quem usou o quê'],
         commandDenied: ['Comandos negados', 'Sem permissão'],
     }],

@@ -6,7 +6,8 @@ const { channelXp } = require('../../lib/xpRules')
 const { isSupporter, rankStreakOf } = require('../../lib/xp')
 const log = require('../../lib/logRoutes')
 
-// Every message is saved as an XP event; what it is worth comes from lib/xpRules.js.
+// Every message is saved as an XP event; what it is worth comes from lib/xpRules.js. A slash
+// command is saved as a message too (`sl: true`): it counts in the statistics but gives no XP.
 
 module.exports = (client) => {
     client.on(Events.MessageCreate, async (message) => {
@@ -31,6 +32,19 @@ module.exports = (client) => {
             log('xpGain', `XP: ${message.author.tag} +${xp.toFixed(1)} chat XP (${key})`)
         } catch (err) {
             console.error(`chatXpAdd: ${message.author.tag}:`, err)
+        }
+    })
+
+    client.on(Events.InteractionCreate, async (interaction) => {
+        if (!interaction.isChatInputCommand() || !interaction.inGuild() || interaction.user.bot) return
+        try {
+            const userDb = await User.exists({ discordId: interaction.user.id })
+            if (!userDb) return
+            await xpStore.whenReady()
+            const event = { u: interaction.user.id, t: 'msg', sl: true, at: new Date(), ch: interaction.channelId, cat: interaction.channel?.parentId ?? null }
+            await xpStore.record(event)
+        } catch (err) {
+            console.error(`chatXpAdd: slash command from ${interaction.user.tag}:`, err)
         }
     })
 }

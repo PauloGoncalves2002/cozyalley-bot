@@ -377,7 +377,7 @@ async function profilePage([id] = []) {
 
 async function statusPage() {
     const container = h('div')
-    layout('status', [h('div', { class: 'row between' }, h('h1', {}, 'Estado'), restartButton()), container])
+    layout('status', [h('div', { class: 'row between' }, h('h1', {}, 'Estado'), restartButton()), container, configCheckCard()])
 
     async function refresh() {
         const s = await api('GET', '/api/status')
@@ -414,6 +414,47 @@ async function statusPage() {
     await refresh()
     const timer = setInterval(() => refresh().catch(() => {}), 10_000)
     cleanup = () => clearInterval(timer)
+}
+
+/** "Configuração": checks that the channels, categories, roles and permissions in config.js still work. */
+function configCheckCard() {
+    const body = h('div', {}, h('p', { class: 'muted' }, 'A verificar…'))
+    const button = h('button', { onclick: () => run() }, 'Verificar outra vez')
+    const LEVEL = { error: ['error', 'erro'], warn: ['warn', 'aviso'], ok: ['ok', 'OK'] }
+    const row = (r) => h('tr', {},
+        h('td', {}, h('span', { class: `badge ${LEVEL[r.level][0]}` }, LEVEL[r.level][1])),
+        h('td', {}, h('code', {}, r.where)),
+        h('td', {}, r.text),
+    )
+    const table = (rows) => h('div', { class: 'table-wrap' }, h('table', {}, h('tbody', {}, rows.map(row))))
+
+    async function run() {
+        button.disabled = true
+        try {
+            const r = await api('GET', '/api/config/check')
+            const problems = r.results.filter((x) => x.level !== 'ok')
+            const ok = r.results.filter((x) => x.level === 'ok')
+            const errors = problems.filter((x) => x.level === 'error').length
+            body.replaceChildren(
+                h('p', {}, problems.length
+                    ? h('span', {}, h('span', { class: `dot ${errors ? 'error' : ''}` }), `${problems.length} problema(s) em ${r.results.length} verificações`)
+                    : h('span', {}, h('span', { class: 'dot ok' }), `Tudo bem: ${r.results.length} verificações${r.guild ? ` em ${r.guild}` : ''}`),
+                h('span', { class: 'muted small' }, ` · ${fmtDate(r.checkedAt)}`)),
+                problems.length ? table(problems) : null,
+                ok.length ? h('details', { class: 'import-card' }, h('summary', { class: 'muted' }, `Ver as ${ok.length} que estão OK`), table(ok)) : null,
+            )
+        } catch (err) {
+            body.replaceChildren(h('p', { class: 'warn-text' }, err.message))
+        } finally {
+            button.disabled = false
+        }
+    }
+    run()
+    return h('div', { class: 'card' },
+        h('div', { class: 'row between' }, h('h2', {}, 'Configuração'), button),
+        h('p', { class: 'muted small' }, 'Confirma que os canais, categorias e cargos do config.js existem e são do tipo certo, que o bot tem as permissões de que precisa, que os cargos de rank estão abaixo do cargo do bot e que nada está perto dos limites do Discord. Também corre no arranque e uma vez por dia, e os problemas vão para o canal de erros.'),
+        body,
+    )
 }
 
 function restartButton() {

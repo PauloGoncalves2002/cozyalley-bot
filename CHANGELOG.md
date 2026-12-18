@@ -10,7 +10,8 @@ em [`AGENTS.md`](AGENTS.md#versões-sobem-sempre).
 - **Versões a sério.** A versão passa a ser a do `package.json` (antes era `2.0.<número de commits>`) e
   sobe em cada PR. O `!version` e o arranque dizem se já há uma versão mais recente lançada no GitHub, em
   vez de contarem commits atrás do `main`.
-- **O bot só atualiza quando se lança uma versão.** A imagem `:latest`, que o Watchtower segue, passa a
-  sair só das etiquetas `vX.Y.Z`. Cada push para `main` publica `:edge`, para testar.
-- A CI passa a correr também em cada PR, antes do merge.
+- **Lançamento automático no merge.** Quando chega a `main` uma versão nova do `package.json`, a CI publica
+  a imagem `:latest` (que o Watchtower segue), cria a etiqueta `vX.Y.Z` e a release no GitHub com as notas
+  deste ficheiro. Cada push para `main` publica também `:edge`, para testar.
+- A CI passa a correr também em cada PR, antes do merge, e falha se a versão não tiver subido.
 - Instruções para agentes em `AGENTS.md`: branches, commits, PRs e versões.

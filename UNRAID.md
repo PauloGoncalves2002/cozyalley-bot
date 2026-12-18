@@ -2,11 +2,10 @@
 
 ## Como funciona a atualização automática
 
-1. Lanças uma versão: depois do merge do PR, crias a etiqueta `vX.Y.Z` em `main`
-   (`git tag -a vX.Y.Z -m "Versão X.Y.Z"` e `git push --follow-tags`).
-2. O GitHub Actions constrói a imagem nova e publica-a em
-   `ghcr.io/paulogoncalves2002/cozyalley-bot:latest` (~2-3 min). Pushes para
-   `main` sem etiqueta só publicam `:edge`, que o bot não usa.
+1. Fazes merge para `main` de um PR que sobe a versão no `package.json`.
+2. O GitHub Actions constrói a imagem nova, publica-a em
+   `ghcr.io/paulogoncalves2002/cozyalley-bot:latest` e cria a release `vX.Y.Z`
+   (~2-3 min). Pushes para `main` sem versão nova só publicam `:edge`, que o bot não usa.
 3. O **Watchtower**, a correr no Unraid, verifica a cada 5 minutos, descarrega a
    imagem nova e reinicia o bot.
 
@@ -28,7 +27,7 @@ Sem isto o bot não arranca (erro "Used disallowed intents").
 
 ## 1. Obter a imagem
 
-Sempre que lanças uma versão (etiqueta `vX.Y.Z`), o GitHub Actions constrói a imagem
+Sempre que chega a `main` uma versão nova, o GitHub Actions constrói a imagem
 `ghcr.io/paulogoncalves2002/cozyalley-bot:latest`. Cada push para `main` publica
 também `:edge`, para testar antes de lançar.
 

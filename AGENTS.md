@@ -38,16 +38,14 @@ Cada PR que vai para `main` sobe a versão:
 2. No `CHANGELOG.md`, passa as notas de `## Por lançar` para uma secção nova `## X.Y.Z — AAAA-MM-DD`, logo
    abaixo. O título `## Por lançar` fica, vazio.
 3. Se o `main` avançar entretanto (outro PR com a mesma versão), atualiza o branch e volta a subir a versão.
-4. A etiqueta `vX.Y.Z` cria-se só depois do merge, no commit de `main`:
-   `git tag -a vX.Y.Z -m "Versão X.Y.Z"` e depois `git push --follow-tags`.
 
-### O que a etiqueta faz
+**Não se criam etiquetas à mão.** O lançamento é automático no merge (`.github/workflows/docker.yml`):
 
-- **PR**: só corre os testes.
-- **Push para `main`**: publica a imagem `:edge` (para testar). O bot no Unraid **não** a usa.
-- **Etiqueta `vX.Y.Z`**: publica `:latest`, `:X.Y.Z` e `:X.Y`, e cria a release no GitHub com as notas do
-  `CHANGELOG.md`. O Watchtower no Unraid segue `:latest`, por isso é a etiqueta que atualiza o bot.
-  Nunca criar a etiqueta num branch. A CI recusa uma etiqueta que não bata com o `package.json`.
+- **PR**: corre os testes e falha se a versão do `package.json` já estiver lançada (esqueceste-te de a subir).
+- **Merge para `main`**: publica sempre a imagem `:edge`. Se a versão do `package.json` ainda não tem release,
+  publica também `:latest`, `:X.Y.Z` e `:X.Y`, e cria a etiqueta `vX.Y.Z` e a release no GitHub com as notas
+  do `CHANGELOG.md`. O Watchtower no Unraid segue `:latest`, por isso o bot atualiza-se sozinho alguns
+  minutos depois do merge.
 
 ## Língua
 

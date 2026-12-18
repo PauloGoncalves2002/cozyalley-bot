@@ -1,23 +1,27 @@
 name: Build Docker image
 
-# Pull requests: checks only (nothing is published).
-# Push to main: checks, then the image is published as :edge (testing, the bot does not pick it up).
-# Tag vX.Y.Z: checks, then the image is published as :latest, :X.Y.Z and :X.Y, and a GitHub release is
-# created with the notes from CHANGELOG.md. Watchtower on Unraid follows :latest, so only releases reach the bot.
+# Pull requests: checks, and a check that the PR raised the version in package.json.
+# Push to main (a merged PR):
+#   - the image is always published as :edge and :sha-xxxxxxx;
+#   - if the version in package.json has no release yet, it is a new version: the image is also published as
+#     :latest, :X.Y.Z and :X.Y, and the tag vX.Y.Z and the GitHub release are created, with the notes
+#     from CHANGELOG.md. Watchtower on Unraid follows :latest, so merging a new version updates the bot.
 on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: write # create the GitHub release
+  contents: write # create the tag and the GitHub release
   packages: write
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -28,12 +32,21 @@ jobs:
       - run: npm run check
       - run: npm run lint
       - run: npm test
-      - name: Tag matches package.json
-        if: startsWith(github.ref, 'refs/tags/v')
+      - id: v
+        name: Is this a new version?
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          PKG="v$(node -p "require('./package.json').version")"
-          if [ "$PKG" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json ($PKG)"; exit 1
+          V="$(node -p "require('./package.json').version")"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::error::Version $V is already released. Raise it in package.json and CHANGELOG.md (see AGENTS.md)."
+              exit 1
+            fi
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"; echo "Version $V is new."
           fi
 
   build:
@@ -42,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - id: version
+      - id: commit
         run: |
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "date=$(git log -1 --format=%cI)" >> "$GITHUB_OUTPUT"
@@ -50,12 +63,13 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/paulogoncalves2002/cozyalley-bot
+          flavor: latest=false
           tags: |
-            type=raw,value=edge,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=edge
             type=sha,format=short
+            type=semver,pattern={{version}},value=v${{ needs.check.outputs.version }},enable=${{ needs.check.outputs.new == 'true' }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ needs.check.outputs.version }},enable=${{ needs.check.outputs.new == 'true' }}
+            type=raw,value=latest,enable=${{ needs.check.outputs.new == 'true' }}
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -68,21 +82,23 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            GIT_COMMIT=${{ steps.version.outputs.commit }}
-            GIT_COMMIT_DATE=${{ steps.version.outputs.date }}
+            GIT_COMMIT=${{ steps.commit.outputs.commit }}
+            GIT_COMMIT_DATE=${{ steps.commit.outputs.date }}
 
   release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, build]
+    if: github.event_name != 'pull_request' && needs.check.outputs.new == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Notes from CHANGELOG.md
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${{ needs.check.outputs.version }}"
           awk -v v="$V" '$0 ~ "^## "v"( |$)" {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Version $V" > notes.md
-      - name: Create release
+      - name: Create tag and release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "CozyAlley Bot $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: |
+          V="v${{ needs.check.outputs.version }}"
+          gh release create "$V" --target "$GITHUB_SHA" --title "CozyAlley Bot $V" --notes-file notes.md

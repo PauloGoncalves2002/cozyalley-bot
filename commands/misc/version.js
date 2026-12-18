@@ -1,6 +1,6 @@
 const { EmbedBuilder } = require('discord.js')
 const { color } = require('../../config')
-const { version, commitsBehind } = require('../../lib/version')
+const { version, latestRelease } = require('../../lib/version')
 
 const commitLink = (sha) => `[\`${sha.slice(0, 7)}\`](https://github.com/${version.repo}/commit/${sha})`
 
@@ -8,13 +8,13 @@ module.exports = {
     description: 'Shows the version of the bot and whether it is up to date',
     aliases: ['v', 'versao'],
     run: async ({ message }) => {
-        const status = await commitsBehind()
+        const status = await latestRelease()
         let upToDate
         if (!status) upToDate = "Couldn't check GitHub right now."
-        else if (status.behind === 0) upToDate = '✅ Up to date with the latest commit.'
+        else if (status.upToDate) upToDate = '✅ Up to date with the latest release.'
         else
             upToDate =
-                `⚠️ ${status.behind} commit${status.behind === 1 ? '' : 's'} behind (latest: ${commitLink(status.latest)}). ` +
+                `⚠️ Version [v${status.latest}](${status.url}) is out. ` +
                 'The new image may still be building, or the container hasn\'t been updated yet.'
 
         const embed = new EmbedBuilder()

@@ -11,7 +11,7 @@ const config = require('./config')
 const settings = require('./lib/settings')
 const logs = require('./lib/logs')
 const errorReport = require('./lib/errorReport')
-const { version, commitsBehind } = require('./lib/version')
+const { version, latestRelease } = require('./lib/version')
 const { checkConfig } = require('./lib/configCheck')
 const { createRateLimitLog } = require('./lib/rateLimitLog')
 const log = require('./lib/logRoutes')
@@ -71,10 +71,10 @@ log.setClient(client) // to post logs in Discord channels
 client.once(Events.ClientReady, () => {
     log('system', `Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
     checkConfig(client)
-    commitsBehind().then((status) => {
-        if (!status) log.warn('version', `Version v${version.number}: couldn't check GitHub for updates`)
-        else if (status.behind === 0) log('version', `Version v${version.number}: up to date with main`)
-        else log.warn('version', `Version v${version.number}: ${status.behind} commit(s) behind main (latest ${status.latest.slice(0, 7)})`)
+    latestRelease().then((status) => {
+        if (!status) log.warn('version', `Version v${version.number}: couldn't check GitHub for releases`)
+        else if (status.upToDate) log('version', `Version v${version.number}: up to date with the latest release`)
+        else log.warn('version', `Version v${version.number}: release v${status.latest} is out`)
     })
 })
 client.on(Events.Error, (err) => console.error('Discord client error:', err))

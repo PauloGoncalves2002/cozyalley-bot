@@ -41,8 +41,8 @@ Cada PR que vai para `main` sobe a versão:
 
 **Não se criam etiquetas à mão.** O lançamento é automático no merge (`.github/workflows/docker.yml`):
 
-- **PR**: corre os testes e falha se a versão do `package.json` já estiver lançada (esqueceste-te de a subir).
-- **Merge para `main`**: publica sempre a imagem `:edge`. Se a versão do `package.json` ainda não tem release,
+- **PR**: corre os testes e falha se a versão do `package.json` já tiver etiqueta (esqueceste-te de a subir).
+- **Merge para `main`**: publica sempre a imagem `:edge`. Se a versão do `package.json` ainda não tem etiqueta,
   publica também `:latest`, `:X.Y.Z` e `:X.Y`, e cria a etiqueta `vX.Y.Z` e a release no GitHub com as notas
   do `CHANGELOG.md`. O Watchtower no Unraid segue `:latest`, por isso o bot atualiza-se sozinho alguns
   minutos depois do merge.

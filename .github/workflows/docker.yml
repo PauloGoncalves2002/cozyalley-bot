@@ -3,7 +3,7 @@ name: Build Docker image
 # Pull requests: checks, and a check that the PR raised the version in package.json.
 # Push to main (a merged PR):
 #   - the image is always published as :edge and :sha-xxxxxxx;
-#   - if the version in package.json has no release yet, it is a new version: the image is also published as
+#   - if the version in package.json has no tag yet, it is a new version: the image is also published as
 #     :latest, :X.Y.Z and :X.Y, and the tag vX.Y.Z and the GitHub release are created, with the notes
 #     from CHANGELOG.md. Watchtower on Unraid follows :latest, so merging a new version updates the bot.
 on:
@@ -34,12 +34,10 @@ jobs:
       - run: npm test
       - id: v
         name: Is this a new version?
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           V="$(node -p "require('./package.json').version")"
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
             echo "new=false" >> "$GITHUB_OUTPUT"
             if [ "${{ github.event_name }}" = "pull_request" ]; then
               echo "::error::Version $V is already released. Raise it in package.json and CHANGELOG.md (see AGENTS.md)."

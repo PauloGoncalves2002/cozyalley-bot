@@ -5,6 +5,23 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.2.0 — 2026-12-18
+
+- **Verificador de configuração.** Novo cartão "Configuração" na página Estado do painel, com o botão
+  "Verificar outra vez". Além de confirmar que cada canal, categoria e cargo do `config.js` existe, agora
+  verifica também:
+  - o **tipo**: o canal de criar chamadas tem de ser de voz, os canais de logs, de notícias e de XP de texto;
+  - as **permissões do bot** em cada canal e categoria, conforme o uso (ver, escrever, embeds, anexos nos
+    arquivos, gerir canais e cargos nas categorias das chamadas e do inquérito, mover membros) e no
+    servidor (gerir cargos, gerir canais, gerir servidor para os convites, expulsar se o inquérito
+    expulsa). As permissões de uma funcionalidade desligada não contam;
+  - a **hierarquia**: os cargos de rank têm de estar abaixo do cargo mais alto do bot;
+  - os **limites do Discord**: aviso a partir de 45 canais numa categoria (máximo 50), 450 canais e 225
+    cargos no servidor.
+- Corre no arranque, como antes, e agora também uma vez por dia. Os problemas vão para o canal de erros;
+  a verificação diária só publica quando a lista de problemas muda, para não repetir todos os dias o
+  mesmo aviso.
+
 ## 2.1.0 — 2026-12-18
 
 - **Versões a sério.** A versão passa a ser a do `package.json` (antes era `2.0.<número de commits>`) e

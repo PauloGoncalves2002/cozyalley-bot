@@ -12,7 +12,7 @@ const settings = require('./lib/settings')
 const logs = require('./lib/logs')
 const errorReport = require('./lib/errorReport')
 const { version, latestRelease } = require('./lib/version')
-const { checkConfig } = require('./lib/configCheck')
+const { startConfigChecks } = require('./lib/configCheck')
 const { createRateLimitLog } = require('./lib/rateLimitLog')
 const log = require('./lib/logRoutes')
 
@@ -70,7 +70,7 @@ client.setMaxListeners(30)
 log.setClient(client) // to post logs in Discord channels
 client.once(Events.ClientReady, () => {
     log('system', `Logged in as ${client.user.tag} - serving ${client.guilds.cache.size} server(s)`)
-    checkConfig(client)
+    startConfigChecks(client)
     latestRelease().then((status) => {
         if (!status) log.warn('version', `Version v${version.number}: couldn't check GitHub for releases`)
         else if (status.upToDate) log('version', `Version v${version.number}: up to date with the latest release`)

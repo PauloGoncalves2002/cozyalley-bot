@@ -6,7 +6,7 @@ servidor, da moderação e de música.
 
 Feito em Node.js com [discord.js v14](https://discord.js.org/),
 [DisTube](https://distube.js.org/) (música) e MongoDB (via Mongoose). Corre
-num container Docker que se atualiza sozinho a cada push para `main`.
+num container Docker que se atualiza sozinho a cada versão lançada (ver [`AGENTS.md`](AGENTS.md)).
 
 ## Funcionalidades
 
@@ -41,7 +41,7 @@ command: `/rank`, `/play`, `/award`…
 |---|---|
 | `!help` | Lista os comandos (`!ajuda`, `!commands`) |
 | `!ping` | Mede o atraso do bot |
-| `!version` | Mostra a versão do bot (muda a cada commit) e se está atualizado com o último commit do GitHub (`!v`, `!versao`) |
+| `!version` | Mostra a versão do bot e se já há uma versão mais recente lançada no GitHub (`!v`, `!versao`) |
 | `!about [user]` | Mostra informação de um utilizador (`!sobre`) |
 | `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters). O XP, os multiplicadores e quando reinicia (24 h desde o último, ou um por dia de calendário num fuso e hora à escolha) configuram-se no painel, em Configurações → Jogos |
 | `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |

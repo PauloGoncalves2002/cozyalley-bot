@@ -1,7 +1,7 @@
 # Histórico de versões
 
 O CozyAlley Bot segue [versões semânticas](https://semver.org/lang/pt-BR/). Como lançar uma versão está
-em [`AGENTS.md`](AGENTS.md#versões-sobem-sempre).
+em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
@@ -13,5 +13,6 @@ em [`AGENTS.md`](AGENTS.md#versões-sobem-sempre).
 - **Lançamento automático no merge.** Quando chega a `main` uma versão nova do `package.json`, a CI publica
   a imagem `:latest` (que o Watchtower segue), cria a etiqueta `vX.Y.Z` e a release no GitHub com as notas
   deste ficheiro. Cada push para `main` publica também `:edge`, para testar.
-- A CI passa a correr também em cada PR, antes do merge, e falha se a versão não tiver subido.
+- A CI passa a correr também em cada PR, antes do merge, e falha se um PR mudar o bot sem subir a versão (documentação, CI e testes não
+  precisam).
 - Instruções para agentes em `AGENTS.md`: branches, commits, PRs e versões.

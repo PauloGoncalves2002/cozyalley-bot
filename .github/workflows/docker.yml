@@ -1,6 +1,7 @@
 name: Build Docker image
 
-# Pull requests: checks, and a check that the PR raised the version in package.json.
+# Pull requests: checks, and a check that the PR raised the version in package.json
+# (not needed when it only changes documentation, CI or tests: *.md, docs/, .github/, test/).
 # Push to main (a merged PR):
 #   - the image is always published as :edge and :sha-xxxxxxx;
 #   - if the version in package.json has no tag yet, it is a new version: the image is also published as
@@ -15,6 +16,7 @@ on:
 permissions:
   contents: write # create the tag and the GitHub release
   packages: write
+  pull-requests: read # list the files a PR changes
 
 jobs:
   check:
@@ -39,12 +41,24 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
             echo "new=false" >> "$GITHUB_OUTPUT"
-            if [ "${{ github.event_name }}" = "pull_request" ]; then
-              echo "::error::Version $V is already released. Raise it in package.json and CHANGELOG.md (see AGENTS.md)."
-              exit 1
-            fi
           else
             echo "new=true" >> "$GITHUB_OUTPUT"; echo "Version $V is new."
+          fi
+      - name: Version raised? (docs, CI and tests don't need it)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
+            APP=$(gh api "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/files" --paginate --jq '.[].filename' \
+              | grep -Ev '\.md$|^docs/|^\.github/|^test/' || true)
+            if [ -n "$APP" ]; then
+              echo "::error::Version $V is already released and this PR changes the app. Raise it in package.json and CHANGELOG.md (see AGENTS.md)."
+              echo "$APP"
+              exit 1
+            fi
+            echo "Docs, CI or tests only: no new version needed."
           fi
 
   build:

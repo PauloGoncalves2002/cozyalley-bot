@@ -1,5 +1,5 @@
 const { ChannelType, Events, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
-const { categories, roles } = require('../config')
+const { categories, roles, prefix } = require('../config')
 const { fetchAllMembers } = require('../lib/members')
 const { archiveAndDeleteChat } = require('../lib/call-backup')
 const log = require('../lib/logRoutes')
@@ -25,6 +25,15 @@ async function safeDelete(thing) {
     } catch (err) {
         if (!ALREADY_GONE.has(err.code)) throw err
     }
+}
+
+/** The first message in a new call's chat: what the call commands do, with an example of each. */
+function callHelp(p = prefix) {
+    return [
+        '**Commands for this call** (only work while you are in it):',
+        `• \`${p}limit <number | auto | remove>\`: sets how many people can join. \`${p}limit 4\` lets in 4 people, \`${p}limit auto\` closes it at whoever is in it now, \`${p}limit remove\` takes the limit away.`,
+        `• \`${p}name <name>\`: renames the call and this chat. Example: \`${p}name Movie night\``,
+    ].join('\n')
 }
 
 async function createCall(member) {
@@ -54,6 +63,8 @@ async function createCall(member) {
         if (!member.voice.channelId) return log('dynamicCalls', `Dynamic call: ${member.user.tag} left before their call was ready, deleted it`)
         throw err
     }
+    // A failed help message must not undo the call
+    await chat.send({ content: callHelp(), allowedMentions: { parse: [] } }).catch((err) => console.error('dynamic-calls: help message failed:', err))
     log('dynamicCalls', `Dynamic call created for ${member.user.tag}`)
 }
 
@@ -161,3 +172,4 @@ module.exports = (client) => {
 }
 
 module.exports.createCall = createCall
+module.exports.callHelp = callHelp

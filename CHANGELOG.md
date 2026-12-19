@@ -5,6 +5,12 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.3.0 — 2026-12-19
+
+- **Ajuda nas chamadas.** Quando uma chamada é criada, o bot envia no chat de texto dela uma mensagem curta
+  com os comandos da chamada (`!limit` e `!name`) e um exemplo de cada. Se o envio falhar, a chamada fica
+  na mesma.
+
 ## 2.2.0 — 2026-12-18
 
 - **Verificador de configuração.** Novo cartão "Configuração" na página Estado do painel, com o botão

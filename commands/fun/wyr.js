@@ -47,7 +47,6 @@ module.exports = {
     aliases: ['preferias', 'wouldyourather'],
     run: async ({ message }) => {
         const cfg = config.wyr
-        if (!cfg.enabled) return message.reply('O `wyr` está desligado de momento.')
         if (!cfg.questions?.length) return message.reply('Não há perguntas. Os mods podem acrescentá-las no painel web.')
         const guildId = message.guild.id
         const blocked = servers.blocked(guildId, 'wyr')

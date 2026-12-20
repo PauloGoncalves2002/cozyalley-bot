@@ -11,7 +11,6 @@ module.exports = {
     description: 'Get your daily xp',
     aliases: ['dly', 'daili', 'dayly', 'dayli'],
     run: async ({ message }) => {
-        if (!config.daily.enabled) return message.reply('O `daily` está desligado de momento.')
         const discordId = message.author.id
         await UserXp.updateOne({ discordId }, { $setOnInsert: { discordId } }, { upsert: true })
 

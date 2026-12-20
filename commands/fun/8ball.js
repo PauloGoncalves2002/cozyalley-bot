@@ -43,7 +43,6 @@ module.exports = {
     usage: '<pergunta>',
     aliases: ['bola', 'bolamagica', 'poligrafo'],
     run: async ({ message, text }) => {
-        if (!config.eightBall.enabled) return message.reply('O `8ball` está desligado de momento.')
         const question = text.trim()
         if (!normalize(question)) return message.reply(`Faz uma pergunta, por exemplo: \`${config.prefix}8ball vou ganhar hoje?\``)
         const blocked = servers.blocked(message.guild.id, '8ball', { exclusive: false })

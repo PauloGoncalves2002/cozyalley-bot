@@ -82,7 +82,6 @@ module.exports = {
     aliases: ['quemfoi', 'whosaid'],
     run: async ({ message }) => {
         const cfg = config.whoSaid
-        if (!cfg.enabled) return message.reply('O `quemdisse` está desligado de momento.')
         const { guild } = message
         const blocked = servers.blocked(guild.id, 'quemdisse')
         if (blocked) return message.reply(blocked)

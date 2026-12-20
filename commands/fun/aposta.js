@@ -147,7 +147,6 @@ module.exports = {
     slash: { options: [{ type: 'user', name: 'convidar', description: 'Alguém a quem avisar (qualquer pessoa pode entrar)' }] },
     run: async ({ message }) => {
         const cfg = config.bet
-        if (!cfg.enabled) return message.reply('A `aposta` está desligada de momento.')
         const { guild } = message
         const host = message.member
         const blocked = servers.blocked(guild.id, 'aposta')

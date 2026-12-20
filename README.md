@@ -52,7 +52,7 @@ command: `/rank`, `/play`, `/award`…
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
 
-**Jogos** (cada um liga-se, desliga-se e configura-se no painel web, em Configurações → Jogos). Cada jogo tem uma espera **para todo o servidor**: só há um jogo de cada tipo de cada vez e, quando acaba, ninguém começa outro igual até passar a espera (8ball 10 s, aposta e quemdisse 2 min, wyr 1 min, por defeito)
+**Jogos** (cada um configura-se no painel web, em Configurações → Jogos, e liga-se/desliga-se em Configurações → Comandos, como os outros). Cada jogo tem uma espera **para todo o servidor**: só há um jogo de cada tipo de cada vez e, quando acaba, ninguém começa outro igual até passar a espera (8ball 10 s, aposta e quemdisse 2 min, wyr 1 min, por defeito)
 
 | Comando | Descrição |
 |---|---|
@@ -253,10 +253,13 @@ serve um painel de administração (ex.: `http://ip-do-unraid:3000`) com login:
   `!alt`: sem loops, só um nível de contas secundárias), ou para ver só o ramo dele. Também
   tem os 10 que mais convidaram; procura por membro; e quantos têm o convidante desconhecido.
 - **Configurações** – todas as secções do `config.js`, em separadores (Geral,
-  Canais e cargos, XP e ranks, Inquérito, Recap, Jogos, Backups, Logs e arquivos, Ambiente) e com campos próprios: interruptores
+  Comandos, Canais e cargos, XP e ranks, Inquérito, Recap, Jogos, Backups, Logs e arquivos, Ambiente) e com campos próprios: interruptores
   para ligar/desligar, caixas de números, seletor de cor e listas com os canais,
   categorias e cargos do servidor (IDs que já não existem aparecem a vermelho; "Outro
-  ID…" aceita qualquer ID). Os requisitos dos ranks e o XP por canal editam-se numa
+  ID…" aceita qualquer ID). Em **Comandos**, cada comando tem uma linha: ligado/desligado,
+  só para mods, espera por membro (segundos) e em que canais funciona (vazio = em todos).
+  Aplica-se logo; um comando desligado sai também do menu `/` e do `!help`, e os mods não
+  têm espera nem limite de canais. Os requisitos dos ranks e o XP por canal editam-se numa
   tabela (com adicionar/remover canais). Cada secção também se pode editar em JSON.
   As alterações ficam pendentes até **Guardar**, que grava todas as secções mudadas
   de uma vez. Os valores guardados ficam na BD (coleção `settings`, um documento por

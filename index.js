@@ -110,6 +110,7 @@ async function main() {
 
     log('system', `Starting bot v${version.number} (${version.shortCommit}) in ${config.mode.toUpperCase()} mode (prefix "${config.prefix}")...`)
     client.commands = loadCommands(path.join(__dirname, 'commands'))
+    require('./lib/commandSettings').setCommands(client.commands)
     client.distube = require('./lib/music').createDisTube(client)
     require('./lib/commandHandler')(client)
     if (config.slashCommands) require('./lib/slashCommands')(client)

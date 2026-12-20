@@ -102,7 +102,7 @@ test('game settings are checked', () => {
     assert.match(settings.validate('wyr', { questions: [] }), /at least one/)
     assert.match(settings.validate('wyr', { questions: [{ a: 'x', b: '' }] }), /two options/)
     assert.match(settings.validate('whoSaid', { nope: 1 }), /Unknown/)
-    assert.equal(settings.validate('bet', { amount: 200, enabled: false }), null)
+    assert.equal(settings.validate('bet', { amount: 200 }), null)
     assert.equal(settings.validate('wyr', { questions: [{ a: 'x', b: 'y' }] }), null)
 })
 

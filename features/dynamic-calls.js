@@ -3,6 +3,7 @@ const { categories, roles, prefix } = require('../config')
 const { fetchAllMembers } = require('../lib/members')
 const { archiveAndDeleteChat } = require('../lib/call-backup')
 const log = require('../lib/logRoutes')
+const { isCommandEnabled } = require('../lib/commandSettings')
 
 // Joining a channel in the "create call" category creates a personal voice call,
 // plus a private text chat that only people in that call (role named after the
@@ -63,12 +64,6 @@ function callHelp(p = prefix, isEnabled = () => true) {
     return parts.length ? parts.join('\n\n') : null
 }
 
-/** A command is shown in the help if it is loaded and not switched off. */
-const commandEnabled = (client) => (name) => {
-    const command = client.commands?.get(name)
-    return Boolean(command) && command.enabled !== false
-}
-
 async function createCall(member) {
     const { guild } = member
     const name = member.displayName
@@ -97,7 +92,7 @@ async function createCall(member) {
         throw err
     }
     // A failed help message must not undo the call
-    const help = callHelp(prefix, commandEnabled(member.client))
+    const help = callHelp(prefix, isCommandEnabled) // only commands switched on in the panel
     if (help) await chat.send({ content: help, allowedMentions: { parse: [] } }).catch((err) => console.error('dynamic-calls: help message failed:', err))
     log('dynamicCalls', `Dynamic call created for ${member.user.tag}`)
 }

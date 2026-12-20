@@ -7,8 +7,8 @@ const xpStore = require('../lib/xpStore')
 const { computeXp } = require('../lib/xpGraph')
 const { cooldowns, stableRandom } = require('../lib/games')
 const eightBall = require('../commands/fun/8ball')
-const aposta = require('../commands/fun/aposta')
-const quemdisse = require('../commands/fun/quemdisse')
+const aposta = require('../commands/fun/bet')
+const quemdisse = require('../commands/fun/whosaid')
 const wyr = require('../commands/fun/wyr')
 
 test('8ball: same person and question always get the same answer, whatever the writing', () => {

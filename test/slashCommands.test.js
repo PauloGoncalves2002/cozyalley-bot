@@ -4,7 +4,7 @@ const path = require('node:path')
 const { ApplicationCommandOptionType } = require('discord.js')
 const { loadCommands } = require('../lib/loader')
 const { buildCommandData, argsFrom, messageFromInteraction } = require('../lib/slashCommands')
-const { parseLinktree } = require('../commands/misc/linktree')
+const { parseLinktree } = require('../lib/profile')
 
 const commands = loadCommands(path.join(__dirname, '..', 'commands'))
 

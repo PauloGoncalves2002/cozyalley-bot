@@ -5,6 +5,24 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.6.0 — 2026-12-20
+
+- **Comandos em inglês.** `!aposta` passa a `!bet`, `!quemdisse` a `!whosaid` e `!perfil` a `!profile`. Os
+  nomes antigos continuam a funcionar como aliases, e as definições guardadas passam sozinhas para os
+  nomes novos.
+- **Sai o `!linktree`.** Era redundante: o Linktree muda-se com `!profile linktree <nome ou link>` (ou no
+  painel, em Perfil).
+- **Separador Comandos novo.** Cada comando tem uma linha com o interruptor, o nome, os aliases e a
+  descrição, e uma seta que abre as definições:
+  - **nome, aliases e descrição** editáveis (o menu `/` e o `!help` mudam logo; o painel não deixa dois
+    comandos com o mesmo nome ou alias);
+  - **quem pode usar**: todos, só mods, ou só alguns cargos (e os mods);
+  - **em que chats**: canais, categorias inteiras e os **chats das calls** criadas pelo bot (vazio = em todos);
+  - **espera por membro**;
+  - nos jogos (`!daily`, `!8ball`, `!bet`, `!whosaid`, `!wyr`), as definições do jogo, que saem do
+    separador Jogos (o separador desaparece).
+- A mensagem de ajuda das calls mostra os comandos com o nome que têm no painel.
+
 ## 2.5.0 — 2026-12-20
 
 - **Ligar e desligar comandos no painel.** Novo separador Configurações → **Comandos**, com uma linha

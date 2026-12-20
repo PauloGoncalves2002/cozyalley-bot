@@ -162,6 +162,16 @@ input[type=color] { padding: 2px; width: 44px; height: 32px; cursor: pointer; }
 .commands-table .what .small { display: block; }
 .commands-table tr.group td { color: var(--accent); font-weight: 600; font-size: 12.5px; padding-top: 14px; }
 .commands-table .form-table select { min-width: 150px; }
+.commands-table .command-row td { vertical-align: middle; }
+.commands-table .command-row .name { cursor: pointer; font-weight: 500; white-space: nowrap; }
+.commands-table .command-row .aliases { max-width: 200px; white-space: normal; }
+.commands-table .command-row.off .name, .commands-table .command-row.off .aliases, .commands-table .command-row.off td:last-child { opacity: .5; }
+.commands-table .command-row.open td { background: var(--panel-2); }
+.commands-table .arrow { min-width: 28px; }
+.commands-table tr.details > td { background: var(--panel-2); padding: 10px 14px 14px; }
+.commands-table .command-details .fields { max-width: 760px; }
+.commands-table .command-game { margin-top: 12px; }
+.commands-table .chip { display: inline-flex; align-items: center; gap: 2px; }
 .form-table td { padding: 4px 6px; max-width: none; overflow: visible; }
 .form-table tbody tr:hover { background: transparent; }
 .form-table input[type=number] { width: 100px; }

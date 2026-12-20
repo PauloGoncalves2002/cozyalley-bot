@@ -79,7 +79,7 @@ const nameOf = (guild, id) => (guild.members.cache.get(id)?.displayName ?? 'Algu
 
 module.exports = {
     description: 'Adivinha quem escreveu uma mensagem antiga do servidor e ganha XP',
-    aliases: ['quemfoi', 'whosaid'],
+    aliases: ['quemdisse', 'quemfoi'],
     run: async ({ message }) => {
         const cfg = config.whoSaid
         const { guild } = message

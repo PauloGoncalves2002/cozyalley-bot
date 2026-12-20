@@ -143,8 +143,8 @@ const totalsText = (totals) => [...totals.values()].sort((a, b) => b.xp - a.xp).
 module.exports = {
     description: 'Abre uma aposta de XP: quem quiser entra e um sorteio decide quem leva o pote',
     usage: '[@convidados]',
-    aliases: ['apostar', 'bet', 'desafio', 'sorteio'],
-    slash: { options: [{ type: 'user', name: 'convidar', description: 'Alguém a quem avisar (qualquer pessoa pode entrar)' }] },
+    aliases: ['aposta', 'apostar', 'desafio', 'sorteio'],
+    slash: { options: [{ type: 'user', name: 'invite', description: 'Someone to ping (anyone can join)' }] },
     run: async ({ message }) => {
         const cfg = config.bet
         const { guild } = message

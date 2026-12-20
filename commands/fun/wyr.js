@@ -1,7 +1,7 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, EmbedBuilder, MessageFlags } = require('discord.js')
 const config = require('../../config')
 const { logError } = require('../../lib/utils')
-const { pick, servers } = require('../../lib/games')
+const { pick, servers, GAME_TEXTS } = require('../../lib/games')
 
 // "Preferias…?" (Would You Rather): a question from wyr.questions (editable in the web panel) and
 // two buttons. Each member has one vote and can change it until the time (wyr.seconds) ends.
@@ -22,34 +22,46 @@ function bar(votes, total) {
     return `${'█'.repeat(full)}${'░'.repeat(10 - full)} ${Math.round(share * 100)}%`
 }
 
-function embed(q, votes, { ended = false, endsAt } = {}) {
+function embed(t, q, votes, { ended = false, endsAt } = {}) {
     const a = [...votes.values()].filter((v) => v === 'a').length
     const b = votes.size - a
     const lines = [`🅰️ **${q.a}**`, `🅱️ **${q.b}**`]
     if (ended) {
         lines.splice(1, 0, `${bar(a, votes.size)} (${a})`, '')
         lines.push(`${bar(b, votes.size)} (${b})`)
-        const result = !votes.size ? 'Ninguém votou. 😶' : a === b ? 'Empate! 🤝' : `Ganhou a ${a > b ? '🅰️' : '🅱️'}!`
+        const result = !votes.size ? t('noVotes') : a === b ? t('tie') : t('won', { option: a > b ? '🅰️' : '🅱️' })
         lines.push('', result)
-    } else lines.push('', `${votes.size} voto${votes.size === 1 ? '' : 's'} · acaba <t:${Math.floor(endsAt / 1000)}:R>`)
-    return new EmbedBuilder().setColor(config.color).setTitle('🤔 Preferias…?').setDescription(lines.join('\n'))
+    } else lines.push('', t(votes.size === 1 ? 'oneVote' : 'votes', { count: votes.size, ends: `<t:${Math.floor(endsAt / 1000)}:R>` }))
+    return new EmbedBuilder().setColor(config.color).setTitle(t('title')).setDescription(lines.join('\n'))
 }
 
-function buttons(disabled = false) {
+function buttons(t, disabled = false) {
     return new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId('wyr:a').setEmoji('🅰️').setLabel('Esta').setStyle(ButtonStyle.Primary).setDisabled(disabled),
-        new ButtonBuilder().setCustomId('wyr:b').setEmoji('🅱️').setLabel('Esta').setStyle(ButtonStyle.Danger).setDisabled(disabled),
+        new ButtonBuilder().setCustomId('wyr:a').setEmoji('🅰️').setLabel(t('button')).setStyle(ButtonStyle.Primary).setDisabled(disabled),
+        new ButtonBuilder().setCustomId('wyr:b').setEmoji('🅱️').setLabel(t('button')).setStyle(ButtonStyle.Danger).setDisabled(disabled),
     )
 }
 
 module.exports = {
-    description: 'Preferias…? Uma pergunta com duas opções e votação por botões',
+    description: 'Would you rather…? A question with two options and voting with buttons',
     aliases: ['preferias', 'wouldyourather'],
-    run: async ({ message }) => {
+    texts: {
+        ...GAME_TEXTS,
+        noQuestions: 'There are no questions. Mods can add them in the web panel.',
+        title: '🤔 Would you rather…?',
+        button: 'This one',
+        oneVote: '{count} vote · ends {ends}',
+        votes: '{count} votes · ends {ends}',
+        noVotes: 'Nobody voted. 😶',
+        tie: "It's a tie! 🤝",
+        won: '{option} wins!',
+        already: 'You already voted for that one.',
+    },
+    run: async ({ message, t }) => {
         const cfg = config.wyr
-        if (!cfg.questions?.length) return message.reply('Não há perguntas. Os mods podem acrescentá-las no painel web.')
+        if (!cfg.questions?.length) return message.reply(t('noQuestions'))
         const guildId = message.guild.id
-        const blocked = servers.blocked(guildId, 'wyr')
+        const blocked = servers.blocked(guildId, 'wyr', { t })
         if (blocked) return message.reply(blocked)
         servers.start(guildId, 'wyr')
         const q = nextQuestion(cfg.questions)
@@ -58,7 +70,7 @@ module.exports = {
         const votes = new Map() // user id -> 'a' | 'b'
         let poll
         try {
-            poll = await message.reply({ embeds: [embed(q, votes, { endsAt })], components: [buttons()] })
+            poll = await message.reply({ embeds: [embed(t, q, votes, { endsAt })], components: [buttons(t)] })
         } catch (err) {
             servers.end(guildId, 'wyr', 0)
             throw err
@@ -68,14 +80,14 @@ module.exports = {
         collector.on('collect', async (i) => {
             const choice = i.customId === 'wyr:a' ? 'a' : 'b'
             if (votes.get(i.user.id) === choice) {
-                return i.reply({ content: 'Já votaste nessa.', flags: MessageFlags.Ephemeral }).catch(logError('!wyr: reply'))
+                return i.reply({ content: t('already'), flags: MessageFlags.Ephemeral }).catch(logError('!wyr: reply'))
             }
             votes.set(i.user.id, choice)
-            await i.update({ embeds: [embed(q, votes, { endsAt })] }).catch(logError('!wyr: update'))
+            await i.update({ embeds: [embed(t, q, votes, { endsAt })] }).catch(logError('!wyr: update'))
         })
         collector.on('end', () => {
             servers.end(guildId, 'wyr', cfg.cooldownSeconds)
-            poll.edit({ embeds: [embed(q, votes, { ended: true })], components: [buttons(true)] }).catch(logError('!wyr: showing the result', { ignoreGone: true }))
+            poll.edit({ embeds: [embed(t, q, votes, { ended: true })], components: [buttons(t, true)] }).catch(logError('!wyr: showing the result', { ignoreGone: true }))
         })
     },
     // for tests

@@ -15,16 +15,16 @@ test('8ball: same person and question always get the same answer, whatever the w
     const a = eightBall.answer('1', 'Vou ganhar hoje?')
     assert.equal(eightBall.answer('1', 'vou ganhar HOJE'), a)
     assert.equal(eightBall.answer('1', 'Vóu ganhar hoje!!'), a)
-    assert.ok(['Sim', 'Não', 'Complicado'].includes(a))
+    assert.ok(['yes', 'no', 'complicated'].includes(a))
 })
 
-test('8ball: mostly Sim or Não, rarely Complicado', () => {
-    const counts = { Sim: 0, Não: 0, Complicado: 0 }
+test('8ball: mostly yes or no, rarely complicated', () => {
+    const counts = { yes: 0, no: 0, complicated: 0 }
     for (let i = 0; i < 4000; i++) counts[eightBall.answer(String(i), 'pergunta', 5)]++
-    assert.ok(counts.Complicado > 100 && counts.Complicado < 320, JSON.stringify(counts))
-    assert.ok(Math.abs(counts.Sim - counts.Não) < 300, JSON.stringify(counts))
-    for (let i = 0; i < 200; i++) assert.notEqual(eightBall.answer(String(i), 'x', 0), 'Complicado')
-    assert.equal(eightBall.answer('1', 'x', 100), 'Complicado')
+    assert.ok(counts.complicated > 100 && counts.complicated < 320, JSON.stringify(counts))
+    assert.ok(Math.abs(counts.yes - counts.no) < 300, JSON.stringify(counts))
+    for (let i = 0; i < 200; i++) assert.notEqual(eightBall.answer(String(i), 'x', 0), 'complicated')
+    assert.equal(eightBall.answer('1', 'x', 100), 'complicated')
 })
 
 test('stableRandom is in [0, 1) and repeatable', () => {
@@ -159,10 +159,10 @@ test('games: one at a time in the server, then the cooldown', () => {
     const { servers } = require('../lib/games')
     assert.equal(servers.blocked('g', 'x'), null)
     servers.start('g', 'x')
-    assert.match(servers.blocked('g', 'x'), /a decorrer/)
+    assert.match(servers.blocked('g', 'x'), /already one/)
     assert.equal(servers.blocked('other', 'x'), null)
     servers.end('g', 'x', 60)
-    assert.match(servers.blocked('g', 'x'), /daqui a/)
+    assert.match(servers.blocked('g', 'x'), /can start in/)
     servers.end('g', 'y', 0)
     assert.equal(servers.blocked('g', 'y'), null)
 })

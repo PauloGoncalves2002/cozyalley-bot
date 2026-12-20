@@ -1,7 +1,7 @@
 const config = require('../../config')
-const { stableRandom, servers } = require('../../lib/games')
+const { stableRandom, servers, GAME_TEXTS } = require('../../lib/games')
 
-// The magic ball: Sim or Não, rarely Complicado. The answer depends only on who asks and the
+// The magic ball: yes or no, rarely "it's complicated". The answer depends only on who asks and the
 // question (written any way: case, accents and punctuation don't matter), so asking again gives
 // the same answer.
 
@@ -14,13 +14,13 @@ const normalize = (text) =>
         .replace(/[^a-z0-9]+/g, ' ')
         .trim()
 
-/** 'Sim', 'Não' or 'Complicado' for this member and question. */
+/** 'yes', 'no' or 'complicated' (the names of the texts) for this member and question. */
 function answer(userId, question, complicatedChance = config.eightBall.complicatedChance) {
     const r = stableRandom(`${userId}:${normalize(question)}`)
-    if (r * 100 < complicatedChance) return 'Complicado'
-    // The rest split evenly between Sim and Não
+    if (r * 100 < complicatedChance) return 'complicated'
+    // The rest split evenly between yes and no
     const rest = (r * 100 - complicatedChance) / (100 - complicatedChance)
-    return rest < 0.5 ? 'Sim' : 'Não'
+    return rest < 0.5 ? 'yes' : 'no'
 }
 
 /** The question as the member wrote it (line breaks and spacing kept), from the message itself when there is one. */
@@ -36,20 +36,28 @@ function quote(text) {
     return clipped.split('\n').map((line) => `> ${line}`).join('\n')
 }
 
-const EMOJI = { Sim: '✅', Não: '❌', Complicado: '🤔' }
+const EMOJI = { yes: '✅', no: '❌', complicated: '🤔' }
 
 module.exports = {
-    description: 'A bola mágica responde Sim ou Não à tua pergunta',
-    usage: '<pergunta>',
+    description: 'The magic ball answers your question with yes or no',
+    usage: '<question>',
     aliases: ['bola', 'bolamagica', 'poligrafo'],
-    run: async ({ message, text }) => {
+    texts: {
+        ...GAME_TEXTS,
+        noQuestion: 'Ask a question, for example: `{prefix}8ball will I win today?`',
+        answer: '{question}\n🎱 {emoji} **{answer}.**',
+        yes: 'Yes',
+        no: 'No',
+        complicated: "It's complicated",
+    },
+    run: async ({ message, text, t }) => {
         const question = text.trim()
-        if (!normalize(question)) return message.reply(`Faz uma pergunta, por exemplo: \`${config.prefix}8ball vou ganhar hoje?\``)
-        const blocked = servers.blocked(message.guild.id, '8ball', { exclusive: false })
+        if (!normalize(question)) return message.reply(t('noQuestion', { prefix: config.prefix }))
+        const blocked = servers.blocked(message.guild.id, '8ball', { exclusive: false, t })
         if (blocked) return message.reply(blocked)
         servers.end(message.guild.id, '8ball', config.eightBall.cooldownSeconds) // the server-wide cooldown starts now
         const result = answer(message.author.id, question)
-        return message.reply({ content: `${quote(original(message, question))}\n🎱 ${EMOJI[result]} **${result}.**`, allowedMentions: { parse: [], repliedUser: false } })
+        return message.reply({ content: t('answer', { question: quote(original(message, question)), emoji: EMOJI[result], answer: t(result) }), allowedMentions: { parse: [], repliedUser: false } })
     },
     // for tests
     answer,

@@ -259,7 +259,8 @@ serve um painel de administração (ex.: `http://ip-do-unraid:3000`) com login:
   nome, aliases e descrição) e uma seta que abre as definições: nome, aliases e descrição
   editáveis, quem o pode usar (todos, só mods ou alguns cargos), em que chats funciona
   (canais, categorias inteiras ou os chats das calls; vazio = em todos), a espera por membro
-  e, nos jogos, as definições do jogo. Aplica-se logo; um comando desligado sai também do
+  e, nos jogos, as definições do jogo. Também lá ficam os **Textos** do comando (o que
+  ele escreve, com `{marcadores}` para os valores), editáveis. Aplica-se logo; um comando desligado sai também do
   menu `/` e do `!help`, e os mods não têm espera nem limite de chats. Os requisitos dos ranks e o XP por canal editam-se numa
   tabela (com adicionar/remover canais). Cada secção também se pode editar em JSON.
   As alterações ficam pendentes até **Guardar**, que grava todas as secções mudadas

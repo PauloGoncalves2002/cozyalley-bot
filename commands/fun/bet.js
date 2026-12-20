@@ -3,15 +3,60 @@ const config = require('../../config')
 const rules = require('../../lib/xpRules')
 const xpStore = require('../../lib/xpStore')
 const { numberWithSpaces: n, logError, sleep } = require('../../lib/utils')
-const { servers, recordGameXp } = require('../../lib/games')
+const { servers, recordGameXp, GAME_TEXTS } = require('../../lib/games')
+const { textsFor } = require('../../lib/commandTexts')
 
-// A bet between several members: someone opens it with !aposta (optionally inviting @people),
+// A bet between several members: someone opens it with !bet (optionally inviting @people),
 // others join with a button, and once the time is up (or the host starts it) a draw with a bit of
 // suspense picks one winner, who takes the whole pot. Each player bets the same XP (bet.amount, or
 // a !daily when it's 0). Afterwards whoever wants presses "Dobrar" and, with 2 or more, they play
-// again for twice the stake, up to bet.maxDoubles times. Each draw is saved at once as XP events
+// again for twice the stake ("Double"), up to bet.maxDoubles times. Each draw is saved at once as XP events
 // (+ for the winner, - for each other player), so the XP always matches what was shown.
 // One bet at a time in the server, then bet.cooldownSeconds before the next.
+
+const TEXTS = {
+    ...GAME_TEXTS,
+    notEnoughXp: 'You need at least {xp} XP to bet.',
+    invited: '{members}, you were invited to the bet!',
+    lobbyTitle: '🎲 Bet open!',
+    doubleTitle: '🎲 Double! Round {round}',
+    opened: '**{host}** opened a bet of **{xp} XP** per person.',
+    continue: 'Whoever wants to go on bets **{xp} XP**.',
+    rules: 'When the time is up, a draw picks **one winner who takes the whole pot**.',
+    players: '**Players ({count}/{max}):**',
+    noPlayers: '*(nobody yet)*',
+    pot: '💰 Pot: **{xp} XP**',
+    startsIn: '💰 Pot: **{xp} XP** · starts {when}',
+    drawing: '🎰 Drawing…',
+    drawn: '🎰 And the winner is…',
+    wins: '# 🏆 {winner} wins!',
+    prize: 'Takes the pot: **+{xp} XP** ({count} × {stake}).',
+    betTotal: '**Bet total:**',
+    betTotalField: 'Bet total',
+    join: 'Join',
+    leave: 'Leave',
+    startNow: 'Start now',
+    double: 'Double ({xp} XP)',
+    stop: 'Stop',
+    onlyHost: 'Only who opened the bet can start it.',
+    needTwo: 'You need at least 2 players.',
+    notIn: "You're not in this bet.",
+    notGoingOn: "Ok, you're not going on.",
+    hostStays: 'You opened the bet, so you stay in it. 😉',
+    alreadyIn: "You're already in the bet.",
+    alreadyDoubled: 'You already pressed Double.',
+    onlyLastRound: "Only last round's players can double.",
+    full: 'The bet is full.',
+    noBots: "Bots don't bet.",
+    notEnoughToJoin: 'You need at least {xp} XP to join.',
+    cancelledTitle: 'Bet cancelled',
+    endedTitle: 'Bet over',
+    cancelled: 'Nobody else joined, so the bet was cancelled.',
+    ended: 'Fewer than 2 people wanted to double, so the bet is over.',
+    leftOut: 'Left out for not having enough XP: {members}',
+    doubleAsk: '{members}, want to double? Press **Double** to play for {xp} XP.',
+}
+const t = textsFor('bet', TEXTS)
 
 const GOLD = 0xf1c40f
 const GREY = 0x99aab5
@@ -24,7 +69,7 @@ const button = (id, label, style, emoji, disabled = false) => {
     return emoji ? b.setEmoji(emoji) : b
 }
 const row = (...buttons) => new ActionRowBuilder().addComponents(...buttons)
-const ephemeral = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral }).catch(logError('!aposta: reply'))
+const ephemeral = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral }).catch(logError('!bet: reply'))
 
 /** The steps of the draw: names lit up one after the other, slowing down, ending on the winner. */
 function spinSteps(count, winnerIndex) {
@@ -38,29 +83,29 @@ const stepDelay = (i, total) => 1100 + Math.round(1400 * (i / Math.max(total - 1
 
 function lobbyEmbed(host, players, stake, endsAt, round) {
     const pot = stake * players.length
-    const title = round === 0 ? '🎲 Aposta aberta!' : `🎲 Dobrar! Ronda ${round + 1}`
+    const title = round === 0 ? t('lobbyTitle') : t('doubleTitle', { round: round + 1 })
     return new EmbedBuilder()
         .setColor(config.color)
         .setTitle(title)
         .setDescription([
-            round === 0 ? `**${host.displayName}** abriu uma aposta de **${n(stake)} XP** por pessoa.` : `Quem quiser continuar aposta **${n(stake)} XP**.`,
-            'Quando acabar o tempo, um sorteio escolhe **um vencedor que leva o pote todo**.',
+            round === 0 ? t('opened', { host: host.displayName, xp: n(stake) }) : t('continue', { xp: n(stake) }),
+            t('rules'),
             '',
-            `**Jogadores (${players.length}/${config.bet.maxPlayers}):**`,
-            players.map((m) => `• ${m.displayName}`).join('\n') || '*(ainda ninguém)*',
+            t('players', { count: players.length, max: config.bet.maxPlayers }),
+            players.map((m) => `• ${m.displayName}`).join('\n') || t('noPlayers'),
             '',
-            `💰 Pote: **${n(pot)} XP** · começa <t:${Math.floor(endsAt / 1000)}:R>`,
+            t('startsIn', { xp: n(pot), when: `<t:${Math.floor(endsAt / 1000)}:R>` }),
         ].join('\n'))
 }
 
 function spinEmbed(players, lit, stake, last) {
     return new EmbedBuilder()
         .setColor(last ? GOLD : GREY)
-        .setTitle(last ? '🎰 E o vencedor é…' : '🎰 A sortear…')
+        .setTitle(last ? t('drawn') : t('drawing'))
         .setDescription([
             players.map((m, i) => (i === lit ? `👉 **${m.displayName}** 👈` : `▫️ ${m.displayName}`)).join('\n'),
             '',
-            `💰 Pote: **${n(stake * players.length)} XP**`,
+            t('pot', { xp: n(stake * players.length) }),
         ].join('\n'))
 }
 
@@ -68,13 +113,13 @@ function resultEmbed(winner, players, stake, totals, round) {
     const prize = stake * (players.length - 1)
     const fmt = (x) => (x > 0 ? `+${n(x)}` : x < 0 ? `−${n(-x)}` : '0')
     const lines = [
-        `# 🏆 ${winner.displayName} ganhou!`,
-        `Leva o pote: **+${n(prize)} XP** (${players.length - 1} × ${n(stake)}).`,
+        t('wins', { winner: winner.displayName }),
+        t('prize', { xp: n(prize), count: players.length - 1, stake: n(stake) }),
         '',
         ...players.filter((m) => m !== winner).map((m) => `❌ ${m.displayName}: −${n(stake)} XP`),
     ]
     if (round > 0) {
-        lines.push('', '**Total da aposta:**', ...[...totals].sort((a, b) => b[1].xp - a[1].xp).map(([, t]) => `${t.member.displayName}: ${fmt(t.xp)} XP`))
+        lines.push('', t('betTotal'), ...[...totals].sort((a, b) => b[1].xp - a[1].xp).map(([, t]) => `${t.member.displayName}: ${fmt(t.xp)} XP`))
     }
     return new EmbedBuilder().setColor(GOLD).setThumbnail(winner.displayAvatarURL()).setDescription(lines.join('\n'))
 }
@@ -91,14 +136,14 @@ async function withXp(players, stake) {
 function lobbyView({ host, players, stake, round, endsAt }) {
     const buttons =
         round === 0
-            ? row(button('join', 'Entrar', ButtonStyle.Success, '🎟️'), button('leave', 'Sair', ButtonStyle.Secondary), button('go', 'Começar já', ButtonStyle.Primary, '▶️', players.length < 2))
-            : row(button('join', `Dobrar (${n(stake)} XP)`, ButtonStyle.Success, '🎲'), button('leave', 'Parar', ButtonStyle.Secondary))
+            ? row(button('join', t('join'), ButtonStyle.Success, '🎟️'), button('leave', t('leave'), ButtonStyle.Secondary), button('go', t('startNow'), ButtonStyle.Primary, '▶️', players.length < 2))
+            : row(button('join', t('double', { xp: n(stake) }), ButtonStyle.Success, '🎲'), button('leave', t('stop'), ButtonStyle.Secondary))
     return { embeds: [lobbyEmbed(host, players, stake, endsAt, round)], components: [buttons] }
 }
 
 /**
  * Collects players on the lobby message until its time ends, the room is full or the host starts.
- * In the first round anyone may join; later, only last round's players (`allowed`), with "Dobrar".
+ * In the first round anyone may join; later, only last round's players (`allowed`), with "Double".
  */
 function gather(msg, lobby) {
     const { host, players, stake, round, allowed, endsAt } = lobby
@@ -110,28 +155,28 @@ function gather(msg, lobby) {
             try {
                 const inside = players.some((m) => m.id === i.user.id)
                 if (i.customId === 'go') {
-                    if (i.user.id !== host.id) return ephemeral(i, 'Só quem abriu a aposta a pode começar.')
-                    if (players.length < 2) return ephemeral(i, 'Precisam de ser pelo menos 2.')
+                    if (i.user.id !== host.id) return ephemeral(i, t('onlyHost'))
+                    if (players.length < 2) return ephemeral(i, t('needTwo'))
                     await i.deferUpdate()
                     return collector.stop('go')
                 }
                 if (i.customId === 'leave') {
-                    if (!inside) return ephemeral(i, first ? 'Não estás nesta aposta.' : 'Ok, não continuas.')
-                    if (first && i.user.id === host.id) return ephemeral(i, 'Abriste a aposta, por isso ficas nela. 😉')
+                    if (!inside) return ephemeral(i, first ? t('notIn') : t('notGoingOn'))
+                    if (first && i.user.id === host.id) return ephemeral(i, t('hostStays'))
                     players.splice(players.findIndex((m) => m.id === i.user.id), 1)
                     return update(i)
                 }
-                // Entrar / Dobrar
-                if (inside) return ephemeral(i, first ? 'Já estás na aposta.' : 'Já carregaste em Dobrar.')
-                if (!first && !allowed.has(i.user.id)) return ephemeral(i, 'Só quem jogou a ronda anterior pode dobrar.')
-                if (players.length >= config.bet.maxPlayers) return ephemeral(i, 'A aposta está cheia.')
-                if (i.user.bot) return ephemeral(i, 'Os bots não apostam.')
-                if ((await xpStore.getXp(i.user.id)).totalXp < stake) return ephemeral(i, `Precisas de pelo menos ${n(stake)} XP para entrar.`)
+                // Join / Double
+                if (inside) return ephemeral(i, first ? t('alreadyIn') : t('alreadyDoubled'))
+                if (!first && !allowed.has(i.user.id)) return ephemeral(i, t('onlyLastRound'))
+                if (players.length >= config.bet.maxPlayers) return ephemeral(i, t('full'))
+                if (i.user.bot) return ephemeral(i, t('noBots'))
+                if ((await xpStore.getXp(i.user.id)).totalXp < stake) return ephemeral(i, t('notEnoughToJoin', { xp: n(stake) }))
                 players.push(i.member ?? (await msg.guild.members.fetch(i.user.id)))
                 await update(i)
                 if (players.length >= config.bet.maxPlayers || (!first && players.length === allowed.size)) collector.stop('full')
             } catch (err) {
-                console.error('!aposta: a button failed:', err)
+                console.error('!bet: a button failed:', err)
             }
         })
         collector.on('end', () => resolve())
@@ -141,18 +186,19 @@ function gather(msg, lobby) {
 const totalsText = (totals) => [...totals.values()].sort((a, b) => b.xp - a.xp).map((t) => `${t.member.displayName}: ${t.xp > 0 ? '+' : t.xp < 0 ? '−' : ''}${n(Math.abs(t.xp))} XP`).join('\n')
 
 module.exports = {
-    description: 'Abre uma aposta de XP: quem quiser entra e um sorteio decide quem leva o pote',
-    usage: '[@convidados]',
+    description: 'Opens an XP bet: whoever wants joins and a draw decides who takes the pot',
+    usage: '[@invited]',
+    texts: TEXTS,
     aliases: ['aposta', 'apostar', 'desafio', 'sorteio'],
     slash: { options: [{ type: 'user', name: 'invite', description: 'Someone to ping (anyone can join)' }] },
     run: async ({ message }) => {
         const cfg = config.bet
         const { guild } = message
         const host = message.member
-        const blocked = servers.blocked(guild.id, 'aposta')
+        const blocked = servers.blocked(guild.id, 'aposta', { t })
         if (blocked) return message.reply(blocked)
         let stake = stakeOf()
-        if ((await xpStore.getXp(host.id)).totalXp < stake) return message.reply(`Precisas de pelo menos ${n(stake)} XP para apostar.`)
+        if ((await xpStore.getXp(host.id)).totalXp < stake) return message.reply(t('notEnoughXp', { xp: n(stake) }))
 
         servers.start(guild.id, 'aposta')
         let played = false
@@ -161,7 +207,7 @@ module.exports = {
             let lobby = { host, players: [host], stake, round: 0, endsAt: Date.now() + cfg.joinSeconds * 1000 }
             let msg = await message.reply({
                 ...lobbyView(lobby),
-                content: invited.length ? `${invited.join(' ')}, foram convidados para a aposta!` : '',
+                content: invited.length ? t('invited', { members: invited.join(' ') }) : '',
                 allowedMentions: { users: invited.map((m) => m.id) },
             })
             const totals = new Map() // id -> { member, xp } over every round
@@ -173,10 +219,10 @@ module.exports = {
                     const first = lobby.round === 0
                     const embed = new EmbedBuilder()
                         .setColor(GREY)
-                        .setTitle(first ? 'Aposta cancelada' : 'Aposta terminada')
-                        .setDescription(first ? 'Não entrou mais ninguém, por isso a aposta foi cancelada.' : 'Menos de 2 pessoas quiseram dobrar, por isso a aposta acabou.')
-                    if (!first) embed.addFields({ name: 'Total da aposta', value: totalsText(totals) })
-                    await msg.edit({ content: '', embeds: [embed], components: [] }).catch(logError('!aposta: update', { ignoreGone: true }))
+                        .setTitle(first ? t('cancelledTitle') : t('endedTitle'))
+                        .setDescription(first ? t('cancelled') : t('ended'))
+                    if (!first) embed.addFields({ name: t('betTotalField'), value: totalsText(totals) })
+                    await msg.edit({ content: '', embeds: [embed], components: [] }).catch(logError('!bet: update', { ignoreGone: true }))
                     return
                 }
                 played = true
@@ -184,10 +230,10 @@ module.exports = {
                 const winner = playing[winnerIndex]
 
                 // The draw: a light goes round the names and slows down until it stops on the winner
-                const note = out.length ? `Ficaram de fora por não terem XP suficiente: ${out.map((m) => m.displayName).join(', ')}` : ''
+                const note = out.length ? t('leftOut', { members: out.map((m) => m.displayName).join(', ') }) : ''
                 const steps = spinSteps(playing.length, winnerIndex)
                 for (let i = 0; i < steps.length; i++) {
-                    await msg.edit({ content: note, embeds: [spinEmbed(playing, steps[i], stake, i === steps.length - 1)], components: [], allowedMentions: { parse: [] } }).catch(logError('!aposta: draw', { ignoreGone: true }))
+                    await msg.edit({ content: note, embeds: [spinEmbed(playing, steps[i], stake, i === steps.length - 1)], components: [], allowedMentions: { parse: [] } }).catch(logError('!bet: draw', { ignoreGone: true }))
                     await sleep(stepDelay(i, steps.length))
                 }
 
@@ -200,13 +246,13 @@ module.exports = {
                     t.xp += m === winner ? prize : -stake
                     totals.set(m.id, t)
                 }
-                await msg.edit({ content: `🎉 ${winner}`, embeds: [resultEmbed(winner, playing, stake, totals, lobby.round)], components: [], allowedMentions: { users: [winner.id] } }).catch(logError('!aposta: result', { ignoreGone: true }))
+                await msg.edit({ content: `🎉 ${winner}`, embeds: [resultEmbed(winner, playing, stake, totals, lobby.round)], components: [], allowedMentions: { users: [winner.id] } }).catch(logError('!bet: result', { ignoreGone: true }))
                 if (lobby.round >= cfg.maxDoubles) return
 
-                // "Dobrar": a new message under the result, for this round's players only
+                // "Double": a new message under the result, for this round's players only
                 stake *= 2
                 lobby = { host, players: [], stake, round: lobby.round + 1, allowed: new Set(playing.map((m) => m.id)), endsAt: Date.now() + cfg.joinSeconds * 1000 }
-                msg = await message.channel.send({ ...lobbyView(lobby), content: `${playing.join(' ')} querem dobrar? Carreguem em **Dobrar** para jogar por ${n(stake)} XP.`, allowedMentions: { users: playing.map((m) => m.id) } })
+                msg = await message.channel.send({ ...lobbyView(lobby), content: t('doubleAsk', { members: playing.join(' '), xp: n(stake) }), allowedMentions: { users: playing.map((m) => m.id) } })
             }
         } finally {
             servers.end(guild.id, 'aposta', played ? cfg.cooldownSeconds : 0)

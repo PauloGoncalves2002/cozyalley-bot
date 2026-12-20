@@ -5,6 +5,25 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.4.0 — 2026-12-20
+
+- **Ligar e desligar comandos no painel.** Novo separador Configurações → **Comandos**, com uma linha
+  por comando, agrupados (Gerais, Jogos, Música, Chamadas, Moderação), e uma caixa para procurar. Para
+  cada comando:
+  - **Ligado**: desligado, responde "está desligado de momento" e sai do menu `/` e do `!help`
+    (há "ligar todos" e "desligar todos" por grupo);
+  - **Só mods**: só os mods (Administrador ou o cargo de mod) o podem usar;
+  - **Espera (s)**: tempo que cada membro espera entre dois usos (0 = sem espera);
+  - **Canais**: só funciona nesses canais (e nas threads deles); sem nenhum, funciona em todos.
+
+  Os mods não têm espera nem limite de canais. Tudo se aplica logo, sem reiniciar. O verificador de
+  configuração passa a confirmar também os canais escolhidos aqui.
+- O interruptor "Ligado" dos jogos (`!daily`, `!8ball`, `!aposta`, `!quemdisse`, `!wyr`) saiu do
+  separador Jogos e passou para Comandos. Um jogo que estava desligado continua desligado (a definição
+  guardada muda de sítio sozinha no arranque).
+- Para outras partes do bot: `isCommandEnabled(nome)` em `lib/commandSettings.js` diz se um comando
+  está ligado.
+
 ## 2.3.0 — 2026-12-19
 
 - **Ajuda nas chamadas.** Quando uma chamada é criada, o bot envia no chat de texto dela uma mensagem curta

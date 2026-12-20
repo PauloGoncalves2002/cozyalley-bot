@@ -155,6 +155,13 @@ input[type=color] { padding: 2px; width: 44px; height: 32px; cursor: pointer; }
 .switch input:checked + .slider::before { transform: translateX(18px); background: var(--accent-ink); }
 .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+.commands-table td { vertical-align: middle; }
+.commands-table .what { min-width: 260px; max-width: 420px; white-space: normal; }
+.commands-table .what .label { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commands-table .what .usage { font-weight: 400; font-size: 12px; }
+.commands-table .what .small { display: block; }
+.commands-table tr.group td { color: var(--accent); font-weight: 600; font-size: 12.5px; padding-top: 14px; }
+.commands-table .form-table select { min-width: 150px; }
 .form-table td { padding: 4px 6px; max-width: none; overflow: visible; }
 .form-table tbody tr:hover { background: transparent; }
 .form-table input[type=number] { width: 100px; }

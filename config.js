@@ -227,8 +227,13 @@ module.exports = {
         cooldownDays: 7, // at most one warning every this many days
     },
 
+    // Settings per command, by its name (e.g. play, 8ball): `enabled` (false = off), `modsOnly`,
+    // `cooldownSeconds` (per member, 0 = none) and `channels` (only works in these channel IDs;
+    // empty = everywhere). Mods skip the channels and the wait. Commands not listed use those
+    // defaults. Edited in the web panel (Configurações → Comandos), without a restart.
+    commands: {},
+
     daily: {
-        enabled: true,
         xp: 100, // XP per !daily
         birthdayMultiplier: 5, // x on the member's birthday
         supporterMultiplier: 5, // x for CozyAlley Plus and Nitro Boosters (both with birthday: x25)
@@ -239,15 +244,13 @@ module.exports = {
     },
 
     // Fun commands (commands/fun). All editable in the web panel (Configurações → Jogos), without
-    // a restart. Each can be switched off with `enabled`. Cooldowns are for the whole server: after
-    // a game, nobody can start the same game until it ends.
+    // a restart. They are switched on/off with the other commands, in `commands`. Cooldowns are for
+    // the whole server: after a game, nobody can start the same game until it ends.
     eightBall: {
-        enabled: true,
         complicatedChance: 5, // % of answers that are "Complicado" instead of Sim/Não
         cooldownSeconds: 10,
     },
     bet: {
-        enabled: true,
         amount: 0, // XP each player bets. 0 = the value of a !daily
         joinSeconds: 30, // time to join a bet (and to press "Dobrar")
         maxPlayers: 10,
@@ -255,7 +258,6 @@ module.exports = {
         cooldownSeconds: 120,
     },
     whoSaid: {
-        enabled: true,
         minLength: 80, // only messages with at least this many characters (no short ones)
         reward: 50, // XP for the first right guess
         seconds: 30, // time to guess
@@ -265,7 +267,6 @@ module.exports = {
         hideRemoved: true, // leave out "message removed from a suspended account" and deleted accounts
     },
     wyr: {
-        enabled: true,
         seconds: 60, // time to vote
         cooldownSeconds: 60,
         questions: [

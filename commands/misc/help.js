@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require('discord.js')
 const { prefix, color, slashCommands } = require('../../config')
+const { isCommandAvailable } = require('../../lib/commandSettings')
 
 module.exports = {
     description: 'Lists all commands',
@@ -8,6 +9,7 @@ module.exports = {
         const byCategory = {}
         for (const command of new Set(client.commands.values())) {
             if (command.permissions && !message.member.permissions.has(command.permissions)) continue
+            if (!isCommandAvailable(command, message.member)) continue // off, or mods only, in the panel
             const usage = command.usage ? ` ${command.usage}` : ''
             ;(byCategory[command.category] ??= []).push(`\`${prefix}${command.name}${usage}\` - ${command.description}`)
         }

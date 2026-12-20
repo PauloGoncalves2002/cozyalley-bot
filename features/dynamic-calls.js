@@ -27,13 +27,46 @@ async function safeDelete(thing) {
     }
 }
 
-/** The first message in a new call's chat: what the call commands do, with an example of each. */
-function callHelp(p = prefix) {
-    return [
-        '**Commands for this call** (only work while you are in it):',
-        `• \`${p}limit <number | auto | remove>\`: sets how many people can join. \`${p}limit 4\` lets in 4 people, \`${p}limit auto\` closes it at whoever is in it now, \`${p}limit remove\` takes the limit away.`,
-        `• \`${p}name <name>\`: renames the call and this chat. Example: \`${p}name Movie night\``,
-    ].join('\n')
+// What the call help lists, one line per array. Each entry: [command name, example or usage, note].
+const CALL_LINES = [
+    [
+        ['limit', 'limit 4', 'up to 4 people'],
+        ['limit', 'limit auto', "lock at who's here"],
+        ['limit', 'limit remove', 'no limit'],
+    ],
+    [['name', 'name Movie night', 'renames the call and this chat']],
+]
+const MUSIC_LINES = [
+    [['play', 'play <song | link>'], ['pause'], ['resume'], ['stop'], ['skip']],
+    [['queue'], ['jump', 'jump <n>'], ['seek', 'seek <sec>'], ['shuffle'], ['repeat']],
+    [['volume', 'volume <0-100>'], ['effect'], ['lyrics']],
+]
+
+/** One section of the help, without the commands that are switched off; null if none are left. */
+function section(title, lines, p, isEnabled) {
+    const rows = lines
+        .map((line) => line.filter(([name]) => isEnabled(name)).map(([name, text = name, note]) => `\`${p}${text}\`${note ? ` ${note}` : ''}`))
+        .filter((row) => row.length)
+        .map((row) => row.join(' · '))
+    return rows.length ? [title, ...rows].join('\n') : null
+}
+
+/**
+ * The first message in a new call's chat: the call and music commands, with examples. Commands for
+ * which isEnabled(name) is false are left out; null when there is nothing to show.
+ */
+function callHelp(p = prefix, isEnabled = () => true) {
+    const parts = [
+        section("**🔊 Call** (only while you're in it)", CALL_LINES, p, isEnabled),
+        section('**🎵 Music**', MUSIC_LINES, p, isEnabled),
+    ].filter(Boolean)
+    return parts.length ? parts.join('\n\n') : null
+}
+
+/** A command is shown in the help if it is loaded and not switched off. */
+const commandEnabled = (client) => (name) => {
+    const command = client.commands?.get(name)
+    return Boolean(command) && command.enabled !== false
 }
 
 async function createCall(member) {
@@ -64,7 +97,8 @@ async function createCall(member) {
         throw err
     }
     // A failed help message must not undo the call
-    await chat.send({ content: callHelp(), allowedMentions: { parse: [] } }).catch((err) => console.error('dynamic-calls: help message failed:', err))
+    const help = callHelp(prefix, commandEnabled(member.client))
+    if (help) await chat.send({ content: help, allowedMentions: { parse: [] } }).catch((err) => console.error('dynamic-calls: help message failed:', err))
     log('dynamicCalls', `Dynamic call created for ${member.user.tag}`)
 }
 

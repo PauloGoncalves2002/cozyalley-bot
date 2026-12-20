@@ -1,6 +1,10 @@
 const test = require('node:test')
 const assert = require('node:assert')
+const path = require('node:path')
 const { createCall, callHelp } = require('../features/dynamic-calls')
+const { loadCommands } = require('../lib/loader')
+
+const commands = loadCommands(path.join(__dirname, '../commands'))
 
 /** A fake guild that records what is created and deleted; setChannel fails like Discord does when the member left voice. */
 function fakeMember({ leaves }) {
@@ -13,6 +17,7 @@ function fakeMember({ leaves }) {
     }
     const member = {
         displayName: 'Ana',
+        client: { commands },
         user: { tag: 'ana' },
         voice: {
             channelId: leaves ? null : '1',
@@ -53,7 +58,20 @@ test('no help message is sent when the call is deleted at once', async () => {
     assert.deepStrictEqual(sent, [])
 })
 
-test('the help message has an example of every call command', () => {
+test('the help message has every call and music command', () => {
     const help = callHelp('!')
     for (const example of ['!limit 4', '!limit auto', '!limit remove', '!name ']) assert.ok(help.includes(example), example)
+    const music = [...new Set([...commands.values()].filter((c) => c.category === 'music').map((c) => c.name))]
+    for (const cmd of music) assert.ok(help.includes(`\`!${cmd}`), cmd)
+})
+
+test('switched-off commands are left out of the help', () => {
+    const help = callHelp('!', (name) => !['limit', 'pause', 'lyrics'].includes(name))
+    for (const gone of ['!limit', '!pause', '!lyrics']) assert.ok(!help.includes(gone), gone)
+    assert.ok(help.includes('!name Movie night') && help.includes('!resume'))
+})
+
+test('a section with no commands left is dropped, and no message when nothing is on', () => {
+    assert.ok(!callHelp('!', (name) => !['limit', 'name'].includes(name)).includes('Call'))
+    assert.strictEqual(callHelp('!', () => false), null)
 })

@@ -4,8 +4,9 @@ const { prefix } = require('../../config')
 const { memberColor } = require('../../lib/utils')
 const { FIELDS, fieldOf, isModMember, profileOf, editProfile } = require('../../lib/profile')
 
-// !perfil: shows and edits a member's profile (gender, location, birthday, description, language,
+// !profile: shows and edits a member's profile (gender, location, birthday, description, language,
 // Linktree). Everyone edits their own; mods can edit anyone's. Also in the web panel (Perfil).
+// The Linktree is set here too (!profile linktree <link>); !linktree was removed as redundant.
 
 const MENTION = /^<@!?(\d{17,20})>$|^(\d{17,20})$/
 const GENDERS = { m: 'Male', f: 'Female' }
@@ -29,14 +30,14 @@ function profileEmbed(member, profile) {
 }
 
 const help = (mod) =>
-    `Use \`${prefix}perfil <field> <value>\` to change yours (\`-\` removes it). Fields: ${Object.keys(FIELDS).map((f) => `\`${f}\``).join(', ')}.\n` +
+    `Use \`${prefix}profile <field> <value>\` to change yours (\`-\` removes it). Fields: ${Object.keys(FIELDS).map((f) => `\`${f}\``).join(', ')}.\n` +
     'Gender: M or F · Birthday: day-month-year, e.g. 30-12-2000 (once set, only a mod can change it) · Language: PT or EN.' +
-    (mod ? `\nMods: \`${prefix}perfil @member <field> <value>\`.` : '')
+    (mod ? `\nMods: \`${prefix}profile @member <field> <value>\`.` : '')
 
 module.exports = {
     description: "Shows or edits a profile (gender, location, birthday, description...). Mods can edit anyone's",
     usage: '[@user] [field] [value]',
-    aliases: ['profile', 'editprofile'],
+    aliases: ['perfil', 'editprofile'],
     slash: {
         ephemeral: true,
         options: [

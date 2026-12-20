@@ -3,7 +3,7 @@ const { categories, roles, prefix } = require('../config')
 const { fetchAllMembers } = require('../lib/members')
 const { archiveAndDeleteChat } = require('../lib/call-backup')
 const log = require('../lib/logRoutes')
-const { isCommandEnabled } = require('../lib/commandSettings')
+const { isCommandEnabled, currentName } = require('../lib/commandSettings')
 
 // Joining a channel in the "create call" category creates a personal voice call,
 // plus a private text chat that only people in that call (role named after the
@@ -44,9 +44,11 @@ const MUSIC_LINES = [
 ]
 
 /** One section of the help, without the commands that are switched off; null if none are left. */
-function section(title, lines, p, isEnabled) {
+function section(title, lines, p, isEnabled, nameOf) {
+    // A command renamed in the panel shows with its new name
+    const shown = (name, text) => nameOf(name) + text.slice(name.length)
     const rows = lines
-        .map((line) => line.filter(([name]) => isEnabled(name)).map(([name, text = name, note]) => `\`${p}${text}\`${note ? ` ${note}` : ''}`))
+        .map((line) => line.filter(([name]) => isEnabled(name)).map(([name, text = name, note]) => `\`${p}${shown(name, text)}\`${note ? ` ${note}` : ''}`))
         .filter((row) => row.length)
         .map((row) => row.join(' · '))
     return rows.length ? [title, ...rows].join('\n') : null
@@ -56,10 +58,10 @@ function section(title, lines, p, isEnabled) {
  * The first message in a new call's chat: the call and music commands, with examples. Commands for
  * which isEnabled(name) is false are left out; null when there is nothing to show.
  */
-function callHelp(p = prefix, isEnabled = () => true) {
+function callHelp(p = prefix, isEnabled = () => true, nameOf = (name) => name) {
     const parts = [
-        section("**🔊 Call** (only while you're in it)", CALL_LINES, p, isEnabled),
-        section('**🎵 Music**', MUSIC_LINES, p, isEnabled),
+        section("**🔊 Call** (only while you're in it)", CALL_LINES, p, isEnabled, nameOf),
+        section('**🎵 Music**', MUSIC_LINES, p, isEnabled, nameOf),
     ].filter(Boolean)
     return parts.length ? parts.join('\n\n') : null
 }
@@ -92,7 +94,7 @@ async function createCall(member) {
         throw err
     }
     // A failed help message must not undo the call
-    const help = callHelp(prefix, isCommandEnabled) // only commands switched on in the panel
+    const help = callHelp(prefix, isCommandEnabled, currentName) // only commands switched on in the panel, by their current names
     if (help) await chat.send({ content: help, allowedMentions: { parse: [] } }).catch((err) => console.error('dynamic-calls: help message failed:', err))
     log('dynamicCalls', `Dynamic call created for ${member.user.tag}`)
 }

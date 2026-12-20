@@ -43,22 +43,21 @@ command: `/rank`, `/play`, `/award`…
 | `!ping` | Mede o atraso do bot |
 | `!version` | Mostra a versão do bot e se já há uma versão mais recente lançada no GitHub (`!v`, `!versao`) |
 | `!about [user]` | Mostra informação de um utilizador (`!sobre`) |
-| `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters). O XP, os multiplicadores e quando reinicia (24 h desde o último, ou um por dia de calendário num fuso e hora à escolha) configuram-se no painel, em Configurações → Jogos |
+| `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters). O XP, os multiplicadores e quando reinicia (24 h desde o último, ou um por dia de calendário num fuso e hora à escolha) configuram-se no painel, em Configurações → Comandos (seta do `!daily`) |
 | `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
 | `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Ao vivo; só contas principais. |
 | `!recap [ano] [@membro] [dm on\|off]` | O teu recap do ano em resumo, com o link para o recap completo no painel (`/recap`, `!wrapped`). Só os mods veem o de outros membros. `dm off`/`dm on` desliga/liga a DM de 1 de janeiro. |
-| `!linktree <nome \| link \| remove>` | Define o Linktree que aparece no `!about` |
-| `!perfil [@membro] [campo] [valor]` | Mostra ou edita o perfil: género, de onde é, data de nascimento, descrição, idioma, Linktree (`-` apaga). Cada um edita o seu; os mods editam o de qualquer um. A data de nascimento, depois de definida, só um mod a muda (dá o bónus de aniversário). Também no painel web, em *Perfil* (`!profile`) |
+| `!profile [@membro] [campo] [valor]` | Mostra ou edita o perfil: género, de onde é, data de nascimento, descrição, idioma, Linktree (`!profile linktree <nome ou link>`; `-` apaga). Cada um edita o seu; os mods editam o de qualquer um. A data de nascimento, depois de definida, só um mod a muda (dá o bónus de aniversário). Também no painel web, em *Perfil* (`!perfil`) |
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
 
-**Jogos** (cada um configura-se no painel web, em Configurações → Jogos, e liga-se/desliga-se em Configurações → Comandos, como os outros). Cada jogo tem uma espera **para todo o servidor**: só há um jogo de cada tipo de cada vez e, quando acaba, ninguém começa outro igual até passar a espera (8ball 10 s, aposta e quemdisse 2 min, wyr 1 min, por defeito)
+**Jogos** (cada um liga-se, desliga-se e configura-se no painel web, em Configurações → Comandos, na seta de cada jogo). Cada jogo tem uma espera **para todo o servidor**: só há um jogo de cada tipo de cada vez e, quando acaba, ninguém começa outro igual até passar a espera (8ball 10 s, bet e whosaid 2 min, wyr 1 min, por defeito)
 
 | Comando | Descrição |
 |---|---|
 | `!8ball <pergunta>` | A bola mágica responde **Sim** ou **Não** e, raramente, **Complicado** (5 % por defeito). A mesma pergunta da mesma pessoa tem sempre a mesma resposta, por isso não dá para repetir até sair a que se quer (`!bola`, `!poligrafo`) |
-| `!aposta [@convidados]` | Abre uma aposta para vários jogadores (até 10). Quem quiser carrega em **Entrar** (30 s, ou quem abriu carrega em **Começar já**). Cada um aposta o valor de um `!daily` (configurável) e um sorteio com suspense escolhe **um vencedor que leva o pote todo**. Depois, quem quiser carrega em **Dobrar** e, com 2 ou mais, joga outra vez pelo dobro (até 3 vezes). Todos precisam de ter o XP apostado (`!bet`, `!sorteio`) |
-| `!quemdisse` | O bot mostra uma mensagem antiga dos chats com XP (só médias e longas, 80+ caracteres) e quatro nomes. O primeiro a acertar quem a escreveu ganha 50 XP. Mensagens removidas de contas suspensas ou apagadas não aparecem (opção no painel). Um palpite por pessoa; o autor não joga, a não ser que se ligue "O autor também pode adivinhar" no painel (`!quemfoi`) |
+| `!bet [@convidados]` | Abre uma aposta para vários jogadores (até 10). Quem quiser carrega em **Entrar** (30 s, ou quem abriu carrega em **Começar já**). Cada um aposta o valor de um `!daily` (configurável) e um sorteio com suspense escolhe **um vencedor que leva o pote todo**. Depois, quem quiser carrega em **Dobrar** e, com 2 ou mais, joga outra vez pelo dobro (até 3 vezes). Todos precisam de ter o XP apostado (`!aposta`, `!sorteio`) |
+| `!whosaid` | O bot mostra uma mensagem antiga dos chats com XP (só médias e longas, 80+ caracteres) e quatro nomes. O primeiro a acertar quem a escreveu ganha 50 XP. Mensagens removidas de contas suspensas ou apagadas não aparecem (opção no painel). Um palpite por pessoa; o autor não joga, a não ser que se ligue "O autor também pode adivinhar" no painel (`!quemdisse`, `!quemfoi`) |
 | `!wyr` | "Preferias…?": uma pergunta com duas opções e votação por botões durante 60 segundos. As perguntas editam-se no painel (`!preferias`) |
 
 O XP ganho ou perdido nos jogos fica no registo de XP como eventos `game` (ver *Como o XP é
@@ -112,7 +111,7 @@ para o XP de chat ou de chamadas dos ranks.
 
 - **`xpEvents`**: o que aconteceu, nunca quanto XP valeu. Um documento por mensagem (canal e
   categoria), por período numa chamada (duração e quantas pessoas estavam), por `!daily` e por
-  resultado de um jogo (`!aposta`, `!quemdisse`). Os jogos são o único evento que guarda o XP
+  resultado de um jogo (`!bet`, `!whosaid`). Os jogos são o único evento que guarda o XP
   (`xp`, negativo numa aposta perdida), porque o resultado é o que aconteceu.
 - **`xpDaily`**: o XP de cada membro em cada dia, por categoria, calculado a partir dos eventos.
   Cada evento novo soma-se logo. É uma cache: pode ser apagada e refeita a partir dos eventos.
@@ -253,13 +252,15 @@ serve um painel de administração (ex.: `http://ip-do-unraid:3000`) com login:
   `!alt`: sem loops, só um nível de contas secundárias), ou para ver só o ramo dele. Também
   tem os 10 que mais convidaram; procura por membro; e quantos têm o convidante desconhecido.
 - **Configurações** – todas as secções do `config.js`, em separadores (Geral,
-  Comandos, Canais e cargos, XP e ranks, Inquérito, Recap, Jogos, Backups, Logs e arquivos, Ambiente) e com campos próprios: interruptores
+  Comandos, Canais e cargos, XP e ranks, Inquérito, Recap, Backups, Logs e arquivos, Ambiente) e com campos próprios: interruptores
   para ligar/desligar, caixas de números, seletor de cor e listas com os canais,
   categorias e cargos do servidor (IDs que já não existem aparecem a vermelho; "Outro
-  ID…" aceita qualquer ID). Em **Comandos**, cada comando tem uma linha: ligado/desligado,
-  só para mods, espera por membro (segundos) e em que canais funciona (vazio = em todos).
-  Aplica-se logo; um comando desligado sai também do menu `/` e do `!help`, e os mods não
-  têm espera nem limite de canais. Os requisitos dos ranks e o XP por canal editam-se numa
+  ID…" aceita qualquer ID). Em **Comandos**, cada comando tem uma linha (ligado/desligado,
+  nome, aliases e descrição) e uma seta que abre as definições: nome, aliases e descrição
+  editáveis, quem o pode usar (todos, só mods ou alguns cargos), em que chats funciona
+  (canais, categorias inteiras ou os chats das calls; vazio = em todos), a espera por membro
+  e, nos jogos, as definições do jogo. Aplica-se logo; um comando desligado sai também do
+  menu `/` e do `!help`, e os mods não têm espera nem limite de chats. Os requisitos dos ranks e o XP por canal editam-se numa
   tabela (com adicionar/remover canais). Cada secção também se pode editar em JSON.
   As alterações ficam pendentes até **Guardar**, que grava todas as secções mudadas
   de uma vez. Os valores guardados ficam na BD (coleção `settings`, um documento por

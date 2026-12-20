@@ -26,6 +26,7 @@ function withCommands(t, value) {
     setCommands(commands)
     t.after(() => {
         config.commands = before
+        setCommands(commands) // names back to the files'
         commandSettings._test.reset()
     })
 }
@@ -49,32 +50,32 @@ test('a switched-off command leaves the / menu', (t) => {
 test('checkUse: off, mods only, channels and the wait (mods skip the last two)', (t) => {
     withCommands(t, {
         ping: { enabled: false },
-        about: { modsOnly: true },
+        about: { access: 'mods' },
         rank: { channels: ['100000000000000002'] },
         top: { cooldownSeconds: 30 },
     })
     const get = (name) => commands.get(name)
-    assert.match(checkUse(get('ping'), msg({ mod: true })), /desligado/)
-    assert.match(checkUse(get('about'), msg()), /só para mods/)
+    assert.match(checkUse(get('ping'), msg({ mod: true })), /turned off/)
+    assert.match(checkUse(get('about'), msg()), /only for mods/)
     assert.equal(checkUse(get('about'), msg({ mod: true })), null)
     assert.equal(isCommandAvailable('about', msg().member), false)
     assert.equal(isCommandAvailable('about', msg({ mod: true }).member), true)
 
-    assert.match(checkUse(get('rank'), msg()), /só funciona em <#100000000000000002>/)
+    assert.match(checkUse(get('rank'), msg()), /only works in <#100000000000000002>/)
     assert.equal(checkUse(get('rank'), msg({ channel: '100000000000000002' })), null)
     assert.equal(checkUse(get('rank'), msg({ channel: '100000000000000009', parent: '100000000000000002' })), null) // a thread in it
     assert.equal(checkUse(get('rank'), msg({ mod: true })), null)
 
     assert.equal(checkUse(get('top'), msg(), 1_000_000), null)
-    assert.match(checkUse(get('top'), msg(), 1_010_000), /Espera 20 s/)
+    assert.match(checkUse(get('top'), msg(), 1_010_000), /Wait 20 s/)
     assert.equal(checkUse(get('top'), msg({ id: 'u2' }), 1_010_000), null) // per member
     assert.equal(checkUse(get('top'), msg(), 1_031_000), null)
     assert.equal(checkUse(get('top'), msg({ mod: true }), 1_031_500), null)
 })
 
 test('command settings are validated', () => {
-    assert.equal(validateCommands({ play: { enabled: false, cooldownSeconds: 10, channels: ['100000000000000001'], modsOnly: true } }), null)
-    assert.match(validateCommands({ 'Bad Name': {} }), /not a command name/)
+    assert.equal(validateCommands({ play: { enabled: false, cooldownSeconds: 10, channels: ['100000000000000001', 'calls'], access: 'mods' } }), null)
+    assert.match(validateCommands({ 'Bad Name': {} }), /not a command id/)
     assert.match(validateCommands({ play: { nope: 1 } }), /Unknown setting/)
     assert.match(validateCommands({ play: { enabled: 'no' } }), /true or false/)
     assert.match(validateCommands({ play: { cooldownSeconds: -1 } }), /cooldownSeconds/)
@@ -84,8 +85,9 @@ test('command settings are validated', () => {
     assert.match(settings.validate('commands', []), /must be an object/)
 })
 
-test('the panel gets one entry per command', () => {
-    const list = describeCommands(commands)
+test('the panel gets one entry per command', (t) => {
+    withCommands(t, {})
+    const list = describeCommands()
     assert.equal(list.length, new Set(commands.values()).size)
     const help = list.find((c) => c.name === 'help')
     assert.deepEqual(help.aliases, ['ajuda', 'commands'])
@@ -106,9 +108,46 @@ test("the games' old on/off switches move to the command settings", async (t) =>
     const saved = docs.get(id).values
     assert.deepEqual(saved.bet, { amount: 5 })
     assert.deepEqual(saved.wyr, {})
-    assert.deepEqual(saved.commands, { aposta: { enabled: false }, '8ball': { enabled: true } }) // a newer switch wins
-    assert.equal(config.commands.aposta.enabled, false)
+    assert.deepEqual(saved.commands, { bet: { enabled: false }, '8ball': { enabled: true } }) // a newer switch wins
+    assert.equal(config.commands.bet.enabled, false)
     assert.equal(config.bet.amount, 5)
     for (const section of ['bet', 'wyr', 'eightBall', 'commands']) await settings.reset(section)
     assert.deepEqual(config.commands, {})
+})
+
+test('commands can be renamed and get other aliases; the id stays', (t) => {
+    withCommands(t, { bet: { name: 'gamble', aliases: ['wager'] }, ping: { description: 'Pong!' } })
+    assert.equal(commands.get('gamble').id, 'bet')
+    assert.equal(commands.get('wager').id, 'bet')
+    assert.equal(commands.get('bet'), undefined) // the old name is free
+    assert.equal(commands.get('aposta'), undefined) // aliases were replaced
+    assert.equal(isCommandEnabled('bet'), true) // by id
+    assert.equal(isCommandEnabled('gamble'), true) // by name
+    assert.equal(isCommandEnabled('aposta'), true) // an old id still finds it
+    assert.equal(commandSettings.currentName('bet'), 'gamble')
+    assert.equal(commands.get('ping').description, 'Pong!')
+    assert.ok(buildCommandData(commands).some((c) => c.name === 'gamble'))
+    assert.match(validateCommands({ bet: { name: 'ping' } }), /used by two commands/)
+    assert.match(validateCommands({ bet: { aliases: ['p'] } }), /used by two commands/) // !p is play's
+    assert.match(validateCommands({ bet: { name: 'Gamble' } }), /lowercase/)
+})
+
+test('who can use a command, and in which chats (call chats too)', (t) => {
+    withCommands(t, {
+        top: { access: 'roles', roles: ['300000000000000001'] },
+        rank: { channels: ['calls', '100000000000000005'] },
+    })
+    const withRole = { ...msg(), member: { permissions: { has: () => false }, roles: { cache: new Set(['300000000000000001']) } } }
+    assert.match(checkUse(commands.get('top'), msg()), /can't use/)
+    assert.equal(checkUse(commands.get('top'), withRole), null)
+    assert.equal(checkUse(commands.get('rank'), msg({ parent: config.categories.calls })), null) // a call chat
+    assert.equal(checkUse(commands.get('rank'), msg({ parent: '100000000000000005' })), null) // in that category
+    assert.match(checkUse(commands.get('rank'), msg()), /the call chats/)
+    assert.match(validateCommands({ top: { access: 'roles' } }), /at least one role/)
+})
+
+test('saved settings move to the new English ids, modsOnly becomes access', () => {
+    const { value, changed } = commandSettings.migrateIds({ aposta: { cooldownSeconds: 5 }, perfil: { modsOnly: true }, ping: { enabled: false } })
+    assert.equal(changed, true)
+    assert.deepEqual(value, { bet: { cooldownSeconds: 5 }, profile: { access: 'mods' }, ping: { enabled: false } })
 })

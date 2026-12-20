@@ -675,7 +675,6 @@ const CONFIG_TABS = [
     ['xp', 'XP e ranks'],
     ['survey', 'Inquérito'],
     ['recap', 'Recap'],
-    ['games', 'Jogos'],
     ['backups', 'Backups'],
     ['logs', 'Logs e arquivos'],
     ['env', 'Ambiente'],
@@ -1355,126 +1354,214 @@ function editSurvey(section, draft, onChange, ctx) {
 // ---- Commands tab ----
 
 const COMMAND_CATEGORIES = { misc: 'Gerais', fun: 'Jogos', music: 'Música', call: 'Chamadas', mod: 'Moderação', dev: 'Testes (bot dev)' }
-const COMMAND_DEFAULTS = { enabled: true, modsOnly: false, cooldownSeconds: 0, channels: [] }
+const CALL_CHATS = 'calls' // the dynamic calls' chats, in a command's channels
+const COMMAND_NAME = /^[a-z0-9_-]{1,32}$/
+const COMMAND_ALIAS = /^[^\s<>@#`]{1,32}$/
+// The games' own settings sections, shown inside their command
+const GAME_OF_COMMAND = { daily: 'daily', '8ball': 'eightBall', bet: 'bet', whosaid: 'whoSaid', wyr: 'wyr' }
+const openCommands = new Set() // rows left open, kept when the page redraws after saving
 
-/** commands: one row per command, grouped by category: on/off, mods only, wait and channels. */
+/** A list of chips (channels, roles…) with ✕, and a dropdown to add one. */
+function chipList(ids, { nameOf, options, onChange, empty, label }) {
+    const chips = ids.map((id) => h('span', { class: 'badge chip', title: id },
+        nameOf(id) ?? `⚠ ${id}`, ' ',
+        h('button', { class: 'link-btn', title: 'Tirar', onclick: () => onChange(ids.filter((x) => x !== id)) }, '✕'),
+    ))
+    const picker = h('select', { class: 'picker', 'aria-label': label },
+        h('option', { value: '' }, ids.length ? '+ adicionar' : empty),
+        options.filter(([id]) => !ids.includes(id)).map(([id, name]) => h('option', { value: id }, name)),
+        h('option', { value: '__other__' }, 'Outro ID…'),
+    )
+    picker.addEventListener('change', () => {
+        let id = picker.value
+        if (id === '__other__') {
+            id = prompt('ID:')?.trim() ?? ''
+            if (id && !SNOWFLAKE.test(id)) {
+                toast('ID inválido', 'error')
+                id = ''
+            }
+        }
+        if (id) onChange([...ids, id])
+        else picker.value = ''
+    })
+    return h('div', { class: 'row wrap' }, chips, picker)
+}
+
+/**
+ * commands: one row per command (on/off, name, aliases, description) and an arrow that opens its
+ * settings: name, aliases and description, who can use it, in which chats, the wait, and the
+ * game's own settings for the games.
+ */
 function editCommands(section, draft, onChange, ctx) {
     const list = ctx.commands
     const p = ctx.prefix
     const el = h('div', { class: 'commands-table' })
     const search = h('input', { type: 'search', placeholder: 'Procurar comando…', style: 'max-width:240px', oninput: () => render() })
-    const settingsOf = (name) => ({ ...COMMAND_DEFAULTS, ...draft[name] })
+    const items = ctx.lookup.items ?? []
+
+    const idOf = (c) => c.id ?? c.name
+    // What a command is called with the draft: saved values, else its file's
+    function identity(c) {
+        const s = draft[idOf(c)] ?? {}
+        const d = c.defaults ?? c
+        return { name: s.name || d.name, aliases: Array.isArray(s.aliases) ? s.aliases : d.aliases ?? [], description: s.description || d.description || '' }
+    }
+    const settingsOf = (c) => ({ enabled: true, access: 'everyone', roles: [], channels: [], cooldownSeconds: 0, ...draft[idOf(c)] })
+
     // Only what differs from the defaults is saved
-    function set(name, key, value, { redraw = true } = {}) {
-        const entry = { ...draft[name], [key]: value }
-        if (same(entry[key], COMMAND_DEFAULTS[key])) delete entry[key]
-        if (Object.keys(entry).length) draft[name] = entry
-        else delete draft[name]
+    function set(c, key, value, { redraw = true } = {}) {
+        const id = idOf(c)
+        const d = c.defaults ?? c
+        const defaults = { enabled: true, access: 'everyone', roles: [], channels: [], cooldownSeconds: 0, name: d.name, aliases: d.aliases ?? [], description: d.description ?? '' }
+        const entry = { ...draft[id], [key]: value }
+        if (same(entry[key], defaults[key]) || entry[key] === '' || entry[key] === null) delete entry[key]
+        if (entry.access !== 'roles') delete entry.roles
+        if (Object.keys(entry).length) draft[id] = entry
+        else delete draft[id]
         onChange(draft)
         if (redraw) render()
     }
-    const textChannels = () => (ctx.lookup.items ?? []).filter((i) => i.type === 'channel' && [0, 5, 2, 13].includes(i.typeCode ?? 0))
-    function channelsCell(name, ids) {
-        const chips = ids.map((id) => h('span', { class: 'badge', title: id },
-            ctx.lookup.get?.(id)?.name ?? `⚠ ${id}`, ' ',
-            h('button', { class: 'link-btn', title: 'Tirar', onclick: () => set(name, 'channels', ids.filter((x) => x !== id)) }, '✕'),
-        ))
-        const picker = h('select', { class: 'picker', 'aria-label': `Canais de ${p}${name}` },
-            h('option', { value: '' }, ids.length ? '+ canal' : 'Todos (+ limitar a um canal)'),
-            textChannels().filter((i) => !ids.includes(i.id)).map((i) => h('option', { value: i.id }, i.name)),
-            h('option', { value: '__other__' }, 'Outro ID…'),
-        )
-        picker.addEventListener('change', () => {
-            let id = picker.value
-            if (id === '__other__') {
-                id = prompt('ID do canal:')?.trim() ?? ''
-                if (id && !SNOWFLAKE.test(id)) {
-                    toast('ID inválido', 'error')
-                    id = ''
-                }
-            }
-            if (id) set(name, 'channels', [...ids, id])
-            else picker.value = ''
-        })
-        return h('div', { class: 'row wrap' }, chips, picker)
-    }
-    function setAll(names, on) {
-        for (const name of names) {
-            const entry = { ...draft[name], enabled: on }
-            if (on) delete entry.enabled
-            if (Object.keys(entry).length) draft[name] = entry
-            else delete draft[name]
-        }
-        onChange(draft)
+    function setAll(cmds, on) {
+        for (const c of cmds) set(c, 'enabled', on, { redraw: false })
         render()
     }
+
+    const channelOptions = () => [
+        [CALL_CHATS, '💬 Chats das calls (criadas pelo bot)'],
+        ...items.filter((i) => i.type === 'category').map((i) => [i.id, `📁 ${i.name} (categoria inteira)`]),
+        ...items.filter((i) => i.type === 'channel').map((i) => [i.id, i.name]),
+    ]
+    const channelName = (ref) => (ref === CALL_CHATS ? '💬 Chats das calls' : ctx.lookup.get?.(ref)?.name ?? null)
+    const roleOptions = () => items.filter((i) => i.type === 'role' && i.name !== '@everyone').map((i) => [i.id, i.name])
+
+    // A text box that changes the draft as you type and redraws the table when you leave it
+    function liveText(value, onInput, attrs) {
+        const input = textInput(value, onInput, attrs)
+        input.addEventListener('change', () => render())
+        return input
+    }
+
+    function details(c) {
+        const s = settingsOf(c)
+        const id = idOf(c)
+        const d = c.defaults ?? c
+        const who = h('select', {},
+            h('option', { value: 'everyone' }, 'Todos'),
+            h('option', { value: 'mods' }, 'Só mods'),
+            h('option', { value: 'roles' }, 'Só alguns cargos (e mods)'),
+        )
+        who.value = s.access
+        who.addEventListener('change', () => set(c, 'access', who.value))
+        const name = liveText(identity(c).name, (v) => set(c, 'name', v.trim().toLowerCase(), { redraw: false }), { class: 'mono short', maxlength: 32 })
+        const aliases = liveText(identity(c).aliases.join(', '), (v) => set(c, 'aliases', v.split(/[\s,]+/).map((a) => a.trim().toLowerCase()).filter(Boolean), { redraw: false }), { class: 'mono', style: 'width:100%' })
+        const description = liveText(identity(c).description, (v) => set(c, 'description', v.trim(), { redraw: false }), { maxlength: 100, style: 'width:100%' })
+        const cooldown = numberInput(s.cooldownSeconds, (v) => {
+            if (Number.isInteger(v) && v >= 0 && v <= 86400) set(c, 'cooldownSeconds', v, { redraw: false })
+            else cooldown.classList.add('invalid')
+        }, { min: 0, step: 1 })
+        const game = GAME_OF_COMMAND[id] && ctx.gameCards?.[GAME_OF_COMMAND[id]]
+        return h('div', { class: 'command-details' },
+            h('div', { class: 'fields' },
+                field('Nome', `Sem ${p} nem espaços. Original: ${d.name}`, name),
+                field('Aliases', `Outros nomes, separados por vírgulas. Originais: ${(d.aliases ?? []).join(', ') || 'nenhum'}`, aliases),
+                field('Descrição', 'No !help e no menu / (até 100 caracteres)', description),
+                field('Quem pode usar', c.permissions ? 'Além disto, precisa de uma permissão do Discord (é um comando de moderação)' : 'Os mods podem sempre', who),
+                s.access === 'roles' && field('Cargos', null, chipList(s.roles, { nameOf: (r) => ctx.lookup.get?.(r)?.name ?? null, options: roleOptions(), onChange: (v) => set(c, 'roles', v), empty: 'Escolhe um cargo…', label: 'Cargos' })),
+                field('Em que chats', 'Vazio = em todos. Uma categoria inclui todos os canais dela. Os mods podem usar em qualquer lado', chipList(s.channels, { nameOf: channelName, options: channelOptions(), onChange: (v) => set(c, 'channels', v), empty: 'Todos (escolhe para limitar)', label: 'Chats' })),
+                field('Espera por membro (segundos)', 'Entre dois usos do mesmo membro. 0 = sem espera. Os mods não esperam', cooldown),
+                c.usage && field('Como se usa', null, h('span', { class: 'mono muted' }, `${p}${identity(c).name} ${c.usage}`)),
+            ),
+            game && h('div', { class: 'command-game' }, game),
+        )
+    }
+
     function render() {
         const q = search.value.trim().toLowerCase().replace(/^[!/?]/, '')
-        const match = (c) => !q || [c.name, ...c.aliases].some((n) => n.includes(q)) || c.description.toLowerCase().includes(q)
-        const known = new Set(list.map((c) => c.name))
+        const match = (c) => {
+            const { name, aliases, description } = identity(c)
+            return !q || [name, idOf(c), ...aliases].some((n) => n.includes(q)) || description.toLowerCase().includes(q)
+        }
         const order = Object.keys(COMMAND_CATEGORIES)
         const groups = new Map()
-        for (const c of [...list].sort((a, b) => a.name.localeCompare(b.name))) {
+        for (const c of [...list].sort((a, b) => identity(a).name.localeCompare(identity(b).name))) {
             if (!match(c)) continue
             if (!groups.has(c.category)) groups.set(c.category, [])
             groups.get(c.category).push(c)
         }
         const cats = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
-        const off = list.filter((c) => settingsOf(c.name).enabled === false).length
-        const stale = Object.keys(draft).filter((name) => !known.has(name))
+        const off = list.filter((c) => settingsOf(c).enabled === false).length
         const body = cats.flatMap((cat) => {
             const cmds = groups.get(cat)
-            const names = cmds.map((c) => c.name)
             return [
                 h('tr', { class: 'group' },
-                    h('td', { class: 'what' }, COMMAND_CATEGORIES[cat] ?? cat),
-                    h('td', { colspan: 4 },
-                        h('button', { class: 'link-btn', onclick: () => setAll(names, true) }, 'ligar todos'), ' · ',
-                        h('button', { class: 'link-btn', onclick: () => setAll(names, false) }, 'desligar todos'),
+                    h('td', { colspan: 2 }),
+                    h('td', { colspan: 3 }, COMMAND_CATEGORIES[cat] ?? cat, ' ',
+                        h('span', { class: 'muted small', style: 'font-weight:400' },
+                            h('button', { class: 'link-btn', onclick: () => setAll(cmds, true) }, 'ligar todos'), ' · ',
+                            h('button', { class: 'link-btn', onclick: () => setAll(cmds, false) }, 'desligar todos'),
+                        ),
                     ),
                 ),
-                ...cmds.map((c) => {
-                    const s = settingsOf(c.name)
-                    const dim = s.enabled === false ? 'opacity:.55' : ''
-                    return h('tr', { style: 'cursor:default' },
-                        h('td', { class: 'what' },
-                            h('span', { class: 'label' }, h('span', { class: 'mono' }, `${p}${c.name}`), c.usage && h('span', { class: 'muted mono usage', title: c.usage }, ` ${c.usage}`)),
-                            h('span', { class: 'muted small' }, c.description, c.aliases.length ? ` (também ${c.aliases.map((a) => p + a).join(', ')})` : ''),
-                        ),
-                        h('td', {}, toggleInput(s.enabled !== false, (v) => set(c.name, 'enabled', v))),
-                        h('td', { style: dim }, c.permissions
-                            ? h('span', { class: 'muted small', title: 'Já precisa de uma permissão do Discord' }, 'já é')
-                            : toggleInput(s.modsOnly, (v) => set(c.name, 'modsOnly', v))),
-                        h('td', { style: dim }, (() => {
-                            const input = numberInput(s.cooldownSeconds, (v) => {
-                                // Typing doesn't redraw the table (the box would lose focus)
-                                if (Number.isInteger(v) && v >= 0 && v <= 86400) set(c.name, 'cooldownSeconds', v, { redraw: false })
-                                else input.classList.add('invalid')
-                            }, { min: 0, step: 1, title: 'Segundos entre usos, por membro. 0 = sem espera' })
-                            input.style.width = '6em'
-                            return input
-                        })()),
-                        h('td', { style: dim }, channelsCell(c.name, s.channels)),
+                ...cmds.flatMap((c) => {
+                    const id = idOf(c)
+                    const s = settingsOf(c)
+                    const { name, aliases, description } = identity(c)
+                    const open = openCommands.has(id)
+                    const toggle = () => {
+                        if (open) openCommands.delete(id)
+                        else openCommands.add(id)
+                        render()
+                    }
+                    const tags = [
+                        s.access === 'mods' && 'só mods',
+                        s.access === 'roles' && 'alguns cargos',
+                        s.channels.length && `${s.channels.length} chat${s.channels.length === 1 ? '' : 's'}`,
+                        s.cooldownSeconds && `espera ${s.cooldownSeconds} s`,
+                    ].filter(Boolean)
+                    const row = h('tr', { class: `command-row${open ? ' open' : ''}${s.enabled === false ? ' off' : ''}` },
+                        h('td', {}, h('button', { class: 'small-btn arrow', 'aria-expanded': String(open), title: open ? 'Fechar' : 'Abrir as definições', onclick: toggle }, open ? '▾' : '▸')),
+                        h('td', {}, toggleInput(s.enabled !== false, (v) => set(c, 'enabled', v))),
+                        h('td', { class: 'mono name', onclick: toggle }, `${p}${name}`),
+                        h('td', { class: 'mono muted small aliases' }, aliases.join(', ')),
+                        h('td', { class: 'small' }, description, tags.map((t) => h('span', { class: 'badge', style: 'margin-left:6px' }, t))),
                     )
+                    return open ? [row, h('tr', { class: 'details' }, h('td', { colspan: 5 }, details(c)))] : [row]
                 }),
             ]
         })
         el.replaceChildren(
             h('div', { class: 'row between', style: 'margin-bottom:10px' },
-                h('span', { class: 'muted small' }, `${list.length} comandos, ${off ? `${off} desligado${off === 1 ? '' : 's'}` : 'todos ligados'}. Os mods não têm espera nem limite de canais.`),
+                h('span', { class: 'muted small' }, `${list.length} comandos, ${off ? `${off} desligado${off === 1 ? '' : 's'}` : 'todos ligados'}. A seta abre as definições de cada um.`),
                 search,
             ),
             list.length
                 ? h('div', { class: 'table-wrap' }, h('table', { class: 'form-table' },
-                    h('thead', {}, h('tr', {}, h('th', {}, 'Comando'), h('th', {}, 'Ligado'), h('th', {}, 'Só mods'), h('th', { title: 'Por membro' }, 'Espera (s)'), h('th', {}, 'Canais'))),
+                    h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Ligado'), h('th', {}, 'Comando'), h('th', {}, 'Aliases'), h('th', {}, 'Descrição'))),
                     h('tbody', {}, body),
                 ))
                 : h('p', { class: 'muted' }, 'O bot não mandou a lista de comandos. Edita em JSON.'),
-            stale.length ? h('p', { class: 'muted small' }, `Definições de comandos que já não existem: ${stale.join(', ')} (ficam guardadas, sem efeito).`) : '',
         )
     }
     render()
-    return { el }
+    return {
+        el,
+        value() {
+            const owner = new Map()
+            for (const c of list) {
+                const { name, aliases, description } = identity(c)
+                if (!COMMAND_NAME.test(name)) throw new Error(`${p}${name}: o nome só pode ter letras minúsculas, números, - e _ (até 32)`)
+                const bad = aliases.find((a) => !COMMAND_ALIAS.test(a))
+                if (bad) throw new Error(`${p}${name}: alias inválido "${bad}"`)
+                if (description.length > 100) throw new Error(`${p}${name}: a descrição tem mais de 100 caracteres`)
+                if (settingsOf(c).access === 'roles' && !settingsOf(c).roles.length) throw new Error(`${p}${name}: escolhe pelo menos um cargo`)
+                for (const word of [name, ...aliases]) {
+                    if (owner.has(word) && owner.get(word) !== name) throw new Error(`"${word}" é usado por ${p}${owner.get(word)} e ${p}${name}`)
+                    owner.set(word, name)
+                }
+            }
+            return draft
+        },
+    }
 }
 
 function editJson(section, draft, onChange) {
@@ -1785,9 +1872,12 @@ async function configPage([tab]) {
             reload: render,
         }
         controllers = sections.map((section) => sectionEditor({ ...section, category: section.category ?? 'general', title: section.title ?? section.key }, ctx, updateSaveBar))
+        // The games' settings show inside their command (Comandos), not as cards of their own
+        const games = new Set(Object.values(GAME_OF_COMMAND))
+        ctx.gameCards = Object.fromEntries(controllers.filter((c) => games.has(c.section.key)).map((c) => [c.section.key, c.el]))
         for (const [id, panel] of panels) {
             if (id === 'env') continue
-            const list = controllers.filter((c) => c.section.category === id)
+            const list = controllers.filter((c) => c.section.category === id && !games.has(c.section.key))
             const scalars = list.filter((c) => c.el.classList.contains('scalar'))
             const others = list.filter((c) => !c.el.classList.contains('scalar'))
             panel.replaceChildren(

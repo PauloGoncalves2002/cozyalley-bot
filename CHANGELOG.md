@@ -5,6 +5,13 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.4.0 — 2026-12-20
+
+- **Ajuda das chamadas mais compacta.** A mensagem que o bot envia no chat de uma chamada nova está
+  arrumada em duas secções curtas, 🔊 Call e 🎵 Music, e passa a listar também os comandos de música. Só
+  aparecem os comandos que estão ligados; se uma secção ficar vazia, sai, e se nada estiver ligado a
+  mensagem não é enviada.
+
 ## 2.3.0 — 2026-12-19
 
 - **Ajuda nas chamadas.** Quando uma chamada é criada, o bot envia no chat de texto dela uma mensagem curta

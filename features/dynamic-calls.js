@@ -1,5 +1,5 @@
-const { ChannelType, Events, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
-const { categories, roles, prefix } = require('../config')
+const { ChannelType, EmbedBuilder, Events, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
+const { categories, roles, prefix, color } = require('../config')
 const { fetchAllMembers } = require('../lib/members')
 const { archiveAndDeleteChat } = require('../lib/call-backup')
 const log = require('../lib/logRoutes')
@@ -27,13 +27,35 @@ async function safeDelete(thing) {
     }
 }
 
-/** The first message in a new call's chat: what the call commands do, with an example of each. */
+/** The first message in a new call's chat: the call and music commands, side by side in one embed. */
 function callHelp(p = prefix) {
-    return [
-        '**Commands for this call** (only work while you are in it):',
-        `• \`${p}limit <number | auto | remove>\`: sets how many people can join. \`${p}limit 4\` lets in 4 people, \`${p}limit auto\` closes it at whoever is in it now, \`${p}limit remove\` takes the limit away.`,
-        `• \`${p}name <name>\`: renames the call and this chat. Example: \`${p}name Movie night\``,
-    ].join('\n')
+    const c = (cmd) => `\`${p}${cmd}\``
+    return new EmbedBuilder()
+        .setColor(color)
+        .addFields(
+            {
+                name: '🔊 Call',
+                value: [
+                    `${c('limit 4')} up to 4 people`,
+                    `${c('limit auto')} lock at who's here`,
+                    `${c('limit remove')} no limit`,
+                    `${c('name Movie night')} rename`,
+                ].join('\n'),
+                inline: true,
+            },
+            {
+                name: '🎵 Music',
+                value: [
+                    `${c('play <song | link>')}`,
+                    `${c('pause')} ${c('resume')} ${c('stop')}`,
+                    `${c('skip')} ${c('jump <n>')} ${c('seek <sec>')}`,
+                    `${c('queue')} ${c('shuffle')} ${c('repeat')}`,
+                    `${c('volume <0-100>')} ${c('effect')} ${c('lyrics')}`,
+                ].join('\n'),
+                inline: true,
+            },
+        )
+        .setFooter({ text: 'Call commands only work while you are in this call.' })
 }
 
 async function createCall(member) {
@@ -64,7 +86,7 @@ async function createCall(member) {
         throw err
     }
     // A failed help message must not undo the call
-    await chat.send({ content: callHelp(), allowedMentions: { parse: [] } }).catch((err) => console.error('dynamic-calls: help message failed:', err))
+    await chat.send({ embeds: [callHelp()], allowedMentions: { parse: [] } }).catch((err) => console.error('dynamic-calls: help message failed:', err))
     log('dynamicCalls', `Dynamic call created for ${member.user.tag}`)
 }
 

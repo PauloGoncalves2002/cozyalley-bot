@@ -44,7 +44,7 @@ test('a new call chat gets a message explaining the call commands', async () => 
     const { member, sent } = fakeMember({ leaves: false })
     await createCall(member)
     assert.strictEqual(sent.length, 1)
-    assert.strictEqual(sent[0].content, callHelp())
+    assert.deepStrictEqual(sent[0].embeds[0].toJSON(), callHelp().toJSON())
 })
 
 test('no help message is sent when the call is deleted at once', async () => {
@@ -53,7 +53,9 @@ test('no help message is sent when the call is deleted at once', async () => {
     assert.deepStrictEqual(sent, [])
 })
 
-test('the help message has an example of every call command', () => {
-    const help = callHelp('!')
+test('the help message has every call and music command', () => {
+    const help = JSON.stringify(callHelp('!').toJSON())
     for (const example of ['!limit 4', '!limit auto', '!limit remove', '!name ']) assert.ok(help.includes(example), example)
+    const music = require('fs').readdirSync(require('path').join(__dirname, '../commands/music')).map((f) => f.replace(/\.js$/, ''))
+    for (const cmd of music) assert.ok(help.includes(`!${cmd}`), cmd)
 })

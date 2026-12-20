@@ -5,10 +5,16 @@ module.exports = {
     usage: '<song | link>',
     aliases: ['p', 'toca', 'tocar'],
     slash: { options: [{ type: 'string', name: 'song', description: 'Song name, YouTube link or playlist', required: true }] },
-    run: async ({ client, message, text }) => {
+    texts: {
+        noVoice: 'You need to be in a voice channel to play music.',
+        noSong: 'What should I play?',
+        rateLimited: 'YouTube is limiting the bot right now. Try again in a while (up to an hour).',
+        failed: "I couldn't play that: {error}",
+    },
+    run: async ({ client, message, text, t }) => {
         const voiceChannel = message.member.voice.channel
-        if (!voiceChannel) return message.reply('You need to be in a voice channel to play music.')
-        if (!text) return message.reply('What should I play?')
+        if (!voiceChannel) return message.reply(t('noVoice'))
+        if (!text) return message.reply(t('noSong'))
 
         try {
             await client.distube.play(voiceChannel, text, {
@@ -20,10 +26,10 @@ module.exports = {
             if (isYouTubeRateLimit(err)) {
                 // YouTube blocks the server's IP for a while; not a bug, so not reported as an error
                 console.error(`Play: YouTube is rate-limiting the bot (${message.author.tag}: ${text.slice(0, 100)})`)
-                return message.reply('YouTube is limiting the bot right now. Try again in a while (up to an hour).')
+                return message.reply(t('rateLimited'))
             }
             console.error('Play failed:', err)
-            return message.reply(`I couldn't play that: ${err.message.slice(0, 1800)}`)
+            return message.reply(t('failed', { error: err.message.slice(0, 1800) }))
         }
     },
 }

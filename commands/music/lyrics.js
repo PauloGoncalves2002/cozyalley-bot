@@ -16,9 +16,10 @@ async function findLyrics(song) {
 module.exports = musicCommand({
     description: 'Shows the lyrics of the current song',
     aliases: ['letra'],
-    run: async ({ message, queue }) => {
+    texts: { notFound: 'Lyrics not found!' },
+    run: async ({ message, queue, t }) => {
         const result = await findLyrics(queue.songs[0]).catch((err) => console.error('lyrics:', err.message))
-        if (!result) return message.reply('Lyrics not found!')
+        if (!result) return message.reply(t('notFound'))
 
         const text = `**${result.artistName} - ${result.trackName}**\n\n${result.plainLyrics}`
         // Discord messages are limited to 2000 characters

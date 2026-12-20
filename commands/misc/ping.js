@@ -1,8 +1,9 @@
 module.exports = {
     description: 'Measures the delay of the bot',
-    run: async ({ client, message }) => {
-        const reply = await message.reply('Calculating ping...')
+    texts: { wait: 'Calculating ping...', result: 'Bot latency: {bot}ms, API latency: {api}ms' },
+    run: async ({ client, message, t }) => {
+        const reply = await message.reply(t('wait'))
         const ping = reply.createdTimestamp - message.createdTimestamp
-        return reply.edit(`Bot latency: ${ping}ms, API latency: ${client.ws.ping}ms`)
+        return reply.edit(t('result', { bot: ping, api: client.ws.ping }))
     },
 }

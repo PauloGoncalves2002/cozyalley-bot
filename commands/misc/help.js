@@ -5,7 +5,11 @@ const { isCommandAvailable } = require('../../lib/commandSettings')
 module.exports = {
     description: 'Lists all commands',
     aliases: ['ajuda', 'commands'],
-    run: async ({ client, message }) => {
+    texts: {
+        title: 'Commands',
+        footer: 'Every command also works with / instead of {prefix}',
+    },
+    run: async ({ client, message, t }) => {
         const byCategory = {}
         for (const command of new Set(client.commands.values())) {
             if (command.permissions && !message.member.permissions.has(command.permissions)) continue
@@ -14,8 +18,8 @@ module.exports = {
             ;(byCategory[command.category] ??= []).push(`\`${prefix}${command.name}${usage}\` - ${command.description}`)
         }
 
-        const embed = new EmbedBuilder().setColor(color).setTitle('Commands')
-        if (slashCommands) embed.setFooter({ text: `Every command also works with / instead of ${prefix}` })
+        const embed = new EmbedBuilder().setColor(color).setTitle(t('title'))
+        if (slashCommands) embed.setFooter({ text: t('footer', { prefix }) })
         for (const [category, lines] of Object.entries(byCategory)) {
             embed.addFields({ name: category[0].toUpperCase() + category.slice(1), value: lines.join('\n').slice(0, 1024) })
         }

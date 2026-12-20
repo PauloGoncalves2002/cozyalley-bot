@@ -7,28 +7,35 @@ const commitLink = (sha) => `[\`${sha.slice(0, 7)}\`](https://github.com/${versi
 module.exports = {
     description: 'Shows the version of the bot and whether it is up to date',
     aliases: ['v', 'versao'],
-    run: async ({ message }) => {
+    texts: {
+        noCheck: "Couldn't check GitHub right now.",
+        upToDate: '✅ Up to date with the latest release.',
+        outdated: "⚠️ Version [v{version}]({url}) is out. The new image may still be building, or the container hasn't been updated yet.",
+        commit: 'Commit:',
+        commitDate: 'Commit date:',
+        since: 'Running since:',
+        status: 'Status:',
+        unknown: 'unknown',
+    },
+    run: async ({ message, t }) => {
         const status = await latestRelease()
         let upToDate
-        if (!status) upToDate = "Couldn't check GitHub right now."
-        else if (status.upToDate) upToDate = '✅ Up to date with the latest release.'
-        else
-            upToDate =
-                `⚠️ Version [v${status.latest}](${status.url}) is out. ` +
-                'The new image may still be building, or the container hasn\'t been updated yet.'
+        if (!status) upToDate = t('noCheck')
+        else if (status.upToDate) upToDate = t('upToDate')
+        else upToDate = t('outdated', { version: status.latest, url: status.url })
 
         const embed = new EmbedBuilder()
             .setColor(color)
             .setTitle(`CozyAlley Bot v${version.number}`)
             .addFields(
-                { name: 'Commit:', value: version.commit ? commitLink(version.commit) : 'unknown', inline: true },
+                { name: t('commit'), value: version.commit ? commitLink(version.commit) : t('unknown'), inline: true },
                 {
-                    name: 'Commit date:',
-                    value: version.date ? `<t:${Math.floor(version.date.getTime() / 1000)}:f>` : 'unknown',
+                    name: t('commitDate'),
+                    value: version.date ? `<t:${Math.floor(version.date.getTime() / 1000)}:f>` : t('unknown'),
                     inline: true,
                 },
-                { name: 'Running since:', value: `<t:${Math.floor((Date.now() - process.uptime() * 1000) / 1000)}:R>`, inline: true },
-                { name: 'Status:', value: upToDate },
+                { name: t('since'), value: `<t:${Math.floor((Date.now() - process.uptime() * 1000) / 1000)}:R>`, inline: true },
+                { name: t('status'), value: upToDate },
             )
         return message.channel.send({ embeds: [embed] })
     },

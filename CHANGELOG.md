@@ -5,6 +5,18 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.7.0 — 2026-12-20
+
+- **Respostas em inglês.** Os jogos (`!8ball`, `!bet`, `!whosaid`, `!wyr`) e as outras mensagens que ainda
+  estavam em português passam a inglês: as respostas, os botões e as descrições. As perguntas do `!wyr`
+  que vêm de origem também (as que já foram mudadas no painel ficam como estão). O `!8ball` responde
+  Yes, No ou It's complicated. O `!recap` e o `!plex` continuam a responder na língua de cada membro.
+- **Textos editáveis.** Em Configurações → Comandos, a seta de cada comando mostra agora os **Textos**: tudo
+  o que o comando escreve (respostas, títulos, botões), cada um numa caixa. As palavras entre chavetas,
+  como `{member}`, são trocadas pelo valor certo; uma caixa vazia volta ao texto original, e há "repor o
+  original". Aplica-se logo. Cobre os comandos dos membros, dos jogos, da música e das calls, e o `!award`,
+  `!warn`, `!ban`, `!kick`, `!clean` e `!say`; os outros comandos de moderação ficam para depois.
+
 ## 2.6.0 — 2026-12-20
 
 - **Comandos em inglês.** `!aposta` passa a `!bet`, `!quemdisse` a `!whosaid` e `!perfil` a `!profile`. Os

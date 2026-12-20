@@ -1260,7 +1260,7 @@ function editWyr(section, draft, onChange, ctx) {
             top.el,
             h('h3', { style: 'margin:14px 0 6px' }, `Perguntas`),
             h('div', { class: 'table-wrap' },
-                h('table', { class: 'form-table' }, h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, '🅰️ Preferias…'), h('th', {}, '🅱️ …ou'), h('th', {}, ''))), body),
+                h('table', { class: 'form-table' }, h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, '🅰️ Would you rather…'), h('th', {}, '🅱️ …or'), h('th', {}, ''))), body),
             ),
             h('div', { class: 'row', style: 'margin-top:8px' },
                 h('button', { onclick: () => (rows.push({ a: '', b: '' }), render(), emit()) }, '+ Adicionar pergunta'),
@@ -1414,7 +1414,7 @@ function editCommands(section, draft, onChange, ctx) {
         const d = c.defaults ?? c
         const defaults = { enabled: true, access: 'everyone', roles: [], channels: [], cooldownSeconds: 0, name: d.name, aliases: d.aliases ?? [], description: d.description ?? '' }
         const entry = { ...draft[id], [key]: value }
-        if (same(entry[key], defaults[key]) || entry[key] === '' || entry[key] === null) delete entry[key]
+        if (same(entry[key], defaults[key]) || entry[key] === '' || entry[key] === null || entry[key] === undefined) delete entry[key]
         if (entry.access !== 'roles') delete entry.roles
         if (Object.keys(entry).length) draft[id] = entry
         else delete draft[id]
@@ -1460,6 +1460,32 @@ function editCommands(section, draft, onChange, ctx) {
             else cooldown.classList.add('invalid')
         }, { min: 0, step: 1 })
         const game = GAME_OF_COMMAND[id] && ctx.gameCards?.[GAME_OF_COMMAND[id]]
+        const textRows = Object.entries(c.texts ?? {}).map(([key, original]) => {
+            const saved = s.texts?.[key]
+            const changed = typeof saved === 'string' && saved !== original
+            const vars = [...new Set([...original.matchAll(/\{(\w+)\}/g)].map((m) => `{${m[1]}}`))]
+            const setText = (v) => {
+                const texts = { ...settingsOf(c).texts }
+                if (v === original || !v.trim()) delete texts[key]
+                else texts[key] = v
+                set(c, 'texts', Object.keys(texts).length ? texts : undefined, { redraw: false })
+            }
+            const area = textArea(changed ? saved : original, setText, { maxlength: 2000 })
+            area.addEventListener('change', () => render())
+            return h('tr', { style: 'cursor:default' },
+                h('td', { class: 'mono small', style: 'white-space:nowrap;vertical-align:top' }, key, changed && h('span', { class: 'badge accent', style: 'margin-left:6px' }, 'alterado')),
+                h('td', { style: 'width:100%' }, area,
+                    h('div', { class: 'muted small' },
+                        vars.length ? `Usa: ${vars.join(' ')}` : '',
+                        changed && h('button', { class: 'link-btn', style: 'margin-left:8px', onclick: () => {
+                            const texts = { ...settingsOf(c).texts }
+                            delete texts[key]
+                            set(c, 'texts', Object.keys(texts).length ? texts : undefined)
+                        } }, 'repor o original'),
+                    ),
+                ),
+            )
+        })
         return h('div', { class: 'command-details' },
             h('div', { class: 'fields' },
                 field('Nome', `Sem ${p} nem espaços. Original: ${d.name}`, name),
@@ -1472,6 +1498,11 @@ function editCommands(section, draft, onChange, ctx) {
                 c.usage && field('Como se usa', null, h('span', { class: 'mono muted' }, `${p}${identity(c).name} ${c.usage}`)),
             ),
             game && h('div', { class: 'command-game' }, game),
+            textRows.length && h('div', { class: 'command-texts' },
+                h('h3', { style: 'margin:14px 0 4px' }, 'Textos'),
+                h('p', { class: 'muted small', style: 'margin:0 0 6px' }, 'O que o comando escreve. As palavras entre chavetas, como {member}, são trocadas pelo valor certo. Vazio = o texto original.'),
+                h('div', { class: 'table-wrap' }, h('table', { class: 'form-table' }, h('tbody', {}, textRows))),
+            ),
         )
     }
 

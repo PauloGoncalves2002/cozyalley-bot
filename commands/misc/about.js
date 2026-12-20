@@ -13,13 +13,23 @@ module.exports = {
     usage: '[user]',
     aliases: ['sobre'],
     slash: { options: [{ type: 'user', name: 'user', description: 'Whose information to show (you, if empty)' }] },
-    run: async ({ message, args }) => {
+    texts: {
+        notFound: 'Couldn\'t find a member called "{name}" in the server.',
+        bot: "You can't do that with bots...",
+        noSurvey: "{member} hasn't completed the welcome survey yet.",
+        infoTitle: '{member} - Info',
+        statsTitle: '{member} - Stats',
+        xpTitle: '{member} - Xp',
+        noDescription: 'nothing yet',
+        unknown: 'unknown',
+    },
+    run: async ({ message, args, t }) => {
         const member = getMember(message, args.join(' '))
-        if (!member) return message.reply({ content: `Couldn't find a member called "${args.join(' ')}" in the server.`, allowedMentions: { parse: [] } })
-        if (member.user.bot) return message.reply("You can't do that with bots...")
+        if (!member) return message.reply({ content: t('notFound', { name: args.join(' ') }), allowedMentions: { parse: [] } })
+        if (member.user.bot) return message.reply(t('bot'))
 
         const userDb = await User.findOne({ discordId: member.id })
-        if (!userDb) return message.reply(`${member.displayName} hasn't completed the welcome survey yet.`)
+        if (!userDb) return message.reply(t('noSurvey', { member: member.displayName }))
 
         const [own, xp, invites] = await Promise.all([xpStore.getOwnXp(member.id), getXp(member.id), xpStore.getInvites(member.id)])
         const shown = await names.who(message.client, [invites.inviter, userDb.accFrom]) // people who left: by name
@@ -29,7 +39,7 @@ module.exports = {
         const age = getAge(userDb.birthday)
         const info = new EmbedBuilder()
             .setColor(memberColor(member))
-            .setTitle(`${member.displayName} - Info`)
+            .setTitle(t('infoTitle', { member: member.displayName }))
             .setThumbnail(member.user.displayAvatarURL())
             .addFields(
                 { name: 'Gender:', value: GENDERS[userDb.gender] ?? 'unknown', inline: true },
@@ -42,13 +52,13 @@ module.exports = {
                 },
                 { name: 'Member since:', value: date(userDb.firstJoin), inline: true },
                 { name: 'Invited by:', value: invites.inviter ? shown.get(invites.inviter) ?? `<@${invites.inviter}>` : '-', inline: true },
-                { name: 'About me:', value: (userDb.description || 'nothing yet').slice(0, 1024) },
+                { name: 'About me:', value: (userDb.description || t('noDescription')).slice(0, 1024) },
             )
         if (userDb.accFrom) info.addFields({ name: 'Secondary account of:', value: shown.get(userDb.accFrom) ?? `<@${userDb.accFrom}>` })
 
         const stats = new EmbedBuilder()
             .setColor(memberColor(member))
-            .setTitle(`${member.displayName} - Stats`)
+            .setTitle(t('statsTitle', { member: member.displayName }))
             .addFields(
                 {
                     name: 'Main chats:',
@@ -95,7 +105,7 @@ module.exports = {
         const n = (x) => numberWithSpaces(x)
         const xpEmbed = new EmbedBuilder()
             .setColor(memberColor(member))
-            .setTitle(`${member.displayName} - Xp`)
+            .setTitle(t('xpTitle', { member: member.displayName }))
             .addFields(
                 { name: 'ChatXp:', value: n(xp.chatXp), inline: true },
                 { name: 'CallXp:', value: n(xp.callXp), inline: true },
@@ -104,7 +114,7 @@ module.exports = {
                 { name: 'WarnsXp:', value: xp.warnsXp ? `-${n(xp.warnsXp)}` : '0', inline: true },
                 { name: 'FromOtherAccountsXp:', value: n(xp.otherAccsXp), inline: true },
                 { name: 'DailyXp:', value: n(xp.dailyXp), inline: true },
-                { name: 'JogosXp:', value: xp.gamesXp < 0 ? `-${n(-xp.gamesXp)}` : n(xp.gamesXp), inline: true },
+                { name: 'GamesXp:', value: xp.gamesXp < 0 ? `-${n(-xp.gamesXp)}` : n(xp.gamesXp), inline: true },
                 { name: 'TOTAL:', value: n(xp.totalXp), inline: true },
             )
 

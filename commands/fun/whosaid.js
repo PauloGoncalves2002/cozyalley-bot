@@ -1,7 +1,7 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ComponentType, EmbedBuilder, MessageFlags, PermissionFlagsBits, SnowflakeUtil } = require('discord.js')
 const config = require('../../config')
 const { numberWithSpaces: n, logError } = require('../../lib/utils')
-const { servers, pick, recordGameXp } = require('../../lib/games')
+const { servers, pick, recordGameXp, GAME_TEXTS } = require('../../lib/games')
 const { fetchAllMembers } = require('../../lib/members')
 
 // "Quem disse?": the bot shows an old message from one of the chats with XP (config.xpChannels),
@@ -75,15 +75,31 @@ function quote(text) {
     return clipped.split('\n').map((line) => `> ${line}`).join('\n')
 }
 
-const nameOf = (guild, id) => (guild.members.cache.get(id)?.displayName ?? 'Alguém').slice(0, 80)
+const nameOf = (guild, id, t) => (guild.members.cache.get(id)?.displayName ?? t('someone')).slice(0, 80)
 
 module.exports = {
-    description: 'Adivinha quem escreveu uma mensagem antiga do servidor e ganha XP',
+    description: 'Guess who wrote an old message of the server and win XP',
     aliases: ['quemdisse', 'quemfoi'],
-    run: async ({ message }) => {
+    texts: {
+        ...GAME_TEXTS,
+        notFound: "I couldn't find a good message to guess. Try again in a bit.",
+        title: '🕵️ Who said it?',
+        question: '{quote}\n\nIn {channel}, {date}. You have **{seconds} seconds**, one guess each.',
+        prize: ' The first to get it right wins **{xp} XP**.',
+        someone: 'Someone',
+        isAuthor: "You wrote this, so you can't play. 🤫",
+        guessed: 'You already made your guess.',
+        wrong: 'Wrong! ❌',
+        answer: 'It was **{author}**, in {channel}, {date}. [See the message]({url})',
+        winner: '🏆 {winner} got it first!',
+        winnerXp: '🏆 {winner} got it first and wins **{xp} XP**!',
+        nobodyRight: 'Nobody got it right. 😅',
+        nobodyAnswered: 'Nobody answered in time.',
+    },
+    run: async ({ message, t }) => {
         const cfg = config.whoSaid
         const { guild } = message
-        const blocked = servers.blocked(guild.id, 'quemdisse')
+        const blocked = servers.blocked(guild.id, 'quemdisse', { t })
         if (blocked) return message.reply(blocked)
 
         servers.start(guild.id, 'quemdisse')
@@ -91,7 +107,7 @@ module.exports = {
         try {
             await fetchAllMembers(guild).catch(() => null) // so every author still here can be a button
             const found = await findMessage(guild, cfg)
-            if (!found) return message.reply('Não encontrei nenhuma mensagem boa para adivinhar. Tenta outra vez daqui a pouco.')
+            if (!found) return message.reply(t('notFound'))
             played = true
             const { msg, batch } = found
             const options = optionsFor(msg, batch, guild)
@@ -99,14 +115,14 @@ module.exports = {
 
             const question = new EmbedBuilder()
                 .setColor(config.color)
-                .setTitle('🕵️ Quem disse?')
-                .setDescription(`${quote(msg.content)}\n\nEm ${msg.channel}, ${date}. Tens **${cfg.seconds} segundos**, só um palpite por pessoa.${cfg.reward ? ` O primeiro a acertar ganha **${n(cfg.reward)} XP**.` : ''}`)
+                .setTitle(t('title'))
+                .setDescription(t('question', { quote: quote(msg.content), channel: msg.channel, date, seconds: cfg.seconds }) + (cfg.reward ? t('prize', { xp: n(cfg.reward) }) : ''))
             const row = (disabled = false, reveal = false) =>
                 new ActionRowBuilder().addComponents(
                     options.map((id) =>
                         new ButtonBuilder()
                             .setCustomId(`who:${id}`)
-                            .setLabel(nameOf(guild, id))
+                            .setLabel(nameOf(guild, id, t))
                             .setStyle(reveal && id === msg.author.id ? ButtonStyle.Success : ButtonStyle.Secondary)
                             .setDisabled(disabled),
                     ),
@@ -119,10 +135,10 @@ module.exports = {
                 const collector = game.createMessageComponentCollector({ componentType: ComponentType.Button, time: cfg.seconds * 1000 })
                 collector.on('collect', async (i) => {
                     const reply = (content) => i.reply({ content, flags: MessageFlags.Ephemeral }).catch(logError('!quemdisse: reply'))
-                    if (i.user.id === msg.author.id && !cfg.authorCanPlay) return reply('Foste tu que escreveste isto, por isso não podes jogar. 🤫')
-                    if (guessed.has(i.user.id)) return reply('Já deste o teu palpite.')
+                    if (i.user.id === msg.author.id && !cfg.authorCanPlay) return reply(t('isAuthor'))
+                    if (guessed.has(i.user.id)) return reply(t('guessed'))
                     guessed.add(i.user.id)
-                    if (i.customId !== `who:${msg.author.id}`) return reply('Errado! ❌')
+                    if (i.customId !== `who:${msg.author.id}`) return reply(t('wrong'))
                     winner = i.member ?? (await guild.members.fetch(i.user.id))
                     collector.stop('won')
                     await i.deferUpdate().catch(logError('!quemdisse: deferUpdate'))
@@ -131,11 +147,11 @@ module.exports = {
             })
 
             const author = msg.member ?? guild.members.cache.get(msg.author.id)
-            const lines = [quote(msg.content), '', `Foi **${author?.displayName ?? msg.author.username}**, em ${msg.channel}, ${date}. [Ver mensagem](${msg.url})`, '']
+            const lines = [quote(msg.content), '', t('answer', { author: author?.displayName ?? msg.author.username, channel: msg.channel, date, url: msg.url }), '']
             if (winner) {
                 if (cfg.reward) await recordGameXp(winner, 'quemdisse', cfg.reward)
-                lines.push(`🏆 ${winner} acertou primeiro${cfg.reward ? ` e ganha **${n(cfg.reward)} XP**` : ''}!`)
-            } else lines.push(guessed.size ? 'Ninguém acertou. 😅' : 'Ninguém respondeu a tempo.')
+                lines.push(cfg.reward ? t('winnerXp', { winner, xp: n(cfg.reward) }) : t('winner', { winner }))
+            } else lines.push(guessed.size ? t('nobodyRight') : t('nobodyAnswered'))
             const result = EmbedBuilder.from(question).setDescription(lines.join('\n')).setColor(winner ? 0x57f287 : 0x99aab5)
             await game.edit({ embeds: [result], components: [row(true, true)], allowedMentions: { parse: [] } }).catch(logError('!quemdisse: showing the answer', { ignoreGone: true }))
         } finally {

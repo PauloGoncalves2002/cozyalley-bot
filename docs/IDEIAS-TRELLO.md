@@ -154,7 +154,7 @@ do Discord.
 | Regra/sistema para contas secundárias | ✅ | `!alt` |
 | Rastrear quem convidou quem | ✅ | |
 | Comando "árvore de convites" | 🟡 | Existe no painel web (não como comando) |
-| Histórico do chat das chamadas | ⬜ | Guardar o chat privado da chamada dinâmica antes de ser apagado (como já se faz com o questionário) |
+| Histórico do chat das chamadas | ✅ | O chat da chamada dinâmica é guardado como ficheiro de texto antes de ser apagado (`lib/call-backup.js`, canais em Configurações → Logs e arquivos) |
 | Looking for group automático | ⬜ | `!lookingfor cs` → o bot menciona quem está online e à procura desse jogo |
 | User stats com gráficos (Canvas) | ⬜ | Demografia do servidor, atividade de um utilizador, atividade do servidor |
 | Limite da chamada com emojis (reações em vez de comando) | ⬜ | Hoje faria mais sentido com botões |

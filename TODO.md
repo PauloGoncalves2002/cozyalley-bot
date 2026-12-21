@@ -56,6 +56,7 @@ novas, mas pode lembrá-las.
 | Data | Ideia | Origem |
 | --- | --- | --- |
 | 2026-12-17 | Benefícios por rank – lista (editável no painel) do que cada rank desbloqueia, no `!rank`, no anúncio de subida e num `!ranks` | Trello [Lista de Beneficios](https://trello.com/c/chqitvzc/19-lista-de-beneficios) |
+| 2026-12-21 | Anti-publicidade – apagar convites de outros servidores Discord (`discord.gg/…`, `discord.com/invite/…`) publicados por quem não é mod, avisar por DM e registar no server-log; interruptor e canais permitidos no painel | Trello (Eventos automáticos) |
 
 ## Ideias rejeitadas ou ignoradas
 

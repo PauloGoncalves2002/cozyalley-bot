@@ -114,7 +114,7 @@ As ideias de rádio e de skip vêm do tempo dos bots de música/rádio separados
 
 | Ideia | Estado |
 |---|---|
-| Anti-publicidade | ⬜ |
+| Anti-publicidade | ⬜ planeado (ver *Ideias para outro dia* no `TODO.md`) |
 | Reação automática com emojis ("auto emoji rate") | ⬜ |
 | Canais que escalam (salas dinâmicas) | ✅ |
 | Questionário de boas-vindas | ✅ |

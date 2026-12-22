@@ -6,29 +6,28 @@ Regras para qualquer agente (Claude, Codex e outros). Não há `CLAUDE.md`: o Cl
 
 - Node.js 22 (é o que a CI usa).
 - Instalar: `npm ci`
-- Correr: `npm start` (precisa de `TOKEN` e `MONGO_URI`; ver `README.md`).
-- Antes de abrir um PR: `npm run check`, `npm run lint` e `npm test`. A CI corre os três em cada PR.
+- Correr: `npm start` (precisa de `TOKEN` e `MONGO_URI`; ver `README.md`). Para experimentar usa `BOT_MODE=dev`: o modo
+  por omissão (`main`) é o bot a sério, que cria canais e muda cargos no servidor.
+- Verificar: `npm run check`, `npm run lint` e `npm test`. Nenhum precisa do Discord nem da base de dados. Um só ficheiro de
+  testes: `node --test test/xp.test.js`.
+
+Antes de dar o trabalho por acabado, corre as três verificações.
 
 ## Git: branches, commits e PRs
 
-- `main` é o único branch permanente e tem de estar sempre pronto a lançar. Nunca fazer push direto
-  para `main`: tudo entra por PR.
-- Um branch por assunto, criado a partir do `main` mais recente, com o nome `tipo/descricao-curta`
-  (ex.: `feat/perfil-web`, `fix/reconnect`). Se a ferramenta impuser um prefixo (o Claude Code cria
-  `claude/...`), fica `claude/tipo-descricao-curta`.
-- Commits e título do PR no formato [Conventional Commits](https://www.conventionalcommits.org/):
-  `tipo: descrição`. Tipos: `feat` (novidade), `fix` (correção), `docs`, `refactor`, `test`,
-  `chore` (dependências, CI, arrumações). Ex.: `feat: slash commands give XP`.
-- Alteração que parte compatibilidade (variável de ambiente nova obrigatória, dados antigos que deixam de
-  servir, comando removido): `feat!:` ou `fix!:`, e explicar no PR o que é preciso fazer.
-- Merge com **squash**: o título do PR passa a ser o commit em `main`, por isso tem de seguir o formato
-  acima. O branch apaga-se depois do merge.
-- Na descrição do PR: o que mudou, que ficheiros, o que foi e não foi testado.
+- `main` é o único branch permanente e está sempre pronto a lançar. Tudo entra por PR, nunca por push direto.
+- Um branch por assunto, a partir do `main` mais recente: `tipo/descricao-curta` (ex.: `feat/perfil-web`,
+  `fix/reconnect`). Se a ferramenta impuser um prefixo, fica `claude/tipo-descricao-curta`.
+- Commits e título do PR em [Conventional Commits](https://www.conventionalcommits.org/), em inglês:
+  `feat`, `fix`, `docs`, `refactor`, `test`, `chore` (dependências, CI, arrumações). Ex.: `feat: slash commands give XP`.
+- Se partir compatibilidade (variável de ambiente nova obrigatória, dados antigos que deixam de servir, comando removido):
+  `feat!:` ou `fix!:`, e o PR explica o que é preciso fazer.
+- Merge com **squash**: o título do PR passa a ser o commit em `main`. O branch apaga-se depois do merge.
+- Descrição do PR: o que mudou, que ficheiros, que verificações correste e com que resultado, e o que ficou por testar.
 
 ## Versões
 
-O bot segue [versões semânticas](https://semver.org/lang/pt-BR/) (`MAIOR.MENOR.CORREÇÃO`). A versão é a do
-`package.json` e aparece no `!version`, no arranque e no painel web.
+A versão é a do `package.json` e aparece no `!version`, no arranque e no painel web.
 
 Cada PR que muda o bot sobe a versão. PRs que só mexem em documentação, CI ou testes (`*.md`, `docs/`,
 `.github/`, `test/`) **não** sobem a versão nem criam release; as notas, se as houver, ficam em
@@ -50,6 +49,16 @@ Para subir a versão:
   publica também `:latest`, `:X.Y.Z` e `:X.Y`, e cria a etiqueta `vX.Y.Z` e a release no GitHub com as notas
   do `CHANGELOG.md`. O Watchtower no Unraid segue `:latest`, por isso o bot atualiza-se sozinho alguns
   minutos depois do merge.
+
+## A ter em conta
+
+- O repositório é público: tokens, chaves e dados de membros não entram no código, nos testes nem nas capturas.
+- O que se guarda no painel web fica na base de dados e sobrepõe-se ao `config.js`. Mudar um valor por omissão no
+  `config.js` não muda o bot se esse valor já foi guardado no painel; avisa no PR quando for o caso.
+- As definições de cada comando guardam-se pelo nome do ficheiro. Ao mudar o nome a um ficheiro de `commands/`, acrescenta
+  o par a `RENAMED` em `lib/commandSettings.js`, senão perdem-se.
+- Mudar `lib/xpRules.js` recalcula também o XP antigo de toda a gente. Se a regra só deve valer daqui para a frente,
+  precisa de uma data de início, como `BIRTHDAY_FROM`.
 
 ## Língua
 

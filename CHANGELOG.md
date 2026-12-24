@@ -5,6 +5,10 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.7.1 — 2026-12-24
+
+- Dependências atualizadas: `discord.js` 14.29.0. Nada muda nos comandos nem no painel.
+
 ## 2.7.0 — 2026-12-20
 
 - **Respostas em inglês.** Os jogos (`!8ball`, `!bet`, `!whosaid`, `!wyr`) e as outras mensagens que ainda

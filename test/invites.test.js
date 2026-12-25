@@ -29,7 +29,7 @@ test('unclear cases give null', () => {
 
 test('setting an inviter that would make a loop is refused', async (t) => {
     const User = require('../models/user-schema')
-    const { wouldLoop } = require('../commands/mod/invitedby')
+    const { wouldLoop } = require('../commands/members/invitedby')
     // 111 invited 222, 222 invited 333; 444 has an old 'error' entry
     const invitedBy = { 222: '111', 333: '222', 444: 'error' }
     t.mock.method(User, 'findOne', ({ discordId }) => ({ lean: async () => ({ invitedById: invitedBy[discordId] }) }))

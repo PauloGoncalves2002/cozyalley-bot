@@ -33,7 +33,7 @@ alone ×0.1 · 2 people ×1 · 3 ×1.25 · 4 ×1.35 · 5 ×1.5 · 6+ ×1.35
 **👥 Secondary accounts**: their XP counts for the main account (chat as chat, call as call...). Only the main account has a rank and shows in `!top`.
 
 Ranks: <#782340549268209681>
-Commands: `!rank` · `!about` · `!top [total | chat | call]` · `!daily`
+Commands: `!rank` · `!xp` · `!top [total | chat | call]` · `!daily`
 
 ===== #xp-system · message 2/2 · 🇵🇹 🇧🇷 =====
 
@@ -62,7 +62,7 @@ sozinho ×0,1 · 2 pessoas ×1 · 3 ×1,25 · 4 ×1,35 · 5 ×1,5 · 6+ ×1,35
 **👥 Contas secundárias**: o XP delas conta para a conta principal (chat como chat, call como call...). Só a conta principal tem rank e aparece no `!top`.
 
 Ranks: <#782340549268209681>
-Comandos: `!rank` · `!about` · `!top [total | chat | call]` · `!daily`
+Comandos: `!rank` · `!xp` · `!top [total | chat | call]` · `!daily`
 
 # #rank-system
 

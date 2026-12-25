@@ -365,8 +365,8 @@ async function profilePage([id] = []) {
                 field('Idioma', 'O idioma das DMs do bot', select('language', PROFILE_LANGUAGES)),
                 field('Linktree', 'O nome de utilizador ou o link', textInput(p.linktree ?? '', (v) => set('linktree')(v.trim() || null), { placeholder: 'ex.: o.meu.nome' })),
             ),
-            field('Descrição', 'Aparece no !about', h('div', {}, description, counter)),
-            h('div', { class: 'row', style: 'margin-top:12px' }, save, h('span', { class: 'muted small' }, `Também no Discord: !perfil <campo> <valor>${data.mod ? ' (mods: !perfil @membro <campo> <valor>)' : ''}`)),
+            field('Descrição', 'Aparece no !profile', h('div', {}, description, counter)),
+            h('div', { class: 'row', style: 'margin-top:12px' }, save, h('span', { class: 'muted small' }, `Também no Discord: !editprofile <campo> <valor>${data.mod ? ' (mods: !editprofile @membro <campo> <valor>)' : ''}`)),
         )
         : h('div', { class: 'card' }, who, h('p', { class: 'muted' }, 'Ainda não começou o inquérito de boas-vindas, por isso não tem perfil.'))
 
@@ -712,7 +712,7 @@ const LOG_ROWS = [
     ['Moderação e comandos', {
         moderation: ['Ban e kick pelo bot', 'Sem nenhum canal, a confirmação aparece onde se usou o comando'],
         modXp: ['XP dado/tirado por mods', '!award e !warn'],
-        modEdits: ['Alts, "convidado por" e perfis', 'Alts e convites alterados por mods, e perfis editados (!perfil e painel)'],
+        modEdits: ['Alts, "convidado por" e perfis', 'Alts e convites alterados por mods, e perfis editados (!editprofile e painel)'],
         commands: ['Comandos usados', 'Quem usou o quê'],
         commandDenied: ['Comandos negados', 'Sem permissão'],
     }],
@@ -1277,7 +1277,7 @@ function editWyr(section, draft, onChange, ctx) {
     }
 }
 
-const SURVEY_QUESTIONS = { gender: 'Género', location: 'De onde és', birthday: 'Data de nascimento (dá o XP de aniversário)', description: 'Descrição (aparece no !about)' }
+const SURVEY_QUESTIONS = { gender: 'Género', location: 'De onde és', birthday: 'Data de nascimento (dá o XP de aniversário)', description: 'Descrição (aparece no !profile)' }
 const SURVEY_LANGS = [['pt', 'Português'], ['en', 'English']]
 
 /** A text box that grows with its text, for the survey's texts. */
@@ -1353,7 +1353,17 @@ function editSurvey(section, draft, onChange, ctx) {
 
 // ---- Commands tab ----
 
-const COMMAND_CATEGORIES = { misc: 'Gerais', fun: 'Jogos', music: 'Música', call: 'Chamadas', mod: 'Moderação', dev: 'Testes (bot dev)' }
+const COMMAND_CATEGORIES = {
+    misc: 'Gerais',
+    profile: 'Perfil e XP',
+    fun: 'Jogos',
+    music: 'Música',
+    call: 'Chamadas',
+    mod: 'Moderação',
+    members: 'Gerir XP e membros',
+    bot: 'Bot',
+    dev: 'Testes (bot dev)',
+}
 const CALL_CHATS = 'calls' // the dynamic calls' chats, in a command's channels
 const COMMAND_NAME = /^[a-z0-9_-]{1,32}$/
 const COMMAND_ALIAS = /^[^\s<>@#`]{1,32}$/

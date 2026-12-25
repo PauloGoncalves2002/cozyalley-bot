@@ -2,11 +2,13 @@ const { EmbedBuilder } = require('discord.js')
 const User = require('../../models/user-schema')
 const { prefix } = require('../../config')
 const { memberColor } = require('../../lib/utils')
+const { currentName } = require('../../lib/commandSettings')
 const { FIELDS, fieldOf, isModMember, profileOf, editProfile } = require('../../lib/profile')
 
-// !profile: shows and edits a member's profile (gender, location, birthday, description, language,
+// !editprofile: edits a member's profile (gender, location, birthday, description, language,
 // Linktree). Everyone edits their own; mods can edit anyone's. Also in the web panel (Perfil).
-// The Linktree is set here too (!profile linktree <link>); !linktree was removed as redundant.
+// Without a field it shows the current values and how to change them. !profile (about.js) is the
+// one for seeing who someone is.
 
 const MENTION = /^<@!?(\d{17,20})>$|^(\d{17,20})$/
 const GENDERS = { m: 'Male', f: 'Female' }
@@ -30,14 +32,14 @@ function profileEmbed(member, profile, t) {
 }
 
 const help = (mod) =>
-    `Use \`${prefix}profile <field> <value>\` to change yours (\`-\` removes it). Fields: ${Object.keys(FIELDS).map((f) => `\`${f}\``).join(', ')}.\n` +
+    `Use \`${prefix}${currentName('editprofile')} <field> <value>\` to change yours (\`-\` removes it). Fields: ${Object.keys(FIELDS).map((f) => `\`${f}\``).join(', ')}.\n` +
     'Gender: M or F · Birthday: day-month-year, e.g. 30-12-2000 (once set, only a mod can change it) · Language: PT or EN.' +
-    (mod ? `\nMods: \`${prefix}profile @member <field> <value>\`.` : '')
+    (mod ? `\nMods: \`${prefix}${currentName('editprofile')} @member <field> <value>\`.` : '')
 
 module.exports = {
-    description: "Shows or edits a profile (gender, location, birthday, description...). Mods can edit anyone's",
+    description: "Edits your profile (gender, location, birthday, description, Linktree...). Mods can edit anyone's",
     usage: '[@user] [field] [value]',
-    aliases: ['perfil', 'editprofile'],
+    aliases: ['profileedit', 'editarperfil'],
     slash: {
         ephemeral: true,
         options: [

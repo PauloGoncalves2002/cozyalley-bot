@@ -147,7 +147,13 @@ test('who can use a command, and in which chats (call chats too)', (t) => {
 })
 
 test('saved settings move to the new English ids, modsOnly becomes access', () => {
-    const { value, changed } = commandSettings.migrateIds({ aposta: { cooldownSeconds: 5 }, perfil: { modsOnly: true }, ping: { enabled: false } })
+    const { value, changed } = commandSettings.migrateIds({ aposta: { cooldownSeconds: 5 }, perfil: { modsOnly: true, aliases: ['perfil'] }, ping: { enabled: false } })
     assert.equal(changed, true)
-    assert.deepEqual(value, { bet: { cooldownSeconds: 5 }, profile: { access: 'mods' }, ping: { enabled: false } })
+    assert.deepEqual(value, { bet: { cooldownSeconds: 5 }, editprofile: { access: 'mods' }, ping: { enabled: false } })
+})
+
+test('settings of the old !profile move to !editprofile once, without its names', () => {
+    const first = commandSettings.migrateIds({ profile: { cooldownSeconds: 5, aliases: ['perfil'] }, about: { access: 'mods' } })
+    assert.deepEqual(first.value, { editprofile: { cooldownSeconds: 5 }, about: { access: 'mods' } })
+    assert.equal(commandSettings.migrateIds(first.value).changed, false)
 })

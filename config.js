@@ -19,7 +19,7 @@ module.exports = {
     prefix: process.env.PREFIX?.trim() || (isDev ? '?' : '!'),
     // In dev, only members with Administrator can use commands (ADMINS_ONLY=false to allow everyone).
     adminsOnly: flag('ADMINS_ONLY', isDev),
-    // Every command also as a slash command (/play, /about...). SLASH_COMMANDS=false to turn off.
+    // Every command also as a slash command (/play, /profile...). SLASH_COMMANDS=false to turn off.
     slashCommands: flag('SLASH_COMMANDS', true),
 
     // Feature folders/files in ./features that can be switched off. Each can be
@@ -133,7 +133,7 @@ module.exports = {
         jokes: true, // a joke reply when someone literally writes "anything to finish"
         // The questions, in this order, after the language. Each can be turned off (`enabled`) or
         // made required (`skippable: false`). `hint` and `example` can be empty. The answers they
-        // save are fixed: gender (M/F), location, birthday (birthday XP) and description (!about).
+        // save are fixed: gender (M/F), location, birthday (birthday XP) and description (!profile).
         questions: {
             gender: {
                 enabled: true,
@@ -204,7 +204,7 @@ module.exports = {
         serverPage: true, // the page "O ano da CozyAlley no Plex"
     },
 
-    // !daily (commands/misc/daily.js, lib/xpRules.js). Editable in the web panel (Configurações →
+    // !daily (commands/profile/daily.js, lib/xpRules.js). Editable in the web panel (Configurações →
     // Jogos), without a restart. Changing the XP values recalculates every past !daily too.
     // Rank streak: each day without dropping a rank adds XP in chats and calls, until a drop starts
     // it again (a promotion keeps it). Editable in the web panel (Configurações → XP); changing it

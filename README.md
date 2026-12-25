@@ -21,7 +21,7 @@ num container Docker que se atualiza sozinho a cada versão lançada (ver [`AGEN
 | **Contas secundárias** | Uma conta ligada a outra com `!alt` dá todo o seu XP à conta principal, categoria a categoria (chat como chat, call como call...), e não conta para o bónus de grupo nas chamadas. Não tem rank nem aparece no `!top`. | `XP` |
 | **Registo de XP** | Cada mensagem, tempo em chamada e `!daily` fica guardado como um evento (`xpEvents`), sem o XP. O XP sai das regras em `lib/xpRules.js`: mudar uma regra (no código ou o XP por canal no painel web) faz o bot recalcular tudo, passado incluído, e também as fotos diárias usadas pelos ranks. Os comandos leem o XP da memória, por isso respondem logo. Ver *Como o XP é guardado* abaixo. | `XP` |
 | **Recap anual** | O ano de cada membro: mensagens, horas em call, mapa de calor por dia, canais onde mais escreveu (os chats das calls contam como um), com quem esteve mais em call, dia e hora favoritos, posição no servidor e uma etiqueta divertida. No painel (aba Recap, um separador por ano, com uma introdução em slides e uma imagem para partilhar), com `/recap`, e por DM a 1 de janeiro (Silver para cima, ou quem ligar com `/recap dm:on`). Abre a 31 de dezembro às 20h; tudo ajustável no painel (Configurações → Recap). Os anos antes do registo de XP vêm da importação do histórico do Discord. | — |
-| **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/about`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. Cada slash command conta como uma mensagem no canal onde foi usado: dá XP com as mesmas regras e entra nas estatísticas (contagens, recap). | `SLASH_COMMANDS` |
+| **Slash commands** | Todos os comandos funcionam também com `/` (`/play`, `/profile`…), com as mesmas permissões. Os comandos de admin só aparecem a quem os pode usar. Cada slash command conta como uma mensagem no canal onde foi usado: dá XP com as mesmas regras e entra nas estatísticas (contagens, recap). | `SLASH_COMMANDS` |
 | **Backups da BD** | Guarda todas as coleções da base de dados num ficheiro (por omissão uma vez por semana, configurável) e permite restaurá-las pelo painel web ou com `!backup`. Ver [Backups](#backups). | `BACKUPS` |
 | **Log de DMs** | Cada DM que o bot envia (boas-vindas, aniversário, recap, `!dm`) e cada DM que os membros enviam ao bot fica registada uma vez: uma linha (DMs enviadas, DMs que não chegaram, DMs recebidas) e a DM inteira no arquivo de DMs, por omissão um canal `📬│dm-log` só para mods. Onde vai cada uma escolhe-se em *Logs e arquivos*. | `DM_LOG` (só as recebidas) |
 | **Logs e arquivos** | No painel web, em *Configurações → Logs e arquivos*, uma tabela: cada linha é um tipo de log (42: membros, mensagens, chamadas, servidor, moderação e comandos, XP e ranks, inquérito, DMs, painel web, sistema, erros e os arquivos em texto) e cada coluna um destino (a consola e os canais do Discord que quiseres, vários por linha). Muda sem reiniciar. Sem nenhum canal para um arquivo, o canal do inquérito ou o chat da chamada é apagado sem cópia. Os erros aparecem sempre na consola. | painel web (`logging` no `config.js`) |
@@ -39,17 +39,23 @@ command: `/rank`, `/play`, `/award`…
 
 | Comando | Descrição |
 |---|---|
-| `!help` | Lista os comandos (`!ajuda`, `!commands`) |
+| `!help [comando]` | Lista os comandos; com um comando à frente (`!help xp`), explica-o: o que faz, como se escreve, exemplos, outros nomes e limites (`!ajuda`, `!commands`) |
 | `!ping` | Mede o atraso do bot |
 | `!version` | Mostra a versão do bot e se já há uma versão mais recente lançada no GitHub (`!v`, `!versao`) |
-| `!about [user]` | Mostra informação de um utilizador (`!sobre`) |
-| `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters). O XP, os multiplicadores e quando reinicia (24 h desde o último, ou um por dia de calendário num fuso e hora à escolha) configuram-se no painel, em Configurações → Comandos (seta do `!daily`) |
-| `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
-| `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Ao vivo; só contas principais. |
-| `!recap [ano] [@membro] [dm on\|off]` | O teu recap do ano em resumo, com o link para o recap completo no painel (`/recap`, `!wrapped`). Só os mods veem o de outros membros. `dm off`/`dm on` desliga/liga a DM de 1 de janeiro. |
-| `!profile [@membro] [campo] [valor]` | Mostra ou edita o perfil: género, de onde é, data de nascimento, descrição, idioma, Linktree (`!profile linktree <nome ou link>`; `-` apaga). Cada um edita o seu; os mods editam o de qualquer um. A data de nascimento, depois de definida, só um mod a muda (dá o bónus de aniversário). Também no painel web, em *Perfil* (`!perfil`) |
 | `!report <@user> <motivo>` | Reporta um utilizador aos mods |
 | `!suggest <sugestão>` | Envia uma sugestão para o servidor (`!sugerir`) |
+
+**Perfil e XP**
+
+| Comando | Descrição |
+|---|---|
+| `!profile [user]` | Mostra quem é um membro: idade, de onde é, descrição, Linktree, quando entrou e quem convidou (`!perfil`, `!about`, `!sobre`) |
+| `!editprofile [@membro] [campo] [valor]` | Edita o perfil: género, de onde é, data de nascimento, descrição, idioma, Linktree (`!editprofile linktree <nome ou link>`; `-` apaga). Sem campo, mostra os valores atuais. Cada um edita o seu; os mods editam o de qualquer um. A data de nascimento, depois de definida, só um mod a muda (dá o bónus de aniversário). Também no painel web, em *Perfil* (`!profileedit`) |
+| `!xp [user]` | Mostra de onde vem o XP (chat, calls, daily, jogos, awards, warns, convites, outras contas), as mensagens em cada chat e o tempo em call. Os administradores veem também os últimos awards e warns, quem convidou, os convidados e as contas secundárias |
+| `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
+| `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Ao vivo; só contas principais. |
+| `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters). O XP, os multiplicadores e quando reinicia (24 h desde o último, ou um por dia de calendário num fuso e hora à escolha) configuram-se no painel, em Configurações → Comandos (seta do `!daily`) |
+| `!recap [ano] [@membro] [dm on\|off]` | O teu recap do ano em resumo, com o link para o recap completo no painel (`/recap`, `!wrapped`). Só os mods veem o de outros membros. `dm off`/`dm on` desliga/liga a DM de 1 de janeiro. |
 
 **Jogos** (cada um liga-se, desliga-se e configura-se no painel web, em Configurações → Comandos, na seta de cada jogo). Cada jogo tem uma espera **para todo o servidor**: só há um jogo de cada tipo de cada vez e, quando acaba, ninguém começa outro igual até passar a espera (8ball 10 s, bet e whosaid 2 min, wyr 1 min, por defeito)
 
@@ -61,7 +67,7 @@ command: `/rank`, `/play`, `/award`…
 | `!wyr` | "Preferias…?": uma pergunta com duas opções e votação por botões durante 60 segundos. As perguntas editam-se no painel (`!preferias`) |
 
 O XP ganho ou perdido nos jogos fica no registo de XP como eventos `game` (ver *Como o XP é
-guardado*) e aparece à parte no `!about` e no `!xp` (JogosXp). Conta para o XP total, não
+guardado*) e aparece à parte no `!xp` (Games). Conta para o XP total, não
 para o XP de chat ou de chamadas dos ranks.
 
 **Chamadas** (dentro de uma chamada dinâmica)
@@ -92,19 +98,28 @@ para o XP de chat ou de chamadas dos ranks.
 
 | Comando | Descrição |
 |---|---|
-| `!award <@user> <xp> <motivo>` | Dá XP a um utilizador |
-| `!warn <@user> <xp> <motivo>` | Avisa um utilizador e tira-lhe XP |
-| `!xp [user]` | Mostra o XP em detalhe: cada parte, últimos awards e warns, quem convidou, convidados e contas secundárias |
-| `!alt <@secundária> <@principal \| remove>` | Liga uma conta secundária à principal (ou desliga). Sem argumentos, lista as contas secundárias. |
-| `!invitedby <@membro> [@quem convidou \| remove]` | Mostra, define ou apaga quem convidou um membro (para corrigir o rastreio de convites). Recusa loops (A convidou B e B convidou A). Sem argumentos, diz quantos membros têm o convidante desconhecido (`'error'`) (`!inviter`). |
-| `!rankupdate <@membro \| all> [check]` | Atualiza já o rank de um membro ou de todos, como a atualização diária (sobe logo, desce um rank por semana). Com `check` (ou `!rankcheck`) só mostra o que mudaria e porquê, sem mudar nada. Por membro também corrige o cargo do rank. |
 | `!kick <@user> <motivo>` | Expulsa um utilizador |
 | `!ban <@user> <motivo>` | Bane um utilizador |
 | `!clean <quantidade>` | Apaga as últimas mensagens do canal (máx. 50) |
-| `!backup [now \| restore <n.º \| nome> [confirm]]` | Lista os backups da BD, faz um agora (`now`) ou restaura um (`restore`; sem `confirm` só mostra o que vai fazer). Ver [Backups](#backups). |
+
+**Gerir XP e membros** (só administradores)
+
+| Comando | Descrição |
+|---|---|
+| `!award <@user> <xp> <motivo>` | Dá XP a um utilizador |
+| `!warn <@user> <xp> <motivo>` | Avisa um utilizador e tira-lhe XP |
+| `!rankupdate <@membro \| all> [check]` | Atualiza já o rank de um membro ou de todos, como a atualização diária (sobe logo, desce um rank por semana). Com `check` (ou `!rankcheck`) só mostra o que mudaria e porquê, sem mudar nada. Por membro também corrige o cargo do rank. |
+| `!alt <@secundária> <@principal \| remove>` | Liga uma conta secundária à principal (ou desliga). Sem argumentos, lista as contas secundárias. |
+| `!invitedby <@membro> [@quem convidou \| remove]` | Mostra, define ou apaga quem convidou um membro (para corrigir o rastreio de convites). Recusa loops (A convidou B e B convidou A). Sem argumentos, diz quantos membros têm o convidante desconhecido (`'error'`) (`!inviter`). |
+
+**Bot** (só administradores)
+
+| Comando | Descrição |
+|---|---|
 | `!say <texto>` | Escreve uma mensagem como o bot |
 | `!dm <@user> <texto>` | Envia uma DM ao membro como o bot (fica registada em *Logs e arquivos*, com o mod que a enviou) |
 | `!status [online\|idle\|dnd\|invisible] [playing\|watching\|listening\|competing\|custom\|none] [texto]` | Mostra ou muda o estado do bot (`!status reset` volta ao do `config.js`). Também no painel web |
+| `!backup [now \| restore <n.º \| nome> [confirm]]` | Lista os backups da BD, faz um agora (`now`) ou restaura um (`restore`; sem `confirm` só mostra o que vai fazer). Ver [Backups](#backups). |
 | `!simjoin` / `!simleft` | Simula a entrada/saída de um membro (para testes) |
 
 ## Como o XP é guardado
@@ -120,7 +135,7 @@ para o XP de chat ou de chamadas dos ranks.
   duplica esse XP de chat). O anti-spam, o x5 e o bónus de grupo dessa altura ficam como estavam.
 - **`xpMeta`**: quando começou o registo e com que versão das regras a cache foi feita.
 - **Memória**: o XP de todos, mais awards, warns, convites e contas secundárias. Os comandos
-  (`!rank`, `!about`, `!xp`, `!top`) leem daqui, sem ir à BD. Awards, warns, convites e contas
+  (`!rank`, `!profile`, `!xp`, `!top`) leem daqui, sem ir à BD. Awards, warns, convites e contas
   são relidos no máximo a cada 30 segundos, ou logo quando um comando os muda.
 - **`userxps`**: agora só guarda estado (última mensagem por canal para o anti-spam, quem está em
   chamada, último `!daily`). Os campos de XP antigos ficaram congelados no momento da mudança.
@@ -145,7 +160,7 @@ contas secundárias nunca contam como convite para o XP de afiliado.
 **Convites para o XP** (`relations()` em `lib/xpRules.js`): um membro e as suas contas secundárias
 são um só convite, de quem convidou a conta que entrou primeiro no servidor (convites feitos pelo
 próprio grupo não contam; mesma data de entrada: o documento mais antigo). Quem não tem convidante
-conta como convidado pelo dono do servidor (NatsuNight) no XP, no `!about`, no `!xp`, no
+conta como convidado pelo dono do servidor (NatsuNight) no XP, no `!profile`, no `!xp`, no
 `!invitedby` e na árvore de convites do painel; na base de dados continua sem `invitedById`.
 
 ## Requisitos
@@ -222,7 +237,7 @@ serve um painel de administração (ex.: `http://ip-do-unraid:3000`) com login:
   do membro. Em todo o painel, quem já saiu do servidor aparece com o nome que o Discord
   ainda tem para a conta (guardado na coleção `discordUsers` e atualizado a cada semana); se a
   conta foi apagada, com o último `user#tag` do log de entradas e saídas, ou "Conta apagada".
-  O mesmo vale para os comandos (`!about`, `!rank`, `!xp`, `!alt`, `!invitedby`,
+  O mesmo vale para os comandos (`!profile`, `!rank`, `!xp`, `!alt`, `!invitedby`,
   `!rankupdate`): quem saiu aparece como **nome** (left) em vez de uma menção "@unknown-user"
   (ver `lib/names.js`).
 - **Estatísticas** – **Timeline**: gráficos ao longo do tempo, desde a criação do servidor até
@@ -408,7 +423,7 @@ Para adicionar um comando, cria um ficheiro em `commands/<categoria>/` que
 exporte `{ description, usage?, aliases?, permissions?, slash?, run }`. O nome do
 comando é o nome do ficheiro e é carregado automaticamente no arranque, também
 como slash command. Sem `slash`, o slash command tem uma opção de texto feita a
-partir do `usage`; com `slash: { options, ephemeral }` escolhem-se as opções
+partir do `usage` (a explicação e os exemplos do `!help <comando>` ficam em `lib/commandHelp.js`); com `slash: { options, ephemeral }` escolhem-se as opções
 (`user`, `string`, `integer`) e se a resposta é privada.
 
 ## O que falta fazer

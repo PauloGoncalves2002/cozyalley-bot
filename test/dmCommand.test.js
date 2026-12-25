@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const config = require('../config')
-const dm = require('../commands/mod/dm')
+const dm = require('../commands/bot/dm')
 const { dmLogText, botLogText } = require('../lib/dmLog')
 
 // DMs sent and not delivered also get a line in a "bot log" channel, like before the logging matrix

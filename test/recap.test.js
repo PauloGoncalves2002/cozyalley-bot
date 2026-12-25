@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { buildYear, overlaps, longestFromEvents, longestStreak, positionOf, worthDm, daysIn } = require('../lib/recap')
 const { callStretches, recapChannel } = require('../lib/history')
 const { recapMessage, wantsDm } = require('../lib/recapDm')
-const { parseArgs } = require('../commands/misc/recap')
+const { parseArgs } = require('../commands/profile/recap')
 const settings = require('../lib/settings')
 const config = require('../config')
 

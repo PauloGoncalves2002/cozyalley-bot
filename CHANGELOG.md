@@ -5,6 +5,22 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.8.0 — 2026-12-25
+
+- **`!profile` mostra, `!editprofile` edita.** O `!profile` passa a mostrar quem é um membro (o que era o
+  `!about`; `!about`, `!sobre` e `!perfil` continuam a funcionar). Editar passa para `!editprofile`
+  (`!profileedit`). Quem ainda escrever `!profile linktree <nome>` edita na mesma; no menu `/`, editar é só
+  em `/editprofile`.
+- **`!xp` para todos.** Mostra de onde vem o XP, as mensagens em cada chat e o tempo em call, que saem do
+  `!about`. Os últimos awards e warns, os convidados e as contas secundárias continuam só para
+  administradores.
+- **`!help <comando>`** explica um comando: o que faz, como se escreve, exemplos, outros nomes e limites.
+- **Grupos novos** no `!help` e em Configurações → Comandos: Gerais, Perfil e XP, Jogos, Música, Chamadas,
+  Moderação, Gerir XP e membros, e Bot.
+- **Correção:** o `!help` cortava a última linha de um grupo com mais de 1024 caracteres.
+- As definições guardadas no painel para o `!about` ficam no `!profile`, e as do antigo `!profile` passam para
+  o `!editprofile` (menos o nome, os aliases e a descrição, que voltam aos originais).
+
 ## 2.7.1 — 2026-12-24
 
 - Dependências atualizadas: `discord.js` 14.29.0. Nada muda nos comandos nem no painel.

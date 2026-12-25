@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const config = require('../config')
 const log = require('../lib/logRoutes')
 const settings = require('../lib/settings')
-const status = require('../commands/mod/status')
+const status = require('../commands/bot/status')
 
 function fakeGuild() {
     const sent = {}

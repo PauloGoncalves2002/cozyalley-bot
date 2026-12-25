@@ -5,6 +5,15 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.9.0 — 2026-12-25
+
+- **Exportar e importar definições.** Em Configurações há dois botões novos. **Exportar** descarrega todas as
+  definições num ficheiro JSON. **Importar…** lê um desses ficheiros e mostra o que muda, valor a valor,
+  antes de aplicar; escolhe-se que secções importar, e no fim dá para descarregar as definições de antes, para
+  desfazer. A chave da API do Tautulli não vai no ficheiro, e importar mantém a que o bot já tem.
+- **`!settings`** (só administradores) envia o mesmo ficheiro por DM; com `/settings`, numa resposta que só
+  quem pediu vê. Importar é só no painel, onde se vê primeiro o que muda.
+
 ## 2.8.0 — 2026-12-25
 
 - **`!profile` mostra, `!editprofile` edita.** O `!profile` passa a mostrar quem é um membro (o que era o

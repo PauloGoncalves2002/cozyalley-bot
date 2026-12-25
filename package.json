@@ -1,6 +1,6 @@
 {
   "name": "cozyalley-bot",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "private": true,
   "description": "Discord bot for the CozyAlley server",
   "main": "index.js",

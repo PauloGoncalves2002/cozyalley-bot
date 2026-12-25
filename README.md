@@ -120,6 +120,7 @@ para o XP de chat ou de chamadas dos ranks.
 | `!dm <@user> <texto>` | Envia uma DM ao membro como o bot (fica registada em *Logs e arquivos*, com o mod que a enviou) |
 | `!status [online\|idle\|dnd\|invisible] [playing\|watching\|listening\|competing\|custom\|none] [texto]` | Mostra ou muda o estado do bot (`!status reset` volta ao do `config.js`). Também no painel web |
 | `!backup [now \| restore <n.º \| nome> [confirm]]` | Lista os backups da BD, faz um agora (`now`) ou restaura um (`restore`; sem `confirm` só mostra o que vai fazer). Ver [Backups](#backups). |
+| `!settings` | Envia-te por DM um ficheiro JSON com as definições do bot, sem segredos (com `/settings`, numa resposta privada). Importa-se no painel web. Ver [Exportar e importar definições](#exportar-e-importar-definições) (`!exportsettings`) |
 | `!simjoin` / `!simleft` | Simula a entrada/saída de um membro (para testes) |
 
 ## Como o XP é guardado
@@ -284,10 +285,27 @@ serve um painel de administração (ex.: `http://ip-do-unraid:3000`) com login:
   por canal e backups aplicam-se logo; o resto precisa de reiniciar (há um botão
   **Reiniciar bot**, que sai do processo para o Docker o voltar a arrancar).
   As variáveis de ambiente aparecem só para leitura, com os segredos escondidos.
+  **Exportar** e **Importar…** guardam e repõem tudo num ficheiro JSON (ver abaixo).
 - **Backups** – lista dos backups da BD: fazer um agora, descarregar, enviar um ficheiro, restaurar (escolhendo as coleções) e apagar. Ver [Backups](#backups).
 - **Logs** – os logs ao vivo, filtráveis por nível e texto. Ficam também na BD
   (coleção capped `botLogs`, ~50 MB), por isso os de antes de um reinício ou
   crash continuam visíveis.
+
+### Exportar e importar definições
+
+Em *Configurações*, **Exportar** descarrega `cozyalley-settings-<modo>-<data>.json` com o valor atual de
+todas as secções (as alterações por guardar não vão). O `!settings` envia o mesmo ficheiro.
+
+- **Segredos:** a chave da API do Tautulli não vai no ficheiro (nem o endereço, se tiver um login lá dentro).
+  Ao importar, o bot mantém os que já tem. As variáveis de ambiente também não vão. O ficheiro tem IDs de
+  canais e cargos e o endereço do Tautulli na rede local.
+- **Importar…** mostra primeiro o que muda em cada secção e deixa escolher quais importar. Tudo é
+  verificado antes, e grava-se tudo ou nada; uma secção com erros não se pode escolher.
+- O que não estiver no ficheiro fica como está, menos nos **Comandos** e no **XP por canal**, em que a lista
+  do ficheiro substitui a atual. Valores iguais aos do `config.js` voltam a "padrão".
+- No fim, **Descarregar as de antes** dá um ficheiro para desfazer.
+- Um ficheiro de uma versão antiga do bot é convertido. Mudar regras de XP recalcula também o XP antigo, e a
+  pré-visualização avisa.
 
 ### Login com Discord
 

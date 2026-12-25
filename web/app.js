@@ -732,7 +732,7 @@ const LOG_ROWS = [
     }],
     ['Painel web', {
         webLogin: ['Logins', 'Password e Discord, incluindo os falhados'],
-        webSettings: ['Definições alteradas', 'No painel e com !status, e pedidos de reinício'],
+        webSettings: ['Definições alteradas', 'No painel e com !status, exportar e importar, e pedidos de reinício'],
         webDb: ['Edições à base de dados', 'Adicionar, editar e apagar documentos, convites e alts'],
         backups: ['Backups', 'Criar, enviar, restaurar e apagar'],
     }],
@@ -1844,6 +1844,85 @@ function sectionEditor(section, ctx, onDirty) {
 
 let configTab = 'general'
 
+/** Offers text as a file to save. */
+function downloadText(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    const a = h('a', { href: url, download: name })
+    document.body.append(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/** One changed value in the import dialog: "path: before → after", with names next to IDs. */
+function importDiff(d, lookup) {
+    const show = (v) => {
+        if (v === undefined) return h('span', { class: 'muted' }, 'por definir')
+        if (v === '') return h('span', { class: 'muted' }, 'vazio')
+        const text = typeof v === 'string' ? v : Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? lookup.get(x)?.name ?? x : JSON.stringify(x))).join(', ') || 'nenhum' : JSON.stringify(v)
+        const named = lookup.get(text)?.name ?? text
+        return h('span', { title: named }, named.length > 160 ? `${named.slice(0, 159)}…` : named)
+    }
+    const path = d.path.split('.').slice(1).map((part) => lookup.get(part)?.name ?? part).join(' › ')
+    return h('li', {}, path && h('code', {}, path), path && ' ', h('span', { class: 'import-from' }, show(d.from)), ' → ', h('span', { class: 'import-to' }, show(d.to)))
+}
+
+/** Shows what a settings file would change, section by section, and imports the ones left ticked. */
+function importDialog(file, p, lookup, onDone) {
+    const good = p.changes.filter((c) => !c.error)
+    const boxes = good.map((c) => ({ key: c.key, input: h('input', { type: 'checkbox', checked: true }) }))
+    const body = h('div', { class: 'import-body' },
+        h('p', { class: 'muted small' }, [
+            p.exportedAt && !Number.isNaN(Date.parse(p.exportedAt)) && `Exportado a ${fmtDate(p.exportedAt)}`,
+            p.version && `versão ${p.version}`,
+            p.mode && `bot em modo ${p.mode.toUpperCase()}`,
+        ].filter(Boolean).join(' · ')),
+        p.otherMode && h('p', { class: 'warn-text' }, '⚠ Este ficheiro é de um bot noutro modo. O prefixo, as funcionalidades e os logs costumam ser diferentes: confirma antes de importar.'),
+        good.length
+            ? h('p', {}, 'Só as secções marcadas mudam. As que já estão iguais ficam como estão.')
+            : h('p', {}, p.changes.length ? 'Não há nada que se possa importar.' : 'As definições já estão iguais às do ficheiro.'),
+        good.map((c, i) => h('div', { class: 'import-section' },
+            h('label', { class: 'row' }, boxes[i].input, h('strong', {}, c.title),
+                h('span', { class: 'muted small' }, c.count === 1 ? '1 valor' : `${fmtNumber(c.count)} valores`),
+                c.toDefault && h('span', { class: 'badge' }, 'volta ao padrão'),
+                !c.live && h('span', { class: 'badge' }, 'requer reinício'),
+                c.recalculatesXp && h('span', { class: 'badge warn' }, 'recalcula o XP antigo')),
+            h('details', { open: c.count <= 5 }, h('summary', { class: 'muted small' }, 'O que muda'),
+                h('ul', { class: 'import-diffs' }, c.diffs.map((d) => importDiff(d, lookup)), c.count > c.diffs.length && h('li', { class: 'muted' }, `e mais ${fmtNumber(c.count - c.diffs.length)}`))),
+        )),
+        p.changes.filter((c) => c.error).map((c) => h('div', { class: 'import-section' }, h('strong', {}, c.title), h('p', { class: 'error-text small' }, `Não dá para importar: ${c.error}`))),
+        p.unknown.length > 0 && h('p', { class: 'muted small' }, `Ignorado, esta versão não conhece: ${p.unknown.join(', ')}`),
+    )
+    modal('Importar definições', body, (close) => [
+        h('button', { onclick: close }, good.length ? 'Cancelar' : 'Fechar'),
+        good.length > 0 && h('button', {
+            class: 'primary',
+            onclick: async (e) => {
+                const sections = boxes.filter((b) => b.input.checked).map((b) => b.key)
+                if (!sections.length) return toast('Escolhe pelo menos uma secção', 'error')
+                e.target.disabled = true
+                try {
+                    const result = await api('POST', '/api/config/import', { file, sections })
+                    close()
+                    onDone(result.sections)
+                    const before = `cozyalley-settings-antes-${new Date().toISOString().slice(0, 16).replace(':', '')}.json`
+                    modal('Definições importadas', h('div', {},
+                        h('p', {}, sections.length === 1 ? '1 secção mudou.' : `${sections.length} secções mudaram.`),
+                        result.needsRestart.length > 0 && h('p', {}, `Reinicia o bot para aplicar: ${result.needsRestart.join(', ')}.`),
+                        h('p', { class: 'muted small' }, 'Para poderes desfazer, descarrega as definições de antes: importar esse ficheiro volta a pô-las.')),
+                    (closeDone) => [
+                        h('button', { onclick: () => downloadText(`${JSON.stringify(result.previous, null, 2)}\n`, before) }, 'Descarregar as de antes'),
+                        h('div', { class: 'row' }, result.needsRestart.length > 0 && restartButton(), h('button', { class: 'primary', onclick: closeDone }, 'Fechar')),
+                    ])
+                } catch (err) {
+                    toast(err.message, 'error')
+                    e.target.disabled = false
+                }
+            },
+        }, 'Importar'),
+    ].filter(Boolean))
+}
+
 async function configPage([tab]) {
     if (CONFIG_TABS.some(([id]) => id === tab)) configTab = tab
     const [data, lookup] = await Promise.all([api('GET', '/api/config'), discordLookup().catch(() => new Map())])
@@ -1940,8 +2019,33 @@ async function configPage([tab]) {
         ),
     )
 
+    const fileInput = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', 'aria-label': 'Ficheiro de definições' })
+    const importButton = h('button', { title: 'Ler um ficheiro exportado e ver o que muda antes de aplicar' }, 'Importar…')
+    importButton.addEventListener('click', () => {
+        if (controllers.some((c) => c.dirty)) return toast('Guarda ou descarta primeiro as alterações pendentes', 'error')
+        fileInput.click()
+    })
+    fileInput.addEventListener('change', async () => {
+        const picked = fileInput.files[0]
+        fileInput.value = ''
+        if (!picked) return
+        try {
+            let file
+            try {
+                file = JSON.parse(await picked.text())
+            } catch {
+                throw new Error('O ficheiro não é JSON válido')
+            }
+            importDialog(file, await api('POST', '/api/config/import/preview', { file }), lookup, render)
+        } catch (err) {
+            toast(err.message, 'error')
+        }
+    })
+
     layout('config', [
-        h('div', { class: 'row between' }, h('h1', {}, 'Configurações'), restartButton()),
+        h('div', { class: 'row between' }, h('h1', {}, 'Configurações'), h('div', { class: 'row' },
+            h('a', { class: 'button', href: '/api/config/export', download: '', title: 'Todas as definições guardadas, num ficheiro JSON. A chave do Tautulli não vai incluída' }, 'Exportar'),
+            importButton, fileInput, restartButton())),
         h('p', { class: 'muted small', style: 'margin-top:-4px' },
             'Guardado na base de dados (só para o bot em modo ', h('strong', {}, data.mode.toUpperCase()),
             ') por cima do config.js. "Aplica-se logo" muda sem reiniciar; o resto precisa de reiniciar o bot.',

@@ -959,6 +959,9 @@ const FIELD_LABELS = {
         timeZone: ['Fuso horário', 'Para o "um por dia". Ex.: Europe/Lisbon, Europe/London, America/Sao_Paulo'],
         resetHour: ['Hora a que o dia começa', 'Para o "um por dia". 0 = meia-noite'],
         cooldownHours: ['Horas entre !daily', 'Quando não é "um por dia"'],
+        streak: ['Bónus por dias seguidos', 'XP extra para quem faz o !daily em dias seguidos. Falhar um dia recomeça a série'],
+        streakXp: ['XP extra por dia seguido', '5 = +5 no 2.º dia, +10 no 3.º… Os multiplicadores não se aplicam ao bónus'],
+        streakMaxXp: ['Máximo do bónus (XP)', 'O bónus para de crescer aqui. 0 = sem limite'],
     },
     eightBall: {
         complicatedChance: ['"Complicado" (%)', 'Percentagem de respostas "Complicado". O resto divide-se entre Sim e Não'],

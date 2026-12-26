@@ -5,6 +5,16 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.10.0 — 2026-12-26
+
+- **Série de dias no `!daily`.** Fazer o `!daily` em dias seguidos dá um pequeno bónus: +5 XP no 2.º dia, +10 no
+  3.º, até +50 (do 11.º dia em diante). Falhar um dia recomeça a série. A resposta mostra a série e o bónus.
+  Os multiplicadores de anos e de Plus/Nitro não se aplicam ao bónus.
+- Com o `!daily` de 24 em 24 horas, há mais 24 horas para o fazer sem perder a série; com "um por dia de
+  calendário", basta fazê-lo no dia seguinte.
+- Configura-se em Configurações → Comandos → seta do `!daily`: ligar ou desligar, XP por dia seguido e máximo. O
+  texto também é editável. As séries contam a partir desta versão; os `!daily` antigos não mudam.
+
 ## 2.9.0 — 2026-12-25
 
 - **Exportar e importar definições.** Em Configurações há dois botões novos. **Exportar** descarrega todas as

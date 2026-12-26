@@ -54,7 +54,7 @@ command: `/rank`, `/play`, `/award`…
 | `!xp [user]` | Mostra de onde vem o XP (chat, calls, daily, jogos, awards, warns, convites, outras contas), as mensagens em cada chat e o tempo em call. Os administradores veem também os últimos awards e warns, quem convidou, os convidados e as contas secundárias |
 | `!rank [user]` | Mostra o rank e o que falta para o próximo (`!ranks`, `!nivel`) |
 | `!top [total \| chat \| call]` | Leaderboard com os 10 membros com mais XP e a tua posição (`!leaderboard`, `!lb`). Ao vivo; só contas principais. |
-| `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters). O XP, os multiplicadores e quando reinicia (24 h desde o último, ou um por dia de calendário num fuso e hora à escolha) configuram-se no painel, em Configurações → Comandos (seta do `!daily`) |
+| `!daily` | Recebe 100 XP por dia (x5 no dia de anos, x5 para Plus e Nitro Boosters). Em dias seguidos há um bónus: +5 XP por cada dia a mais, até +50; falhar um dia recomeça a série. O XP, os multiplicadores, o bónus e quando reinicia (24 h desde o último, ou um por dia de calendário num fuso e hora à escolha) configuram-se no painel, em Configurações → Comandos (seta do `!daily`) |
 | `!recap [ano] [@membro] [dm on\|off]` | O teu recap do ano em resumo, com o link para o recap completo no painel (`/recap`, `!wrapped`). Só os mods veem o de outros membros. `dm off`/`dm on` desliga/liga a DM de 1 de janeiro. |
 
 **Jogos** (cada um liga-se, desliga-se e configura-se no painel web, em Configurações → Comandos, na seta de cada jogo). Cada jogo tem uma espera **para todo o servidor**: só há um jogo de cada tipo de cada vez e, quando acaba, ninguém começa outro igual até passar a espera (8ball 10 s, bet e whosaid 2 min, wyr 1 min, por defeito)
@@ -139,7 +139,7 @@ para o XP de chat ou de chamadas dos ranks.
   (`!rank`, `!profile`, `!xp`, `!top`) leem daqui, sem ir à BD. Awards, warns, convites e contas
   são relidos no máximo a cada 30 segundos, ou logo quando um comando os muda.
 - **`userxps`**: agora só guarda estado (última mensagem por canal para o anti-spam, quem está em
-  chamada, último `!daily`). Os campos de XP antigos ficaram congelados no momento da mudança.
+  chamada, último `!daily` e a sua série de dias). Os campos de XP antigos ficaram congelados no momento da mudança.
 
 **Mudar as regras** (`lib/xpRules.js`, ou o XP por canal no painel web): o bot repara que a versão
 mudou (no arranque, ou no máximo um minuto depois de uma mudança no painel), refaz a `xpDaily` a

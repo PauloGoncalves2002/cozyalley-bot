@@ -241,6 +241,9 @@ module.exports = {
         timeZone: 'Europe/Lisbon',
         resetHour: 0, // with perDay: the hour the new day starts (0 = midnight)
         cooldownHours: 24, // without perDay: time between two !daily of the same member
+        streak: true, // extra XP for taking it on days in a row
+        streakXp: 5, // extra XP for each day in a row after the first (day 2: +5, day 3: +10...)
+        streakMaxXp: 50, // the extra stops here (0 = no limit). The multipliers above don't apply to it
     },
 
     // Fun commands (commands/fun). All editable in the web panel (Configurações → Jogos), without

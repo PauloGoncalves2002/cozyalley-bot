@@ -123,6 +123,85 @@ test('!daily: once per calendar day in the chosen time zone, or every N hours', 
     assert.ok(!isTimeZone('Lisboa'))
 })
 
+test('!daily streak: goes on with one a day, starts again after a missed day', () => {
+    const { nextStreak } = require('../lib/dailyReset')
+    const d = (s) => new Date(s)
+    const day = { perDay: true, timeZone: 'Europe/Lisbon', resetHour: 0, cooldownHours: 24 }
+    assert.equal(nextStreak(day, d('2026-12-13T12:00:00Z'), null, undefined), 1) // the first one
+    assert.equal(nextStreak(day, d('2026-12-13T12:00:00Z'), d('2026-12-12T12:00:00Z'), undefined), 2) // the last one was before streaks
+    assert.equal(nextStreak(day, d('2026-12-13T23:59:00Z'), d('2026-12-12T00:00:00Z'), 4), 5)
+    assert.equal(nextStreak(day, d('2026-12-13T00:01:00Z'), d('2026-12-11T23:59:00Z'), 4), 1) // the 12th was missed
+    assert.equal(nextStreak(day, d('2026-10-26T12:00:00Z'), d('2026-10-24T23:30:00Z'), 4), 5) // 25 October has 25 hours in Lisbon
+
+    const hours = { ...day, perDay: false }
+    assert.equal(nextStreak(hours, d('2026-12-14T00:10:00Z'), d('2026-12-12T23:50:00Z'), 4), 5) // later every day: still in time
+    assert.equal(nextStreak(hours, d('2026-12-14T23:49:00Z'), d('2026-12-12T23:50:00Z'), 4), 5) // up to 24 h after the wait
+    assert.equal(nextStreak(hours, d('2026-12-14T23:51:00Z'), d('2026-12-12T23:50:00Z'), 4), 1)
+    const twice = { ...hours, cooldownHours: 12 }
+    assert.equal(nextStreak(twice, d('2026-12-13T21:00:00Z'), d('2026-12-13T08:00:00Z'), 4), 4) // same day: counts once
+    assert.equal(nextStreak(twice, d('2026-12-14T22:00:00Z'), d('2026-12-13T08:00:00Z'), 4), 5)
+})
+
+test('!daily streak bonus: small, capped, not multiplied, and configurable', () => {
+    const saved = { ...config.daily }
+    const version = rules.rulesVersion()
+    try {
+        assert.equal(rules.dailyXp({}), 100) // saved before streaks
+        assert.equal(rules.dailyXp({ ds: 1 }), 100)
+        assert.equal(rules.dailyXp({ ds: 2 }), 105)
+        assert.equal(rules.dailyXp({ ds: 11 }), 150)
+        assert.equal(rules.dailyXp({ ds: 200 }), 150)
+        assert.equal(rules.dailyXp({ ds: 3, sup: true }), 510)
+        const at = new Date('2026-12-27T12:00:00Z')
+        assert.deepEqual(xpStore.worth({ u: 'a', t: 'daily', at, ds: 3 }), { xp: 110, add: { daily: 110, dailyN: 1 } })
+        config.daily.streakXp = 10
+        assert.notEqual(rules.rulesVersion(), version) // the past is worked out again
+        config.daily.streakMaxXp = 0
+        assert.equal(rules.dailyXp({ ds: 21 }), 300)
+        config.daily.streak = false
+        assert.equal(rules.dailyXp({ ds: 21 }), 100)
+    } finally {
+        Object.assign(config.daily, saved)
+    }
+    assert.match(settings.validate('daily', { streakXp: 0 }), /streakXp/)
+    assert.match(settings.validate('daily', { streak: 1 }), /true or false/)
+    assert.equal(settings.validate('daily', { streakXp: 20, streakMaxXp: 0 }), null)
+})
+
+test('!daily: saves the streak, shows the bonus, and only one of two at the same time counts', async (t) => {
+    const User = require('../models/user-schema')
+    const UserXp = require('../models/userXp-schema')
+    const daily = require('../commands/profile/daily')
+    const { textsFor } = require('../lib/commandTexts')
+    const doc = { _id: 1, discordId: 'a', lastDaily: new Date(Date.now() - 25 * 3_600_000), dailyStreak: 2 }
+    const events = []
+    t.mock.method(UserXp, 'updateOne', async () => null)
+    t.mock.method(UserXp, 'findOne', async () => ({ ...doc }))
+    t.mock.method(UserXp, 'findOneAndUpdate', async (filter, { $set }) => {
+        if (filter.lastDaily?.getTime() !== doc.lastDaily?.getTime()) return null
+        return Object.assign(doc, $set)
+    })
+    t.mock.method(User, 'findOne', () => ({ lean: async () => null }))
+    t.mock.method(xpStore, 'record', async (event) => (events.push(event), rules.dailyXp({ ds: event.ds })))
+    const replies = []
+    const member = { roles: { cache: new Map() }, premiumSince: null }
+    const run = () => daily.run({ message: { author: { id: 'a' }, member, reply: async (text) => replies.push(text) }, t: textsFor('daily', daily.texts) })
+    await Promise.all([run(), run()])
+    assert.equal(events.length, 1)
+    assert.equal(events[0].ds, 3)
+    assert.equal(doc.dailyStreak, 3)
+    assert.ok(replies.includes('Added 110 xp!\n🔥 3 days in a row: 10 xp of that is your streak bonus.'), replies.join(' | '))
+    assert.ok(replies.some((r) => r.startsWith('You already got')))
+})
+
+test('!daily streak: a member saved twice keeps the one of the latest !daily', () => {
+    const { mergeUserXps } = require('../lib/memberMerge')
+    const older = { _id: '1', discordId: 'a', lastDaily: new Date('2026-12-10'), dailyStreak: 9 }
+    const newer = { _id: '2', discordId: 'a', lastDaily: new Date('2026-12-20'), dailyStreak: 2 }
+    assert.equal(mergeUserXps([older, newer])[0].dailyStreak, 2)
+    assert.equal(mergeUserXps([{ ...newer, _id: '0' }, older])[0].dailyStreak, 2)
+})
+
 test('!daily values come from the settings', () => {
     const saved = { ...config.daily }
     try {

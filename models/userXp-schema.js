@@ -11,6 +11,7 @@ let reqString = {
 const userXpSchema = new mongoose.Schema({
     discordId: reqString,               //discordID
     lastDaily: Date,                    //imp stuff
+    dailyStreak: Number,                //!daily on days in a row, counting the last one
     dailyXp: Number, 
     inCallSince: Date,
     mainChatXp: Number,                 //chat xp

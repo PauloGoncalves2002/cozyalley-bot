@@ -13,6 +13,7 @@ const xpEventSchema = new mongoose.Schema(
         people: Number, // call: people in the call during that time (not counting those away)
         away: Boolean, // call: deafened or in the AFK channel during that time (gets the alone XP)
         vc: String, // call: the voice channel's ID
+        ds: Number, // daily: days in a row, counting this one
         g: String, // game: which game ('aposta', 'quemdisse')
         xp: Number, // game: XP won (negative: lost). The only event that saves its XP: a bet's result is what happened
         w: { type: [String], default: undefined }, // call: the others in the call during that time (for the yearly recap)

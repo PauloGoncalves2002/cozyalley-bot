@@ -24,7 +24,7 @@ the rules change.
 alone ×0.1 · 2 people ×1 · 3 ×1.25 · 4 ×1.35 · 5 ×1.5 · 6+ ×1.35
 -# Bots and secondary accounts don't count as people. Deafened or in the AFK channel: you get the alone XP and don't count for the others.
 
-**📅 Daily**: `!daily` gives **100 XP** every 24 hours (×5 on your birthday, ×5 for Plus and Nitro Boosters).
+**📅 Daily**: `!daily` gives **100 XP** every 24 hours (×5 on your birthday, ×5 for Plus and Nitro Boosters). Days in a row: **+5 XP** more each day, up to +50.
 **🆕 New members**: **×5** chat and call XP during your first week.
 **🎂 Birthday**: **×5** chat and call XP on your birthday (not on top of the new member ×5).
 **💎 Plus & Nitro Boosters**: **×2** on all chat and call XP.
@@ -53,7 +53,7 @@ Commands: `!rank` · `!xp` · `!top [total | chat | call]` · `!daily`
 sozinho ×0,1 · 2 pessoas ×1 · 3 ×1,25 · 4 ×1,35 · 5 ×1,5 · 6+ ×1,35
 -# Bots e contas secundárias não contam como pessoas. Surdo ou no canal AFK: ganhas o XP de sozinho e não contas para os outros.
 
-**📅 Daily**: `!daily` dá **100 XP** a cada 24 horas (×5 no teu dia de anos, ×5 para Plus e Nitro Boosters).
+**📅 Daily**: `!daily` dá **100 XP** a cada 24 horas (×5 no teu dia de anos, ×5 para Plus e Nitro Boosters). Dias seguidos: mais **+5 XP** por dia, até +50.
 **🆕 Membros novos**: **×5** no XP de chat e de call durante a primeira semana.
 **🎂 Aniversário**: **×5** no XP de chat e de call no teu dia de anos (não soma ao ×5 de membro novo).
 **💎 Plus e Nitro Boosters**: **×2** em todo o XP de chat e de call.

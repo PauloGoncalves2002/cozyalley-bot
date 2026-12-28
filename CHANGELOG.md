@@ -5,6 +5,10 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.10.1 — 2026-12-28
+
+- Dependências atualizadas: `mongoose` 9.13.7. Nada muda nos comandos nem no painel.
+
 ## 2.10.0 — 2026-12-26
 
 - **Série de dias no `!daily`.** Fazer o `!daily` em dias seguidos dá um pequeno bónus: +5 XP no 2.º dia, +10 no

@@ -1,6 +1,6 @@
 {
   "name": "cozyalley-bot",
-  "version": "2.10.1",
+  "version": "2.10.2",
   "private": true,
   "description": "Discord bot for the CozyAlley server",
   "main": "index.js",
@@ -19,7 +19,7 @@
     "@distube/yt-dlp": "^2.0.1",
     "discord.js": "^14.29.0",
     "distube": "^5.2.3",
-    "mongoose": "^9.13.7",
+    "mongoose": "^9.14.1",
     "opusscript": "^0.0.8"
   },
   "devDependencies": {

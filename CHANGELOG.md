@@ -5,6 +5,11 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.10.2 — 2026-12-30
+
+- Dependências atualizadas: `mongoose` 9.14.1 e, só no desenvolvimento, `minimatch` 11.0.31 (corrige uma falha de
+  segurança moderada). Nada muda nos comandos nem no painel.
+
 ## 2.10.1 — 2026-12-28
 
 - Dependências atualizadas: `mongoose` 9.13.7. Nada muda nos comandos nem no painel.

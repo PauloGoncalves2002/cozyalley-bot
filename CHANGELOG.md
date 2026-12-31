@@ -5,6 +5,11 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.10.3 — 2026-12-31
+
+- Dependências atualizadas: `ws` 8.23.4 (corrige duas falhas de segurança de gravidade alta, que podiam bloquear o
+  bot) e `mongoose` 9.14.2. Nada muda nos comandos nem no painel.
+
 ## 2.10.2 — 2026-12-30
 
 - Dependências atualizadas: `mongoose` 9.14.1 e, só no desenvolvimento, `minimatch` 11.0.31 (corrige uma falha de

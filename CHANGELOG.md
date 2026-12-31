@@ -5,6 +5,17 @@ em [`AGENTS.md`](AGENTS.md#versões).
 
 ## Por lançar
 
+## 2.11.0 — 2026-12-31
+
+- **O `!bet` é agora um mini poker**, em vez de um sorteio. Entra-se na mesma, com o botão **Join**. Cada um recebe
+  2 cartas que só ele vê (**My cards**) e há 3 na mesa. Depois escolhe em segredo: ficar (**Stay**, paga a aposta
+  outra vez) ou desistir (**Fold**, perde o que pôs). Saem mais 2 cartas e a melhor mão de 5 leva o pote; num
+  empate divide-se. Quem não responder desiste, e se todos desistirem ninguém perde XP.
+- Cada ronda pode custar até **duas vezes** a aposta, por isso é preciso ter esse XP para entrar. O **Double**
+  continua igual. Também funciona com `!poker`.
+- Em Configurações → Comandos → seta do `!bet` há uma opção nova, o tempo para decidir (45 s), e os textos do
+  jogo novo. O máximo de jogadores passa a ser 20.
+
 ## 2.10.3 — 2026-12-31
 
 - Dependências atualizadas: `ws` 8.23.4 (corrige duas falhas de segurança de gravidade alta, que podiam bloquear o

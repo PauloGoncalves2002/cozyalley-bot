@@ -8,6 +8,7 @@ const { computeXp } = require('../lib/xpGraph')
 const { cooldowns, stableRandom } = require('../lib/games')
 const eightBall = require('../commands/fun/8ball')
 const aposta = require('../commands/fun/bet')
+const poker = require('../lib/poker')
 const quemdisse = require('../commands/fun/whosaid')
 const wyr = require('../commands/fun/wyr')
 
@@ -224,14 +225,131 @@ test('old game setting names are moved to the new ones', () => {
     assert.deepEqual(migrateGame({ amount: 5 }), { value: { amount: 5 }, changed: false })
 })
 
-test('aposta: the draw ends on the winner and takes 7 to 12 steps', () => {
-    for (let count = 2; count <= 12; count++) {
-        for (let w = 0; w < count; w++) {
-            const steps = aposta.spinSteps(count, w)
-            assert.equal(steps.at(-1), w)
-            assert.ok(steps.length >= 7 && steps.length <= 12)
-        }
+// Cards as text: 'As Kd 10c' (s, h, d, c)
+const cards = (text) => text.split(' ').map((c) => ({ r: { J: 11, Q: 12, K: 13, A: 14 }[c.slice(0, -1)] ?? Number(c.slice(0, -1)), s: 'shdc'.indexOf(c.at(-1)) }))
+
+test('poker: every hand is recognised, in the right order', () => {
+    const hands = [
+        ['highCard', 'As Kd 9c 7h 5s 3d 2c'],
+        ['pair', 'As Ad 9c 7h 5s 3d 2c'],
+        ['twoPair', 'As Ad 9c 9h 5s 5d 2c'],
+        ['three', 'As Ad Ac 9h 7s 5d 2c'],
+        ['straight', 'As 2d 3c 4h 5s Kd Kc'],
+        ['flush', 'As Js 9s 4s 2s Ad Ac'],
+        ['fullHouse', '7s 7d 7c 4h 4s 4d 2c'],
+        ['four', '7s 7d 7c 7h 4s 4d 4c'],
+        ['straightFlush', '5h 6h 7h 8h 9h 9s 9d'],
+    ]
+    const scores = hands.map(([, text]) => poker.bestScore(cards(text)))
+    assert.deepEqual(scores.map((s) => poker.describe(s).name), hands.map(([name]) => name))
+    for (let i = 1; i < scores.length; i++) assert.ok(poker.compare(scores[i], scores[i - 1]) > 0, hands[i][0])
+    assert.equal(poker.describe(scores[2]).ranks, 'A, 9')
+    assert.equal(poker.describe(scores[4]).ranks, '5') // the ace is the lowest here
+    assert.ok(poker.compare(poker.bestScore(cards('2s 3d 4c 5h 6s')), scores[4]) > 0)
+    assert.ok(poker.compare(poker.bestScore(cards('As Ad Kc 7h 5s')), poker.bestScore(cards('Ac Ah Qc 7d 5d'))) > 0) // kicker
+    assert.notEqual(poker.describe(poker.bestScore(cards('Qs Kd Ac 2h 3s'))).name, 'straight') // no wrapping round
+})
+
+test('poker: 52 different cards, and nobody shares one', () => {
+    const deck = poker.shuffledDeck()
+    assert.equal(new Set(deck.map(poker.cardText)).size, 52)
+    const { seats, table } = aposta.deal(Array(20).fill({}), 100)
+    assert.equal(new Set([...seats.flatMap((s) => s.cards), ...table].map(poker.cardText)).size, 45)
+})
+
+test('poker: the pot goes to the best hand that stayed, split on a tie', () => {
+    const game = (table, ...seats) => ({ stake: 25, table: cards(table), seats: seats.map(([hand, choice]) => ({ cards: cards(hand), choice })) })
+    const table = '2s 7d 9c Jh Ks'
+    assert.deepEqual(aposta.outcome(game(table, ['Kd 3c', 'stay'], ['As Qd', 'stay'], ['Kc Kh', 'fold'])).xp, [75, -50, -25])
+    // Same hand for two: 125 in the pot, 63 and 62
+    const tie = aposta.outcome(game(table, ['Kd 3c', 'stay'], ['Kc 3h', 'stay'], ['As Ad', 'fold']))
+    assert.equal(tie.winners.length, 2)
+    assert.deepEqual(tie.xp, [13, 12, -25])
+    // Alone: wins what the others put in, whatever the cards
+    const alone = aposta.outcome(game(table, ['3d 4c', 'stay'], ['As Ad', 'fold']))
+    assert.equal(alone.hand, null)
+    assert.deepEqual(alone.xp, [25, -25])
+    assert.equal(aposta.outcome(game(table, ['3d 4c', 'fold'], ['As Ad', 'fold'])), null)
+})
+
+/** Plays one !bet with 3 members: `choices` by member id (none = no answer). */
+async function playBet(t, choices) {
+    const { EventEmitter } = require('node:events')
+    const realTimeout = setTimeout
+    t.mock.method(globalThis, 'setTimeout', (fn, ms, ...args) => realTimeout(fn, 0, ...args))
+    t.mock.method(xpStore, 'getXp', async (id) => ({ totalXp: id === 'poor' ? 150 : 1000 }))
+    const events = []
+    t.mock.method(xpStore, 'record', async (event) => events.push(event))
+    const saved = { ...config.bet }
+    Object.assign(config.bet, { amount: 100, maxDoubles: 0, cooldownSeconds: 0 })
+    t.after(() => Object.assign(config.bet, saved))
+    const member = (id) => ({ id, displayName: id, user: { id, tag: id }, toString: () => `<@${id}>`, displayAvatarURL: () => 'https://example.com/a.png' })
+    const views = []
+    const secret = {}
+    const press = async (collector, id, customId) => {
+        const say = async ({ content }) => (secret[id] ??= []).push(content)
+        const i = { customId, user: { id }, member: member(id), reply: say, followUp: say, update: async (v) => views.push(v), deferUpdate: async () => {} }
+        await Promise.all(collector.listeners('collect').map((fn) => fn(i)))
     }
+    let phase = 0
+    const msg = {
+        edit: async (v) => views.push(v),
+        createMessageComponentCollector() {
+            const collector = new EventEmitter()
+            let ended = false
+            collector.stop = () => !ended && ((ended = true), collector.emit('end'))
+            const joining = phase++ === 0
+            setImmediate(async () => {
+                if (joining) {
+                    for (const id of ['b', 'c', 'poor']) await press(collector, id, 'join')
+                    await press(collector, 'a', 'go')
+                } else {
+                    await press(collector, 'c', 'join') // late
+                    await press(collector, 'poor', 'stay') // not playing
+                    for (const [id, choice] of Object.entries(choices)) {
+                        await press(collector, id, 'cards')
+                        await press(collector, id, choice)
+                    }
+                    collector.stop() // time's up
+                }
+            })
+            return collector
+        },
+    }
+    const message = { guild: { id: 'poker' }, member: member('a'), mentions: { members: new Map() }, reply: async (v) => (views.push(v), msg) }
+    await aposta.run({ message })
+    const text = (v) => { const e = v.embeds[0].toJSON(); return `${e.title ?? ''}\n${e.description}` }
+    return { events, secret, texts: views.map(text), last: views.at(-1) }
+}
+
+test('bet: a whole game, with a showdown', async (t) => {
+    const { events, secret, texts, last } = await playBet(t, { a: 'stay', b: 'stay', c: 'fold' })
+    assert.equal(events.reduce((sum, e) => sum + e.xp, 0), 0)
+    assert.equal(events.find((e) => e.u === 'c').xp, -100)
+    assert.ok(!events.some((e) => e.u === 'poor'))
+    assert.match(secret.poor[0], /at least 200 XP/) // the stake and the same again
+    assert.match(secret.a[0], /Your cards.*\n.*\n.*you have/)
+    assert.match(secret.a[1], /staying/)
+    const choosing = texts.filter((x) => x.includes('Stay or fold?'))
+    assert.ok(choosing.length >= 4)
+    assert.ok(choosing.every((x) => !x.includes('folded')))
+    assert.equal(texts.filter((x) => x.includes('Showdown')).length, 3)
+    assert.match(texts.at(-1), /wins!|Tie/)
+    assert.deepEqual(last.components, [])
+})
+
+test('bet: no answer folds; the only one left wins without showing the cards', async (t) => {
+    const { events, texts } = await playBet(t, { b: 'stay' })
+    assert.deepEqual(events.map((e) => [e.u, e.xp]), [['a', -100], ['b', 200], ['c', -100]])
+    assert.ok(!texts.some((x) => x.includes('Showdown')))
+    assert.match(texts.at(-1), /Everyone else folded/)
+    assert.match(texts.at(-1), /🏆 b: \+200 XP/)
+})
+
+test('bet: when everyone folds nobody loses XP', async (t) => {
+    const { events, texts } = await playBet(t, {})
+    assert.deepEqual(events, [])
+    assert.match(texts.at(-1), /keeps their XP/)
 })
 
 test('games: one at a time in the server, then the cooldown', () => {

@@ -968,9 +968,10 @@ const FIELD_LABELS = {
         cooldownSeconds: ['Espera (segundos)', 'Para todo o servidor, depois de cada resposta'],
     },
     bet: {
-        amount: ['XP apostado', 'Quanto XP aposta cada jogador. 0 = o valor de um !daily'],
+        amount: ['XP apostado', 'Quanto põe cada jogador para receber cartas, e outra vez para ficar. 0 = o valor de um !daily'],
         joinSeconds: ['Tempo para entrar (segundos)', 'Para entrar na aposta e para carregar em "Dobrar"'],
-        maxPlayers: ['Máximo de jogadores'],
+        maxPlayers: ['Máximo de jogadores', 'Até 20, para as cartas chegarem e a mesa caber na mensagem'],
+        decideSeconds: ['Tempo para decidir (segundos)', 'Para ver as cartas e ficar ou desistir. Quem não responder desiste'],
         maxDoubles: ['Máximo de vezes a dobrar', 'Seguidas, na mesma aposta. 0 = não se pode dobrar'],
         cooldownSeconds: ['Espera (segundos)', 'Para todo o servidor, depois de cada aposta'],
     },

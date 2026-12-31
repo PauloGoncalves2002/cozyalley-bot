@@ -254,8 +254,9 @@ module.exports = {
         cooldownSeconds: 10,
     },
     bet: {
-        amount: 0, // XP each player bets. 0 = the value of a !daily
-        joinSeconds: 30, // time to join a bet (and to press "Dobrar")
+        amount: 0, // XP each player puts in to get cards (and again to stay). 0 = the value of a !daily
+        joinSeconds: 30, // time to join a bet (and to press "Double")
+        decideSeconds: 45, // time to look at the cards and stay or fold
         maxPlayers: 10,
         maxDoubles: 3, // how many times in a row the players can double the bet
         cooldownSeconds: 120,
